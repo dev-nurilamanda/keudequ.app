@@ -39,3 +39,8 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# KeudeQu: rahasia — JANGAN di-commit
+*.keystore
+google-services.json
+GoogleService-Info.plist

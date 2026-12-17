@@ -1,20 +1,81 @@
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Alert, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import type { User } from '@react-native-firebase/auth';
+import { GlassCard } from './src/components/GlassCard';
+import { PillButton } from './src/components/PillButton';
+import { signInWithGoogle, signOut, subscribeAuth } from './src/lib/firebase';
+import { colors, spacing, typography } from './src/theme';
 
 export default function App() {
+  const [user, setUser] = useState<User | null>(null);
+  const [ready, setReady] = useState(false);
+
+  useEffect(
+    () =>
+      subscribeAuth((u) => {
+        setUser(u);
+        setReady(true);
+      }),
+    [],
+  );
+
+  const login = async () => {
+    try {
+      await signInWithGoogle();
+    } catch (e) {
+      Alert.alert('Login gagal', e instanceof Error ? e.message : String(e));
+    }
+  };
+
   return (
-    <View style={styles.container}>
-      <Text>Open up App.tsx to start working on your app!</Text>
-      <StatusBar style="auto" />
-    </View>
+    <SafeAreaView style={styles.safe}>
+      <StatusBar style="dark" />
+      <ScrollView contentContainerStyle={styles.content}>
+        <Text style={styles.largeTitle}>KeudeQu</Text>
+        <Text style={styles.subtitle}>Catatan keuangan & kasir usahamu</Text>
+
+        {!ready ? null : user ? (
+          <>
+            <GlassCard>
+              <Text style={styles.caption}>Masuk sebagai</Text>
+              <Text style={styles.title}>{user.displayName ?? user.email}</Text>
+            </GlassCard>
+            <View style={styles.row}>
+              <GlassCard style={styles.stat}>
+                <Text style={styles.caption}>Penjualan hari ini</Text>
+                <Text style={styles.title}>Rp0</Text>
+              </GlassCard>
+              <GlassCard style={styles.stat}>
+                <Text style={styles.caption}>Transaksi</Text>
+                <Text style={styles.title}>0</Text>
+              </GlassCard>
+            </View>
+            <PillButton title="Keluar" variant="secondary" onPress={signOut} />
+          </>
+        ) : (
+          <GlassCard>
+            <Text style={styles.body}>
+              Masuk dengan Google untuk mencadangkan datamu. Setelah login, KeudeQu tetap bisa
+              dipakai walau tanpa sinyal.
+            </Text>
+            <View style={{ height: spacing.md }} />
+            <PillButton title="Masuk dengan Google" onPress={login} />
+          </GlassCard>
+        )}
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  safe: { flex: 1, backgroundColor: colors.background },
+  content: { padding: spacing.md, gap: spacing.md },
+  largeTitle: { ...typography.largeTitle, color: colors.label, marginTop: spacing.lg },
+  subtitle: { ...typography.body, color: colors.secondaryLabel, marginBottom: spacing.sm },
+  title: { ...typography.title, color: colors.label },
+  body: { ...typography.body, color: colors.label },
+  caption: { ...typography.caption, color: colors.secondaryLabel, marginBottom: spacing.xs },
+  row: { flexDirection: 'row', gap: spacing.md },
+  stat: { flex: 1 },
 });
