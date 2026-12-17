@@ -21,10 +21,13 @@ export type BusinessState =
  */
 export const businessIdFor = (uid: string) => uid;
 
-export function useBusiness(uid: string): BusinessState {
+/** Listener Firestore berhenti setelah error; `retry()` memasangnya kembali. */
+export function useBusiness(uid: string): BusinessState & { retry: () => void } {
   const [state, setState] = useState<BusinessState>({ status: 'loading' });
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    setState({ status: 'loading' });
     const ref = doc(getFirestore(), `businesses/${businessIdFor(uid)}`);
     return onSnapshot(
       ref,
@@ -37,11 +40,17 @@ export function useBusiness(uid: string): BusinessState {
         }
         setState({ status: 'ready', business: { id: snap.id, ...(snap.data() as Omit<Business, 'id'>) } });
       },
-      (e) => setState({ status: 'error', message: e.message }),
+      (e) =>
+        setState({
+          status: 'error',
+          message: e.message.includes('permission-denied')
+            ? 'Server menolak akses (permission-denied). Biasanya karena Firestore Rules terbaru belum di-Publish di Firebase Console.'
+            : e.message,
+        }),
     );
-  }, [uid]);
+  }, [uid, attempt]);
 
-  return state;
+  return { ...state, retry: () => setAttempt((n) => n + 1) };
 }
 
 export function createBusiness(uid: string, name: string) {

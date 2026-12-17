@@ -96,6 +96,7 @@ function SignedIn({ user }: { user: User }) {
         <GlassCard>
           <Text style={styles.body}>Gagal memuat usaha: {biz.message}</Text>
         </GlassCard>
+        <PillButton title="Coba lagi" onPress={biz.retry} />
         <PillButton title="Keluar" variant="secondary" onPress={signOut} />
       </ScrollView>
     );
