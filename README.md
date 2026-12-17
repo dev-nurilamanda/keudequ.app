@@ -80,6 +80,7 @@ Merilis versi baru:
 
 - Logo asli: `docs/brand/keudequ-icon.svg` (desain Nuril). Ikon aplikasi, ikon adaptif/monokrom, dan splash di
   `assets/` diturunkan dari logo itu.
-- Halaman login = desain Nuril (`docs/brand/login-desain-nuril.html`), diadaptasi ke `assets/login/login.html`
-  dan dijalankan di WebView. Setelah mengubah `login.html`, jalankan `node scripts/build-login-html.mjs`
-  (tes akan gagal bila lupa).
+- Halaman login = desain Nuril (`docs/brand/login-desain-nuril.html`). Animasinya digambar dengan
+  **Skia** (`@shopify/react-native-skia`) di thread UI lewat Reanimated: `src/screens/login/scene.ts`
+  (terjemahan canvas desain), jalur logo di `src/screens/login/logoPaths.ts`. Teks & tombol komponen native.
+  Tanpa WebView, jadi tidak bergantung pada versi WebView di HP pengguna.
