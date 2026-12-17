@@ -4,7 +4,7 @@ rules_version = '2';
 // Prinsip: tolak semua, lalu buka hanya yang perlu (default deny).
 //
 // businesses/{bizId}            { name, ownerUid, members: { <uid>: 'owner' | 'cashier' } }
-//   products/{productId}        { name, price, stock }
+//   products/{productId}        { name, price (Rupiah, bulat), stock, unit?, createdAt, updatedAt }
 //   sales/{saleId}              { items, total, cashierUid, createdAt, clientCreatedAt, negativeStock }
 //   dailySummary/{yyyy-mm-dd}   { total, count }
 service cloud.firestore {
@@ -36,11 +36,16 @@ service cloud.firestore {
 
     match /businesses/{bizId} {
       // Hanya anggota usaha yang bisa melihat usahanya.
-      allow read: if signedIn()
-        && resource.data.members.get(request.auth.uid, null) in ['owner', 'cashier'];
+      // resource == null: membaca dokumen yang belum ada (cek "sudah punya usaha?")
+      // tidak membocorkan apa pun dan dibutuhkan saat pertama kali login.
+      allow read: if signedIn() && (resource == null
+        || resource.data.members.get(request.auth.uid, null) in ['owner', 'cashier']);
 
       // Siapa pun yang login boleh membuat usaha, tapi harus menjadi pemiliknya sendiri.
       allow create: if signedIn()
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 60
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.members[request.auth.uid] == 'owner'
         && request.resource.data.members.size() == 1;
@@ -54,10 +59,17 @@ service cloud.firestore {
       allow delete: if false;
 
       match /products/{productId} {
+        function validProduct(p) {
+          return p.keys().hasOnly(['name', 'price', 'stock', 'unit', 'createdAt', 'updatedAt'])
+            && p.name is string && p.name.size() > 0 && p.name.size() <= 80
+            && p.price is int && p.price >= 0
+            && p.stock is number;
+        }
         allow read: if isMember(bizId);
-        allow create, delete: if isOwner(bizId);
+        allow create: if isOwner(bizId) && validProduct(request.resource.data);
+        allow delete: if isOwner(bizId);
         // Pemilik boleh mengubah semua; kasir hanya boleh mengubah stok (saat menjual).
-        allow update: if isOwner(bizId)
+        allow update: if (isOwner(bizId) && validProduct(request.resource.data))
           || (isMember(bizId) && onlyChanges(['stock']) && request.resource.data.stock is number);
       }
 

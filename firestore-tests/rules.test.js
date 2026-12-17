@@ -64,6 +64,33 @@ describe('Orang lain (login Google berbeda)', () => {
     })));
 });
 
+describe('Produk', () => {
+  const p = (extra = {}) => ({ name: 'Teh', price: 3000, stock: 5, unit: 'gelas', ...extra });
+  it('pemilik bisa menambah produk valid', () =>
+    assertSucceeds(setDoc(doc(db(OWNER), `${BIZ}/products/teh`), p())));
+  it('TIDAK bisa nama kosong', () =>
+    assertFails(setDoc(doc(db(OWNER), `${BIZ}/products/teh`), p({ name: '' }))));
+  it('TIDAK bisa harga negatif', () =>
+    assertFails(setDoc(doc(db(OWNER), `${BIZ}/products/teh`), p({ price: -1 }))));
+  it('TIDAK bisa harga pecahan (Rupiah bulat)', () =>
+    assertFails(setDoc(doc(db(OWNER), `${BIZ}/products/teh`), p({ price: 2500.5 }))));
+  it('TIDAK bisa field asing', () =>
+    assertFails(setDoc(doc(db(OWNER), `${BIZ}/products/teh`), p({ hack: true }))));
+  it('kasir TIDAK bisa menambah produk', () =>
+    assertFails(setDoc(doc(db(CASHIER), `${BIZ}/products/teh`), p())));
+  it('pemilik bisa menghapus produk', () =>
+    assertSucceeds(deleteDoc(doc(db(OWNER), `${BIZ}/products/kopi`))));
+});
+
+describe('Pertama kali login', () => {
+  it('bisa mengecek usaha miliknya yang belum ada', () =>
+    assertSucceeds(getDoc(doc(db(STRANGER), `businesses/${STRANGER}`))));
+  it('TIDAK bisa membuat usaha tanpa nama', () =>
+    assertFails(setDoc(doc(db(STRANGER), `businesses/${STRANGER}`), {
+      name: '', ownerUid: STRANGER, members: { [STRANGER]: 'owner' },
+    })));
+});
+
 describe('Belum login', () => {
   it('TIDAK bisa membaca apa pun', () => assertFails(getDoc(doc(db(null), `${BIZ}/sales/s1`))));
 });

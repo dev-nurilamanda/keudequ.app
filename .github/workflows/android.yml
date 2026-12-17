@@ -3,6 +3,8 @@ name: Build Android
 on:
   push:
     branches: [main]
+    # Perubahan yang tidak memengaruhi APK tidak perlu build 10 menit.
+    paths-ignore: ['docs/**', '**.md', 'firestore.rules', 'firestore-tests/**', 'firebase.json']
   workflow_dispatch:
 
 jobs:
