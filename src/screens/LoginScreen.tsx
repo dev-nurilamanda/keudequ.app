@@ -31,7 +31,8 @@ export function LoginScreen({ onLogin, buildLabel }: Props) {
   // Animasi dimulai gelap lalu menjadi mint: ikon status bar ikut menyesuaikan.
   const [theme, setTheme] = useState<'ink' | 'mint'>('ink');
 
-  const legal = `Datamu disimpan di server Google Firebase dan terhubung ke akun Google-mu. · ${buildLabel}`;
+  // Hanya label build (untuk laporan bug). Keterangan penyimpanan data ada di kebijakan privasi (backlog).
+  const legal = buildLabel;
   // Dokumen belum ada saat skrip ini jalan → titipkan nilainya; halaman memakainya saat dimuat.
   const setup = `window.__SA = { top: ${insets.top}, bottom: ${insets.bottom} }; true;`;
 

@@ -15,6 +15,8 @@ Setiap laporan bug menyertakan label build dari tab Pengaturan, mis. `v1.0.0 (bu
 - [ ] **Unduh salinan data** (ekspor penjualan & produk, mis. CSV)
 - [ ] **Kebijakan privasi** (bahasa Indonesia) — ditulis SETELAH dua fitur di atas jadi;
       sebut Google Firebase sebagai penyedia server, kapan pengelola membuka data, hak pengguna (UU PDP)
+- [ ] Tautan **Kebijakan privasi** yang mudah ditemukan: di Pengaturan, dan kecil di halaman login
+      (keterangan "data disimpan di Google Firebase" dihapus dari login atas permintaan Nuril — pindah ke sini)
 - [ ] **Formulir Data safety** di Play Console sesuai isi kebijakan privasi
 - [ ] **Upload keystore** tetap (secret `UPLOAD_KEYSTORE_BASE64`, cadangan di 2 tempat)
 - [ ] **Uji tertutup** sesuai syarat Play Console untuk akun developer pribadi baru
