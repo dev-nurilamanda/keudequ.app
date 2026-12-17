@@ -1,0 +1,28 @@
+name: Uji Firestore Rules
+
+on:
+  push:
+    paths: ['firestore.rules', 'firestore-tests/**', 'firebase.json']
+  pull_request:
+    paths: ['firestore.rules', 'firestore-tests/**', 'firebase.json']
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: firestore-tests
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: firestore-tests/package-lock.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 25 # emulator Firestore butuh JDK 25+
+      - run: npm ci
+      - run: npm test

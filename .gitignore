@@ -44,3 +44,7 @@ yarn-error.*
 *.keystore
 google-services.json
 GoogleService-Info.plist
+
+# Firebase emulator
+firebase-debug.log
+firestore-debug.log

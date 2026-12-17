@@ -1,0 +1,101 @@
+import { readFileSync } from 'node:fs';
+import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
+import {
+  assertFails,
+  assertSucceeds,
+  initializeTestEnvironment,
+} from '@firebase/rules-unit-testing';
+import { doc, getDoc, increment, setDoc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
+
+let env;
+const OWNER = 'nuril';
+const CASHIER = 'kasir1';
+const STRANGER = 'orangLain';
+const BIZ = 'businesses/keude1';
+
+const db = (uid) => (uid ? env.authenticatedContext(uid) : env.unauthenticatedContext()).firestore();
+
+beforeAll(async () => {
+  env = await initializeTestEnvironment({
+    projectId: 'demo-keudequ',
+    firestore: { rules: readFileSync('../firestore.rules', 'utf8') },
+  });
+});
+afterAll(() => env.cleanup());
+
+beforeEach(async () => {
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const f = ctx.firestore();
+    await setDoc(doc(f, BIZ), {
+      name: 'Keude Nuril',
+      ownerUid: OWNER,
+      members: { [OWNER]: 'owner', [CASHIER]: 'cashier' },
+    });
+    await setDoc(doc(f, `${BIZ}/products/kopi`), { name: 'Kopi', price: 5000, stock: 10 });
+    await setDoc(doc(f, `${BIZ}/sales/s1`), { items: [{}], total: 5000, cashierUid: OWNER });
+  });
+});
+
+const sale = (uid, extra = {}) => ({
+  items: [{ productId: 'kopi', name: 'Kopi', price: 5000, qty: 1 }],
+  total: 5000,
+  cashierUid: uid,
+  clientCreatedAt: 1,
+  negativeStock: [],
+  ...extra,
+});
+
+describe('Orang lain (login Google berbeda)', () => {
+  it('TIDAK bisa membaca data usaha', () => assertFails(getDoc(doc(db(STRANGER), BIZ))));
+  it('TIDAK bisa membaca penjualan', () => assertFails(getDoc(doc(db(STRANGER), `${BIZ}/sales/s1`))));
+  it('TIDAK bisa membaca produk', () => assertFails(getDoc(doc(db(STRANGER), `${BIZ}/products/kopi`))));
+  it('TIDAK bisa mencatat penjualan', () =>
+    assertFails(setDoc(doc(db(STRANGER), `${BIZ}/sales/x`), sale(STRANGER))));
+  it('TIDAK bisa menyusupkan diri sebagai anggota', () =>
+    assertFails(updateDoc(doc(db(STRANGER), BIZ), { [`members.${STRANGER}`]: 'owner' })));
+  it('bisa membuat usahanya sendiri', () =>
+    assertSucceeds(setDoc(doc(db(STRANGER), 'businesses/keude2'), {
+      name: 'Keude Lain', ownerUid: STRANGER, members: { [STRANGER]: 'owner' },
+    })));
+  it('TIDAK bisa membuat usaha atas nama orang lain', () =>
+    assertFails(setDoc(doc(db(STRANGER), 'businesses/keude3'), {
+      name: 'Palsu', ownerUid: OWNER, members: { [OWNER]: 'owner' },
+    })));
+});
+
+describe('Belum login', () => {
+  it('TIDAK bisa membaca apa pun', () => assertFails(getDoc(doc(db(null), `${BIZ}/sales/s1`))));
+});
+
+describe('Pemilik', () => {
+  it('bisa membaca usaha & penjualan', async () => {
+    await assertSucceeds(getDoc(doc(db(OWNER), BIZ)));
+    await assertSucceeds(getDoc(doc(db(OWNER), `${BIZ}/sales/s1`)));
+  });
+  it('bisa mengubah harga produk', () =>
+    assertSucceeds(updateDoc(doc(db(OWNER), `${BIZ}/products/kopi`), { price: 6000 })));
+  it('TIDAK bisa menghapus penjualan (buku kas permanen)', () =>
+    assertFails(deleteDoc(doc(db(OWNER), `${BIZ}/sales/s1`))));
+  it('TIDAK bisa mengubah penjualan', () =>
+    assertFails(updateDoc(doc(db(OWNER), `${BIZ}/sales/s1`), { total: 1 })));
+});
+
+describe('Kasir', () => {
+  it('bisa mencatat penjualan lengkap seperti recordSale()', async () => {
+    const f = db(CASHIER);
+    const b = writeBatch(f);
+    b.set(doc(f, `${BIZ}/sales/baru`), sale(CASHIER));
+    b.update(doc(f, `${BIZ}/products/kopi`), { stock: increment(-1) });
+    b.set(doc(f, `${BIZ}/dailySummary/2026-12-17`), { total: increment(5000), count: increment(1) }, { merge: true });
+    await assertSucceeds(b.commit());
+  });
+  it('TIDAK bisa mencatat penjualan atas nama orang lain', () =>
+    assertFails(setDoc(doc(db(CASHIER), `${BIZ}/sales/x`), sale(OWNER))));
+  it('TIDAK bisa mencatat total negatif', () =>
+    assertFails(setDoc(doc(db(CASHIER), `${BIZ}/sales/x`), sale(CASHIER, { total: -5000 }))));
+  it('TIDAK bisa mengubah harga produk', () =>
+    assertFails(updateDoc(doc(db(CASHIER), `${BIZ}/products/kopi`), { price: 1 })));
+  it('TIDAK bisa mengubah data usaha', () =>
+    assertFails(updateDoc(doc(db(CASHIER), BIZ), { name: 'Diubah kasir' })));
+});

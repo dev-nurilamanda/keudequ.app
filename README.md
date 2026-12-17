@@ -11,6 +11,8 @@ src/theme/               warna, radius, tipografi
 src/components/          GlassCard, PillButton
 src/lib/firebase.ts      login Google → Firebase Auth
 src/lib/sales.ts         pencatatan penjualan aman-offline
+firestore.rules          aturan keamanan database
+firestore-tests/         uji otomatis aturan keamanan
 docs/adr/                catatan keputusan arsitektur
 .github/workflows/       build Android di GitHub Actions
 ```
@@ -21,6 +23,17 @@ docs/adr/                catatan keputusan arsitektur
 3. Unduh `google-services.json` ke root proyek (sudah di-.gitignore).
 4. Buat `.env.local`: `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=<web client id>`.
 5. `npm install` lalu `npx expo run:android` (butuh development build, bukan Expo Go).
+
+## Keamanan data (Firestore Security Rules)
+Aturan ada di `firestore.rules`. Ringkasnya: hanya anggota usaha (`members`) yang bisa
+membaca datanya; orang lain yang login dengan akun Google berbeda **tidak bisa melihat apa pun**.
+Penjualan tidak bisa diubah/dihapus.
+
+Uji aturan (butuh JDK 25+):
+```bash
+cd firestore-tests && npm ci && npm test
+```
+Pasang aturan: salin isi `firestore.rules` ke Firebase Console → Firestore → **Rules** → **Publish**.
 
 ## Upload keystore (sekali saja, simpan cadangannya di 2 tempat!)
 ```bash

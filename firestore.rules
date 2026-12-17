@@ -1,0 +1,86 @@
+rules_version = '2';
+
+// KeudeQu — Firestore Security Rules
+// Prinsip: tolak semua, lalu buka hanya yang perlu (default deny).
+//
+// businesses/{bizId}            { name, ownerUid, members: { <uid>: 'owner' | 'cashier' } }
+//   products/{productId}        { name, price, stock }
+//   sales/{saleId}              { items, total, cashierUid, createdAt, clientCreatedAt, negativeStock }
+//   dailySummary/{yyyy-mm-dd}   { total, count }
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function biz(bizId) {
+      return get(/databases/$(database)/documents/businesses/$(bizId)).data;
+    }
+
+    function roleIn(bizId) {
+      return biz(bizId).members.get(request.auth.uid, null);
+    }
+
+    function isMember(bizId) {
+      return signedIn() && roleIn(bizId) in ['owner', 'cashier'];
+    }
+
+    function isOwner(bizId) {
+      return signedIn() && roleIn(bizId) == 'owner';
+    }
+
+    function onlyChanges(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+
+    match /businesses/{bizId} {
+      // Hanya anggota usaha yang bisa melihat usahanya.
+      allow read: if signedIn()
+        && resource.data.members.get(request.auth.uid, null) in ['owner', 'cashier'];
+
+      // Siapa pun yang login boleh membuat usaha, tapi harus menjadi pemiliknya sendiri.
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.members[request.auth.uid] == 'owner'
+        && request.resource.data.members.size() == 1;
+
+      // Hanya pemilik yang bisa mengubah; kepemilikan tidak bisa dipindah diam-diam.
+      allow update: if signedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.members[request.auth.uid] == 'owner';
+
+      allow delete: if false;
+
+      match /products/{productId} {
+        allow read: if isMember(bizId);
+        allow create, delete: if isOwner(bizId);
+        // Pemilik boleh mengubah semua; kasir hanya boleh mengubah stok (saat menjual).
+        allow update: if isOwner(bizId)
+          || (isMember(bizId) && onlyChanges(['stock']) && request.resource.data.stock is number);
+      }
+
+      match /sales/{saleId} {
+        allow read: if isMember(bizId);
+        // Transaksi dicatat atas nama kasir yang login, bukan orang lain.
+        allow create: if isMember(bizId)
+          && request.resource.data.cashierUid == request.auth.uid
+          && request.resource.data.total is number
+          && request.resource.data.total >= 0
+          && request.resource.data.items is list
+          && request.resource.data.items.size() > 0;
+        // Buku kas tidak boleh diubah/dihapus. Koreksi = transaksi pembatalan baru.
+        allow update, delete: if false;
+      }
+
+      match /dailySummary/{day} {
+        allow read: if isMember(bizId);
+        allow create: if isMember(bizId)
+          && request.resource.data.keys().hasOnly(['total', 'count']);
+        allow update: if isMember(bizId) && onlyChanges(['total', 'count']);
+        allow delete: if false;
+      }
+    }
+  }
+}
