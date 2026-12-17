@@ -6,6 +6,10 @@ import { GlassCard } from './src/components/GlassCard';
 import { PillButton } from './src/components/PillButton';
 import { signInWithGoogle, signOut, subscribeAuth } from './src/lib/firebase';
 import { colors, spacing, typography } from './src/theme';
+import appConfig from './app.json';
+
+/** Mis. "v1.0.0 · 7316ac7" — cocokkan dengan commit di GitHub Actions. */
+const BUILD_LABEL = `v${appConfig.expo.version} · ${process.env.EXPO_PUBLIC_BUILD_ID ?? 'dev'}`;
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
@@ -73,6 +77,7 @@ export default function App() {
             />
           </GlassCard>
         )}
+        <Text style={styles.footer}>{BUILD_LABEL}</Text>
       </ScrollView>
     </SafeAreaView>
   );
@@ -88,4 +93,5 @@ const styles = StyleSheet.create({
   caption: { ...typography.caption, color: colors.secondaryLabel, marginBottom: spacing.xs },
   row: { flexDirection: 'row', gap: spacing.md },
   stat: { flex: 1 },
+  footer: { ...typography.caption, color: colors.secondaryLabel, textAlign: 'center', marginTop: spacing.lg },
 });
