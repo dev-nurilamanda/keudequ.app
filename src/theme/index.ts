@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 /**
  * Tema KeudeQu — gaya iOS, komponen full rounded, "glass flat".
  * Efek kaca dibuat dari warna semi-transparan solid, TANPA blur,
@@ -6,7 +8,7 @@
 export const colors = {
   background: '#F2F2F7', // iOS systemGroupedBackground
   glass: 'rgba(255,255,255,0.72)',
-  glassBorder: 'rgba(255,255,255,0.9)',
+  glassBorder: 'rgba(60,60,67,0.08)', // garis tipis agar tepi kartu terlihat tanpa bayangan
   label: '#1C1C1E',
   secondaryLabel: '#6C6C70',
   separator: 'rgba(60,60,67,0.12)',
@@ -30,11 +32,17 @@ export const typography = {
   caption: { fontSize: 13, fontWeight: '400' as const },
 };
 
-/** Bayangan tipis; elevation rendah agar murah di Android. */
-export const shadow = {
-  shadowColor: '#000',
-  shadowOpacity: 0.06,
-  shadowRadius: 12,
-  shadowOffset: { width: 0, height: 4 },
-  elevation: 2,
-} as const;
+/**
+ * Bayangan tipis — hanya iOS.
+ * Di Android, `elevation` pada view semi-transparan membuat bayangan tembus
+ * terlihat sebagai kotak di dalam kartu, jadi Android memakai border saja.
+ */
+export const shadow = Platform.select({
+  ios: {
+    shadowColor: '#000',
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+  },
+  default: {},
+});

@@ -26,7 +26,15 @@ export const auth = getAuth();
 export async function signInWithGoogle(): Promise<User | null> {
   await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
   const res = await GoogleSignin.signIn();
-  if (!isSuccessResponse(res) || !res.data.idToken) return null; // dibatalkan pengguna
+  if (!isSuccessResponse(res)) return null; // pengguna menutup pemilih akun
+  if (!res.data.idToken) {
+    // Terjadi bila webClientId kosong/salah: Google tidak menerbitkan idToken.
+    throw new Error(
+      WEB_CLIENT_ID
+        ? 'Google tidak mengirim idToken. Periksa Web client ID di Firebase.'
+        : 'Web client ID kosong. Isi EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID lalu build ulang.',
+    );
+  }
   const credential = GoogleAuthProvider.credential(res.data.idToken);
   const result = await signInWithCredential(auth, credential);
   return result.user;

@@ -10,6 +10,7 @@ import { colors, spacing, typography } from './src/theme';
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   useEffect(
     () =>
@@ -21,10 +22,15 @@ export default function App() {
   );
 
   const login = async () => {
+    setBusy(true);
     try {
-      await signInWithGoogle();
+      const u = await signInWithGoogle();
+      // Jangan diam saja saat batal: pengguna harus tahu apa yang terjadi.
+      if (!u) Alert.alert('Login dibatalkan', 'Pilih akun Google untuk melanjutkan.');
     } catch (e) {
       Alert.alert('Login gagal', e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -60,7 +66,11 @@ export default function App() {
               dipakai walau tanpa sinyal.
             </Text>
             <View style={{ height: spacing.md }} />
-            <PillButton title="Masuk dengan Google" onPress={login} />
+            <PillButton
+              title={busy ? 'Memproses…' : 'Masuk dengan Google'}
+              onPress={login}
+              disabled={busy}
+            />
           </GlassCard>
         )}
       </ScrollView>

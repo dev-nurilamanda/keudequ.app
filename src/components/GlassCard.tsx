@@ -10,7 +10,8 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.glass,
     borderColor: colors.glassBorder,
-    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+    borderWidth: 1,
     borderRadius: radius.card,
     padding: spacing.md,
     ...shadow,
