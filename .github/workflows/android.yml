@@ -6,6 +6,11 @@ on:
     # Perubahan yang tidak memengaruhi APK tidak perlu build 10 menit.
     paths-ignore: ['docs/**', '**.md', 'firestore.rules', 'firestore-tests/**', 'firebase.json']
   workflow_dispatch:
+    inputs:
+      aab:
+        description: 'Buat juga AAB untuk Play Store (tambah ±4 menit)'
+        type: boolean
+        default: false
 
 jobs:
   build:
@@ -60,6 +65,12 @@ jobs:
 
       - run: npx expo prebuild --platform android --no-install
 
+      # Simpan unduhan & hasil kompilasi Gradle antar-build (hanya main yang menulis cache).
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Aktifkan Gradle build cache
+        run: echo "org.gradle.caching=true" >> android/gradle.properties
+
       # Upload keystore dari secret. Tanpa secret ini, build memakai debug key.
       - name: Siapkan upload keystore
         if: env.HAS_UPLOAD_KEYSTORE == 'true'
@@ -98,11 +109,13 @@ jobs:
         run: cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
 
       # AAB untuk Play Store: semua arsitektur; Play memotongnya per perangkat.
+      # Tidak bisa dipasang langsung di HP → hanya dibuat bila diminta (Run workflow → centang AAB).
       - name: Build AAB (semua arsitektur)
+        if: inputs.aab
         run: cd android && ./gradlew bundleRelease --no-daemon
 
       - name: Ukuran hasil build
-        run: ls -lh android/app/build/outputs/apk/release/*.apk android/app/build/outputs/bundle/release/*.aab
+        run: ls -lh android/app/build/outputs/apk/release/*.apk android/app/build/outputs/bundle/release/*.aab 2>/dev/null || true
 
       - uses: actions/upload-artifact@v5
         with:
@@ -110,6 +123,7 @@ jobs:
           path: android/app/build/outputs/apk/release/*.apk
 
       - uses: actions/upload-artifact@v5
+        if: inputs.aab
         with:
           name: keudequ-aab-${{ env.EXPO_PUBLIC_BUILD_ID }}
           path: android/app/build/outputs/bundle/release/*.aab
