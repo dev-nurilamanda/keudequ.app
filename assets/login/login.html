@@ -86,7 +86,7 @@ const at = ([s, d], t) => clamp((t - s) / d);
 
 let W, H, home, big, tide;
 function measure() {
-  const r = Math.min(devicePixelRatio || 1, 2.5);
+  const r = Math.min(devicePixelRatio || 1, 2);
   W = innerWidth; H = innerHeight; cv.width = W * r; cv.height = H * r; g.setTransform(r, 0, 0, r, 0, 0);
   const b = $('.slot').getBoundingClientRect();
   home = { x: b.left + b.width / 2, y: b.top + b.height / 2, w: b.width };
@@ -145,10 +145,14 @@ function setState(s) {
 }
 
 /* ---------- Satu gambar per frame ---------- */
-let t0 = null, last = 0, shown = false;
+let t0 = null, last = 0, shown = false, clock = 0, started = !window.ReactNativeWebView;
+window.__start = () => { started = true; };
 function frame(ms) {
-  if (t0 === null) t0 = ms;
-  const t = still() ? T.end + 1 : (ms - t0) / 1000, dt = Math.min(.05, (ms - last) / 1000); last = ms;
+  if (!started) { g.fillStyle = C.ink; g.fillRect(0, 0, W, H); last = ms; requestAnimationFrame(frame); return; }
+  if (t0 === null) { t0 = ms; last = ms; clock = 0; }
+  const dt = Math.min(.05, (ms - last) / 1000); last = ms;
+  clock += Math.min(dt, 1 / 30);
+  const t = still() ? T.end + 1 : clock;
   const m = eMove(at(T.move, t)), p = { x: mix(big.x, home.x, m), y: mix(big.y, home.y, m), w: mix(big.w, home.w, m) };
   const w = eWave(at(T.wave, t));
 
@@ -179,9 +183,9 @@ function frame(ms) {
 }
 
 let looping = false, run = 0;
-function replay() { run++; setState('idle'); t0 = null; shown = false; level = 1.04; document.body.classList.remove('in'); $('meta[name=theme-color]').content = C.ink; post('theme:ink'); }
+function replay() { run++; setState('idle'); t0 = null; clock = 0; shown = false; level = 1.04; document.body.classList.remove('in'); $('meta[name=theme-color]').content = C.ink; post('theme:ink'); }
 $('.slot').addEventListener('click', (e) => { if (shown) { forced = true; replay(); e.stopPropagation(); } });
-addEventListener('click', () => { if (!shown && t0 !== null) t0 = Math.min(t0, last - T.wave[0] * 1000); });   // ketuk untuk melewati
+addEventListener('click', () => { if (!shown && t0 !== null) clock = Math.max(clock, T.wave[0]); });   // ketuk untuk melewati
 
 
 /* Login Google dikerjakan aplikasi; hasilnya dikirim balik lewat window.__result():
@@ -196,7 +200,10 @@ $('.go').addEventListener('click', async () => {
 });
 
 setState('idle'); level = 1.04; measure(); addEventListener('resize', measure);
-if (document.fonts) document.fonts.ready.then(measure);
+(document.fonts ? document.fonts.ready : Promise.resolve()).then(() => {
+  measure();
+  requestAnimationFrame(() => requestAnimationFrame(() => post('ready')));
+});
 requestAnimationFrame(frame);
 </script>
 </body>

@@ -1,5 +1,6 @@
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useRef, useState, type ComponentType, type Ref } from 'react';
+import { useEffect, useRef, useState, type ComponentType, type Ref } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import WebViewBase, { type WebViewMessageEvent } from 'react-native-webview';
@@ -36,8 +37,23 @@ export function LoginScreen({ onLogin, buildLabel }: Props) {
   // Dokumen belum ada saat skrip ini jalan → titipkan nilainya; halaman memakainya saat dimuat.
   const setup = `window.__SA = { top: ${insets.top}, bottom: ${insets.bottom} }; true;`;
 
+  // Tutup splash lalu mulai animasi — sekali saja (tanda 'ready', atau cadangan 4 detik).
+  const begun = useRef(false);
+  const begin = () => {
+    if (begun.current) return;
+    begun.current = true;
+    SplashScreen.hideAsync()
+      .catch(() => undefined)
+      .finally(() => web.current?.injectJavaScript('window.__start && window.__start(); true;'));
+  };
+  useEffect(() => {
+    const id = setTimeout(begin, 4000);
+    return () => clearTimeout(id);
+  }, []);
+
   const onMessage = async (e: WebViewMessageEvent) => {
     const msg = e.nativeEvent.data;
+    if (msg === 'ready') return begin();
     if (msg === 'theme:mint' || msg === 'theme:ink') return setTheme(msg === 'theme:mint' ? 'mint' : 'ink');
     if (msg !== 'login') return;
     const result = await onLogin();

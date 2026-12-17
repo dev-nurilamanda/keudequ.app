@@ -6,6 +6,7 @@ import {
   PlusJakartaSans_800ExtraBold,
   useFonts,
 } from '@expo-google-fonts/plus-jakarta-sans';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -19,6 +20,11 @@ import { MainTabs } from './src/navigation/MainTabs';
 import { CreateBusinessScreen } from './src/screens/CreateBusinessScreen';
 import { LoginScreen, type LoginResult } from './src/screens/LoginScreen';
 import { colors, font, spacing, type } from './src/theme';
+
+// Splash (latar gelap polos) tetap tampil sampai layar pertama benar-benar siap:
+// halaman login memberi tanda sendiri; layar lain menutupnya saat status login diketahui.
+SplashScreen.preventAutoHideAsync().catch(() => undefined);
+SplashScreen.setOptions({ fade: true, duration: 250 });
 
 /**
  * Mis. "v1.0.0 (build 16) · 7e60233" — sebutkan ini setiap melaporkan bug:
@@ -55,6 +61,10 @@ function Root() {
       }),
     [],
   );
+
+  useEffect(() => {
+    if (ready && user) SplashScreen.hideAsync().catch(() => undefined);
+  }, [ready, user]);
 
   if (!ready) return <Centered />;
   return user ? <SignedIn user={user} /> : <SignedOut />;
