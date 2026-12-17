@@ -69,13 +69,15 @@ service cloud.firestore {
       match /products/{productId} {
         // ADR-007: goods = barang (wajib stok), digital/service = tanpa stok.
         function validProduct(p) {
-          return p.keys().hasOnly(['name', 'type', 'category', 'price', 'cost', 'stock', 'unit', 'source', 'sold', 'createdAt', 'updatedAt'])
+          return p.keys().hasOnly(['name', 'type', 'category', 'price', 'cost', 'stock', 'unit', 'source', 'provider', 'active', 'sold', 'createdAt', 'updatedAt'])
             && p.name is string && p.name.size() > 0 && p.name.size() <= 80
             && p.type in ['goods', 'digital', 'service']
             && p.category is string && p.category.size() > 0 && p.category.size() <= 40
             && p.price is int && p.price >= 0
             && (!('cost' in p) || (p.cost is int && p.cost >= 0))
             && (!('source' in p) || (p.source is string && p.source.size() <= 40))
+            && (!('provider' in p) || (p.provider is string && p.provider.size() <= 40))
+            && (!('active' in p) || p.active is bool)
             && (!('sold' in p) || p.sold is number)
             && (p.type == 'goods'
                   ? (p.stock is number)

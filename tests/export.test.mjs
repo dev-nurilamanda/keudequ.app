@@ -83,13 +83,13 @@ test('teks yang bisa dijalankan Excel sebagai rumus dinetralkan', () => {
 
 test('produk: urut nama, stok hanya untuk barang', () => {
   const csv = productsCsv([
-    { id: '2', name: 'Telkomsel 10rb', type: 'digital', category: 'Pulsa', price: 12000, cost: 10400, stock: 5, sold: 9 },
-    { id: '1', name: 'Casing', type: 'goods', category: 'Aksesoris', price: 25000, stock: 3, unit: 'pcs' },
+    { id: '2', name: 'Telkomsel 10rb', type: 'digital', category: 'Pulsa', provider: 'Telkomsel', price: 12000, cost: 10400, stock: 5, sold: 9 },
+    { id: '1', name: 'Casing', type: 'goods', category: 'Aksesoris', price: 25000, stock: 3, unit: 'pcs', active: false },
   ]);
   const [h, a, b] = lines(csv);
-  assert.equal(h, 'Nama;Jenis;Kategori;Sumber modal;Harga jual;Modal;Stok;Satuan;Terjual');
-  assert.equal(a, 'Casing;Barang;Aksesoris;;25000;;3;pcs;0');
-  assert.equal(b, 'Telkomsel 10rb;Digital;Pulsa;;12000;10400;;;9');
+  assert.equal(h, 'Nama;Jenis;Kategori;Provider;Sumber modal;Harga jual;Modal;Stok;Satuan;Terjual;Dijual');
+  assert.equal(a, 'Casing;Barang;Aksesoris;;;25000;;3;pcs;0;Tidak');
+  assert.equal(b, 'Telkomsel 10rb;Digital;Pulsa;Telkomsel;;12000;10400;;;9;Ya');
 });
 
 test('periode: bulan ini, bulan lalu (melewati pergantian tahun), semua', () => {

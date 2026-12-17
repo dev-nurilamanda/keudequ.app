@@ -47,7 +47,9 @@ export function PickProductScreen(props: Props) {
     return () => sub.remove();
   }, [onBack]);
 
-  const list = products ?? [];
+  const all = products ?? [];
+  // Produk yang dimatikan ("Masih dijual" = off) tidak ditawarkan di kasir.
+  const list = useMemo(() => all.filter((p) => p.active !== false), [all]);
   const sections = useMemo(() => {
     if (q.trim()) {
       const found = filterProducts(list, q, null);
@@ -63,7 +65,7 @@ export function PickProductScreen(props: Props) {
   }, [list, q]);
 
   const qtyOf = (id: string) => cart.find((l) => l.productId === id)?.qty;
-  const byId = (id: string) => list.find((p) => p.id === id);
+  const byId = (id: string) => all.find((p) => p.id === id);
   const sheetProduct = sheet?.kind === 'item' ? byId(sheet.productId) : undefined;
   const total = cartTotal(cart);
 

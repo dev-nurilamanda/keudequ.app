@@ -75,6 +75,19 @@ describe('Produk', () => {
   const p = (extra = {}) => ({ name: 'Tempered glass', type: 'goods', category: 'Aksesoris', price: 25000, cost: 10000, stock: 5, unit: 'pcs', ...extra });
   it('pemilik bisa menambah produk valid', () =>
     assertSucceeds(setDoc(doc(db(OWNER), `${BIZ}/products/teh`), p())));
+  it('pemilik bisa menyimpan provider & status "Masih dijual"', () =>
+    assertSucceeds(setDoc(doc(db(OWNER), `${BIZ}/products/tsel20`), {
+      name: 'Telkomsel 20rb', type: 'digital', category: 'Pulsa', price: 22000, cost: 20500,
+      source: 'WeKios', provider: 'Telkomsel', active: false,
+    })));
+  it('TIDAK bisa provider lebih dari 40 karakter', () =>
+    assertFails(setDoc(doc(db(OWNER), `${BIZ}/products/x`), p({ provider: 'x'.repeat(41) }))));
+  it('TIDAK bisa provider bukan teks', () =>
+    assertFails(setDoc(doc(db(OWNER), `${BIZ}/products/x`), p({ provider: 5 }))));
+  it('TIDAK bisa status dijual bukan true/false', () =>
+    assertFails(setDoc(doc(db(OWNER), `${BIZ}/products/x`), p({ active: 'ya' }))));
+  it('kasir TIDAK bisa mematikan produk', () =>
+    assertFails(updateDoc(doc(db(CASHIER), `${BIZ}/products/kopi`), { active: false })));
   it('TIDAK bisa nama kosong', () =>
     assertFails(setDoc(doc(db(OWNER), `${BIZ}/products/teh`), p({ name: '' }))));
   it('TIDAK bisa harga negatif', () =>

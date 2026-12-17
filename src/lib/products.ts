@@ -30,6 +30,10 @@ export type Product = {
   unit?: string;
   /** Sumber modal / pemasok, mis. WeKios, Digipos, grosir. Opsional. */
   source?: string;
+  /** Operator (Telkomsel, XL, …) untuk pulsa & data. Opsional. */
+  provider?: string;
+  /** false = tidak dijual lagi: hilang dari layar kasir, riwayat tetap. Data lama tanpa field ini = dijual. */
+  active?: boolean;
   /** Jumlah terjual sepanjang waktu (untuk "Paling sering laku"). Diisi oleh penjualan. */
   sold?: number;
 };
@@ -52,6 +56,8 @@ function normalize(id: string, d: Record<string, unknown>): Product {
     stock: typeof d.stock === 'number' ? d.stock : d.type ? undefined : 0,
     unit: typeof d.unit === 'string' ? d.unit : undefined,
     source: typeof d.source === 'string' ? d.source : undefined,
+    provider: typeof d.provider === 'string' ? d.provider : undefined,
+    active: d.active !== false,
     sold: typeof d.sold === 'number' ? d.sold : 0,
   };
 }
@@ -81,6 +87,7 @@ export function validateProduct(p: ProductInput): string | null {
   if (!Number.isFinite(p.price) || p.price < 0) return 'Harga jual tidak valid.';
   if (p.cost !== undefined && (!Number.isFinite(p.cost) || p.cost < 0)) return 'Harga modal tidak valid.';
   if ((p.source?.trim().length ?? 0) > 40) return 'Sumber modal maksimal 40 karakter.';
+  if ((p.provider?.trim().length ?? 0) > 40) return 'Provider maksimal 40 karakter.';
   if (tracksStock(p) && !Number.isFinite(p.stock ?? NaN)) return 'Stok wajib diisi untuk barang.';
   return null;
 }
@@ -95,6 +102,8 @@ function toDoc(p: ProductInput) {
   };
   if (p.cost !== undefined) out.cost = Math.max(0, Math.round(p.cost));
   if (p.source?.trim()) out.source = p.source.trim();
+  if (p.provider?.trim()) out.provider = p.provider.trim();
+  out.active = p.active !== false;
   if (tracksStock(p)) {
     out.stock = p.stock ?? 0;
     if (p.unit?.trim()) out.unit = p.unit.trim();
@@ -116,7 +125,7 @@ export function updateProduct(bizId: string, id: string, p: ProductInput) {
   const data = toDoc(p);
   // updateDoc tidak menghapus field yang tidak dikirim → hapus eksplisit.
   const removed: Record<string, unknown> = {};
-  for (const k of ['cost', 'stock', 'unit', 'source']) if (!(k in data)) removed[k] = deleteField();
+  for (const k of ['cost', 'stock', 'unit', 'source', 'provider']) if (!(k in data)) removed[k] = deleteField();
   return updateDoc(doc(productsCol(bizId), id), { ...data, ...removed, updatedAt: serverTimestamp() });
 }
 

@@ -111,7 +111,7 @@ export function salesCsv(sales: Sale[]) {
   return csv(SALES_HEADER, rows);
 }
 
-export const PRODUCTS_HEADER = ['Nama', 'Jenis', 'Kategori', 'Sumber modal', 'Harga jual', 'Modal', 'Stok', 'Satuan', 'Terjual'];
+export const PRODUCTS_HEADER = ['Nama', 'Jenis', 'Kategori', 'Provider', 'Sumber modal', 'Harga jual', 'Modal', 'Stok', 'Satuan', 'Terjual', 'Dijual'];
 
 export function productsCsv(products: Product[]) {
   const rows = [...products]
@@ -120,12 +120,14 @@ export function productsCsv(products: Product[]) {
       p.name,
       TYPE_LABEL[p.type] ?? p.type,
       p.category,
+      p.provider,
       p.source,
       p.price,
       p.cost,
       p.type === 'goods' ? p.stock : '',
       p.unit,
       p.sold ?? 0,
+      p.active === false ? 'Tidak' : 'Ya',
     ]);
   return csv(PRODUCTS_HEADER, rows);
 }

@@ -36,7 +36,14 @@ Setiap laporan bug menyertakan label build dari tab Pengaturan, mis. `v1.0.0 (bu
       → animasi pindah dari WebView ke **Skia** di thread UI (keputusan Nuril, pilihan C; APK 13 → 19 MB);
       splash ditutup saat layar siap; ikon berlatar gelap. **Lolos uji Nuril di build #21**: tanpa jeda,
       mulus, teks muncul berurutan, ketuk = lewati, ketuk logo = putar ulang, login berulang berhasil.
-- [ ] P4 Sumber modal & Kategori sebagai dropdown — **menunggu desain form produk dari Nuril**
+- [ ] P2 Halaman Produk & form dari desain Nuril — dibuat, **menunggu uji Nuril**
+  - Daftar: tabel Nama/Modal/Jual/Untung per kategori, chip kategori, cari nama/provider, "N dijual",
+    produk nonaktif di "Tidak dijual" (redup) & tidak muncul di kasir
+  - Form: dropdown Jenis/Kategori/Provider/Sumber modal (+ isian baru), kartu Untung/Rugi,
+    "Simpan meski rugi", sakelar "Masih dijual", tombol Hapus kecil
+  - Keputusan Nuril: Jenis tetap ada & stok hanya untuk Barang; Provider hanya muncul untuk kategori
+    pulsa & data (kata kunci pulsa/data/kuota/paket/perdana/voucher, atau bila sudah terisi); sakelar + Hapus
+  - Keadaan kosong: gambar kartu daftar kosong + tombol tambah (bukan gambar toko)
 
 ## Ditunda (diputuskan Nuril)
 

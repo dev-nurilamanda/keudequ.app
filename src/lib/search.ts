@@ -1,9 +1,9 @@
-type Searchable = { name: string; category: string; source?: string };
+type Searchable = { name: string; category: string; source?: string; provider?: string };
 
 const norm = (s: string) => s.toLocaleLowerCase('id').normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
 
 /**
- * Saring produk: setiap kata di pencarian harus muncul di nama, kategori, atau sumber
+ * Saring produk: setiap kata di pencarian harus muncul di nama, kategori, sumber, atau provider
  * (mis. "redmi temp" cocok dengan "Tempered glass Redmi Note 13").
  */
 export function filterProducts<T extends Searchable>(items: T[], q: string, category: string | null): T[] {
@@ -11,7 +11,7 @@ export function filterProducts<T extends Searchable>(items: T[], q: string, cate
   return items.filter((p) => {
     if (category && p.category !== category) return false;
     if (words.length === 0) return true;
-    const hay = norm(`${p.name} ${p.category} ${p.source ?? ''}`);
+    const hay = norm(`${p.name} ${p.category} ${p.source ?? ''} ${p.provider ?? ''}`);
     return words.every((w) => hay.includes(w));
   });
 }
