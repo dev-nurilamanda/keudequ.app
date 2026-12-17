@@ -17,7 +17,7 @@ import { useBusiness } from './src/lib/business';
 import { signInWithGoogle, signOut, subscribeAuth } from './src/lib/firebase';
 import { MainTabs } from './src/navigation/MainTabs';
 import { CreateBusinessScreen } from './src/screens/CreateBusinessScreen';
-import { LoginScreen } from './src/screens/LoginScreen';
+import { LoginScreen, type LoginResult } from './src/screens/LoginScreen';
 import { colors, font, spacing, type } from './src/theme';
 
 /**
@@ -61,22 +61,21 @@ function Root() {
 }
 
 function SignedOut() {
-  const [busy, setBusy] = useState(false);
-
-  const login = async () => {
-    setBusy(true);
+  const login = async (): Promise<LoginResult> => {
     try {
       const u = await signInWithGoogle();
-      // Jangan diam saja saat batal: pengguna harus tahu apa yang terjadi.
-      if (!u) Alert.alert('Login dibatalkan', 'Pilih akun Google untuk melanjutkan.');
+      // Batal tidak boleh diam saja: halaman login menampilkan "Masuk dibatalkan".
+      return u ? 'success' : 'cancelled';
     } catch (e) {
-      Alert.alert('Login gagal', e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
+      const msg = e instanceof Error ? e.message : String(e);
+      if (/network|NETWORK_ERROR|7:/i.test(msg)) return 'offline';
+      // Pesan teknis tetap ditampilkan: dibutuhkan saat debugging (mis. DEVELOPER_ERROR).
+      Alert.alert('Login gagal', msg);
+      return 'error';
     }
   };
 
-  return <LoginScreen busy={busy} onLogin={login} buildLabel={BUILD_LABEL} />;
+  return <LoginScreen onLogin={login} buildLabel={BUILD_LABEL} />;
 }
 
 function SignedIn({ user }: { user: User }) {

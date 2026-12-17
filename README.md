@@ -75,3 +75,11 @@ Merilis versi baru:
 1. Naikkan `version` di `app.json` (perbaikan bug `1.0.0 → 1.0.1`, fitur baru `1.0.0 → 1.1.0`), commit, push.
 2. GitHub → **Releases → Draft a new release** → tag `v<versi>` yang **sama persis** (mis. `v1.0.1`).
 3. Workflow membuat APK + AAB. Bila tag ≠ `version`, build **sengaja gagal**.
+
+## Merek & halaman login
+
+- Logo asli: `docs/brand/keudequ-icon.svg` (desain Nuril). Ikon aplikasi, ikon adaptif/monokrom, dan splash di
+  `assets/` diturunkan dari logo itu.
+- Halaman login = desain Nuril (`docs/brand/login-desain-nuril.html`), diadaptasi ke `assets/login/login.html`
+  dan dijalankan di WebView. Setelah mengubah `login.html`, jalankan `node scripts/build-login-html.mjs`
+  (tes akan gagal bila lupa).

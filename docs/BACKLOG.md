@@ -25,6 +25,7 @@ Setiap laporan bug menyertakan label build dari tab Pengaturan, mis. `v1.0.0 (bu
 - [x] P4 Nama produk di tabel Penjualan turun baris (kolom sempit) → nama lebar penuh, angka di baris kedua
 - [x] P4 "Sumber modal (boleh kosong)" terkesan tidak berguna → teks diganti dengan penjelasan manfaat
 - [x] P2 Tab Akun → **Pengaturan**; nama usaha & akun pembayaran dibuka di sub-halaman
+- [x] P4 Logo & halaman login dari desain Nuril (animasi asli di WebView, ikon adaptif + monokrom, splash)
 - [ ] P4 Sumber modal & Kategori sebagai dropdown — **menunggu desain form produk dari Nuril**
 
 ## Ditunda (diputuskan Nuril)
