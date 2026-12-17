@@ -146,7 +146,8 @@ export function ProductFormModal({ bizId, visible, product, allProducts, onClose
         <TextField label="Nama produk" placeholder={PLACEHOLDER[kind]} value={name} onChangeText={setName} maxLength={80} />
 
         <View style={styles.section}>
-          <Text style={styles.label}>Sumber modal (boleh kosong)</Text>
+          <Text style={styles.label}>Sumber modal</Text>
+          <Text style={styles.hint}>Tempat kamu membeli stok atau saldo. Tampil di daftar & bisa dicari.</Text>
           <View style={styles.bleed}>
             <ChipRow items={sources} value={sources.includes(source) ? source : null} onChange={(s) => setSource(s ?? '')} allLabel={false} />
           </View>

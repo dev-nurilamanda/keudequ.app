@@ -18,7 +18,7 @@ export function CreateBusinessScreen({ uid }: { uid: string }) {
   return (
     <Card style={styles.card}>
       <Text style={font(800, 21)}>Buat usaha pertamamu</Text>
-      <Text style={type.caption}>Beri nama usahamu. Nama ini bisa diubah nanti di tab Akun.</Text>
+      <Text style={type.caption}>Beri nama usahamu. Nama ini bisa diubah nanti di Pengaturan.</Text>
       <TextField
         label="Nama usaha"
         tone="field"

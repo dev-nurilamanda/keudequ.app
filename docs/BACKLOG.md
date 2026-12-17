@@ -1,7 +1,7 @@
 # Backlog KeudeQu
 
 Prioritas: **P1** rusak/salah/wajib · **P2** alur inti · **P3** fitur · **P4** poles tampilan.
-Setiap laporan bug menyertakan label build dari tab Akun, mis. `v1.0.0 (build 16) · b638f7c`.
+Setiap laporan bug menyertakan label build dari tab Pengaturan, mis. `v1.0.0 (build 16) · b638f7c`.
 
 ## Syarat sebelum Play Store (P1, semuanya wajib)
 
@@ -19,9 +19,13 @@ Setiap laporan bug menyertakan label build dari tab Akun, mis. `v1.0.0 (build 16
 - [ ] **Upload keystore** tetap (secret `UPLOAD_KEYSTORE_BASE64`, cadangan di 2 tempat)
 - [ ] **Uji tertutup** sesuai syarat Play Console untuk akun developer pribadi baru
 
-## Temuan review UI build #14 (menunggu laporan Nuril)
+## Temuan review UI build #14 (laporan Nuril, 18 Des)
 
-- [ ] …
+- [x] P1 Halaman login menampilkan "Untung hari ini Rp0" padahal belum login → login didesain ulang tanpa angka
+- [x] P4 Nama produk di tabel Penjualan turun baris (kolom sempit) → nama lebar penuh, angka di baris kedua
+- [x] P4 "Sumber modal (boleh kosong)" terkesan tidak berguna → teks diganti dengan penjelasan manfaat
+- [x] P2 Tab Akun → **Pengaturan**; nama usaha & akun pembayaran dibuka di sub-halaman
+- [ ] P4 Sumber modal & Kategori sebagai dropdown — **menunggu desain form produk dari Nuril**
 
 ## Ditunda (diputuskan Nuril)
 

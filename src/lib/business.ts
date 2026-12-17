@@ -7,7 +7,7 @@ export type Business = {
   name: string;
   ownerUid: string;
   members: Record<string, 'owner' | 'cashier'>;
-  /** Tempat bayar selain tunai (bank, e-wallet). Diatur pemilik di tab Akun. */
+  /** Tempat bayar selain tunai (bank, e-wallet). Diatur pemilik di Pengaturan → Akun pembayaran. */
   paymentAccounts: PaymentAccount[];
 };
 

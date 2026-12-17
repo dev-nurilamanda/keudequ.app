@@ -17,6 +17,7 @@ import { useBusiness } from './src/lib/business';
 import { signInWithGoogle, signOut, subscribeAuth } from './src/lib/firebase';
 import { MainTabs } from './src/navigation/MainTabs';
 import { CreateBusinessScreen } from './src/screens/CreateBusinessScreen';
+import { LoginScreen } from './src/screens/LoginScreen';
 import { colors, font, spacing, type } from './src/theme';
 
 /**
@@ -75,23 +76,7 @@ function SignedOut() {
     }
   };
 
-  return (
-    <Page title="KeudeQu" subtitle="Catatan penjualan & untung usahamu">
-      <View style={styles.hero}>
-        <Text style={font(500, 15, '#FFFFFF')}>Untung hari ini</Text>
-        <Text style={font(800, 28, colors.mint)}>Rp0</Text>
-        <Text style={font(500, 13, colors.heroMuted)}>Catat setiap penjualan, lihat untungmu langsung.</Text>
-      </View>
-      <Card style={styles.card}>
-        <Text style={styles.body}>
-          Masuk dengan Google untuk mencadangkan datamu. Setelah login, KeudeQu tetap bisa dipakai walau tanpa
-          sinyal.
-        </Text>
-        <PillButton title={busy ? 'Memproses…' : 'Masuk dengan Google'} onPress={login} disabled={busy} />
-      </Card>
-      <Text style={styles.footer}>{BUILD_LABEL}</Text>
-    </Page>
-  );
+  return <LoginScreen busy={busy} onLogin={login} buildLabel={BUILD_LABEL} />;
 }
 
 function SignedIn({ user }: { user: User }) {
@@ -155,6 +140,5 @@ const styles = StyleSheet.create({
   subtitle: { ...font(500, 16, colors.muted), marginTop: spacing.xs },
   body: { ...font(500, 16), lineHeight: 23 },
   card: { padding: 20, gap: 16 },
-  hero: { borderRadius: 28, backgroundColor: colors.ink, padding: 20, gap: 6 },
   footer: { ...type.tiny, textAlign: 'center', marginTop: spacing.lg },
 });

@@ -8,15 +8,15 @@ import type { Sale } from '../lib/ledger';
 import { useProducts } from '../lib/products';
 import { useTodaySales } from '../lib/sales';
 import { useSyncStatus } from '../lib/sync';
-import { AccountScreen } from '../screens/AccountScreen';
 import { PickProductScreen } from '../screens/PickProductScreen';
 import { ProductsScreen } from '../screens/ProductsScreen';
 import { ReportsScreen } from '../screens/ReportsScreen';
 import { SaleDetailSheet } from '../screens/SaleDetailSheet';
 import { SalesScreen } from '../screens/SalesScreen';
+import { SettingsScreen } from '../screens/SettingsScreen';
 import { colors } from '../theme';
 
-type Tab = 'sales' | 'products' | 'reports' | 'account';
+type Tab = 'sales' | 'products' | 'reports' | 'settings';
 
 /**
  * Data yang dipakai banyak layar (produk, penjualan hari ini, keranjang, status sinkron)
@@ -88,7 +88,7 @@ export function MainTabs({ user, business, buildLabel }: { user: User; business:
         ) : tab === 'reports' ? (
           <ReportsScreen bizId={business.id} todaySales={todaySales} accounts={business.paymentAccounts} sync={sync} />
         ) : (
-          <AccountScreen user={user} business={business} buildLabel={buildLabel} sync={sync} />
+          <SettingsScreen user={user} business={business} buildLabel={buildLabel} sync={sync} />
         )}
       </View>
       <TabBar<Tab>
@@ -96,7 +96,7 @@ export function MainTabs({ user, business, buildLabel }: { user: User; business:
           { key: 'sales', label: 'Penjualan', icon: 'receipt-outline', iconOn: 'receipt' },
           { key: 'products', label: 'Produk', icon: 'cube-outline', iconOn: 'cube' },
           { key: 'reports', label: 'Laporan', icon: 'bar-chart-outline', iconOn: 'bar-chart' },
-          { key: 'account', label: 'Akun', icon: 'person-circle-outline', iconOn: 'person-circle' },
+          { key: 'settings', label: 'Pengaturan', icon: 'settings-outline', iconOn: 'settings' },
         ]}
         active={tab}
         onChange={setTab}

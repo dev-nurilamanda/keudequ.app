@@ -68,7 +68,7 @@ base64 -w0 keudequ-upload.keystore                   # → secret UPLOAD_KEYSTOR
 | **Build** | `16` | Nomor run workflow *Build Android* (otomatis) | Play Store (`versionCode`, wajib selalu naik) |
 | **Kode** | `7e60233` | Commit Git | Developer: kode persis yang dibangun |
 
-Ketiganya tampil di tab **Akun**, mis. `v1.0.0 (build 16) · 7e60233`. **Setiap laporan bug wajib
+Ketiganya tampil di tab **Pengaturan**, mis. `v1.0.0 (build 16) · 7e60233`. **Setiap laporan bug wajib
 menyebutkannya.**
 
 Merilis versi baru:

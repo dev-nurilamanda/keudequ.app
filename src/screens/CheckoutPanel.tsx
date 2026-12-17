@@ -101,7 +101,7 @@ export function CheckoutPanel({ cart, accounts, onEditLine, onSave, onClose }: P
       />
       {accounts.length === 0 ? (
         <Text style={[font(500, 12, colors.muted), styles.hint]}>
-          Terima lewat bank atau e-wallet? Tambahkan akunnya (BSI, DANA, GoPay…) di tab Akun.
+          Terima lewat bank atau e-wallet? Tambahkan akunnya di Pengaturan → Akun pembayaran.
         </Text>
       ) : null}
 
