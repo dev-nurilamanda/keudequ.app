@@ -3,6 +3,8 @@ name: Build Android
 on:
   push:
     branches: [main]
+    # Rilis: buat tag v<versi> yang SAMA dengan "version" di app.json (mis. v1.0.0).
+    tags: ['v*']
     # Perubahan yang tidak memengaruhi APK tidak perlu build 10 menit.
     paths-ignore: ['docs/**', '**.md', 'firestore.rules', 'firestore-tests/**', 'firebase.json']
   workflow_dispatch:
@@ -63,6 +65,26 @@ jobs:
           fi
           echo "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=$WEB_ID" >> "$GITHUB_ENV"
 
+      # Satu sumber versi: app.json → "version" (dilihat orang, mis. 1.0.0).
+      # versionCode (dilihat Play Store, wajib naik tiap upload) = nomor run workflow ini,
+      # jadi selalu naik otomatis. Jangan ganti nama file workflow: nomor run bisa mulai dari 1 lagi.
+      - name: Versi
+        run: |
+          VERSION=$(python3 -c "import json; print(json.load(open('app.json'))['expo']['version'])")
+          if [[ "$GITHUB_REF" == refs/tags/v* ]] && [ "${GITHUB_REF_NAME#v}" != "$VERSION" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME tidak sama dengan version $VERSION di app.json. Samakan dulu."
+            exit 1
+          fi
+          python3 - <<PY
+          import json
+          d = json.load(open('app.json'))
+          d['expo']['android']['versionCode'] = int("$GITHUB_RUN_NUMBER")
+          json.dump(d, open('app.json', 'w'), indent=2)
+          PY
+          echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "EXPO_PUBLIC_BUILD_NUMBER=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+          echo "### KeudeQu v$VERSION · build $GITHUB_RUN_NUMBER · ${GITHUB_SHA::7}" >> "$GITHUB_STEP_SUMMARY"
+
       - run: npx expo prebuild --platform android --no-install
 
       # Simpan unduhan & hasil kompilasi Gradle antar-build (hanya main yang menulis cache).
@@ -111,7 +133,7 @@ jobs:
       # AAB untuk Play Store: semua arsitektur; Play memotongnya per perangkat.
       # Tidak bisa dipasang langsung di HP → hanya dibuat bila diminta (Run workflow → centang AAB).
       - name: Build AAB (semua arsitektur)
-        if: inputs.aab
+        if: inputs.aab || startsWith(github.ref, 'refs/tags/v')
         run: cd android && ./gradlew bundleRelease --no-daemon
 
       - name: Ukuran hasil build
@@ -119,11 +141,11 @@ jobs:
 
       - uses: actions/upload-artifact@v5
         with:
-          name: keudequ-apk-${{ env.EXPO_PUBLIC_BUILD_ID }}
+          name: keudequ-v${{ env.APP_VERSION }}-build${{ github.run_number }}-apk
           path: android/app/build/outputs/apk/release/*.apk
 
       - uses: actions/upload-artifact@v5
-        if: inputs.aab
+        if: inputs.aab || startsWith(github.ref, 'refs/tags/v')
         with:
-          name: keudequ-aab-${{ env.EXPO_PUBLIC_BUILD_ID }}
+          name: keudequ-v${{ env.APP_VERSION }}-build${{ github.run_number }}-aab
           path: android/app/build/outputs/bundle/release/*.aab

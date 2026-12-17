@@ -59,3 +59,19 @@ base64 -w0 keudequ-upload.keystore                   # → secret UPLOAD_KEYSTOR
 | `UPLOAD_KEYSTORE_BASE64` | keystore dalam base64 |
 | `UPLOAD_KEY_ALIAS` | `keudequ-upload` |
 | `UPLOAD_STORE_PASSWORD` / `UPLOAD_KEY_PASSWORD` | password keystore |
+
+## Versi & rilis
+
+| Nama | Contoh | Dari mana | Untuk siapa |
+|---|---|---|---|
+| **Versi** | `1.0.0` | `app.json` → `expo.version` (diubah manual) | Pengguna, catatan rilis |
+| **Build** | `16` | Nomor run workflow *Build Android* (otomatis) | Play Store (`versionCode`, wajib selalu naik) |
+| **Kode** | `7e60233` | Commit Git | Developer: kode persis yang dibangun |
+
+Ketiganya tampil di tab **Akun**, mis. `v1.0.0 (build 16) · 7e60233`. **Setiap laporan bug wajib
+menyebutkannya.**
+
+Merilis versi baru:
+1. Naikkan `version` di `app.json` (perbaikan bug `1.0.0 → 1.0.1`, fitur baru `1.0.0 → 1.1.0`), commit, push.
+2. GitHub → **Releases → Draft a new release** → tag `v<versi>` yang **sama persis** (mis. `v1.0.1`).
+3. Workflow membuat APK + AAB. Bila tag ≠ `version`, build **sengaja gagal**.

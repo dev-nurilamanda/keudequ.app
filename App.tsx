@@ -19,8 +19,12 @@ import { MainTabs } from './src/navigation/MainTabs';
 import { CreateBusinessScreen } from './src/screens/CreateBusinessScreen';
 import { colors, font, spacing, type } from './src/theme';
 
-/** Mis. "v1.0.0 · 7316ac7" — cocokkan dengan commit di GitHub Actions. */
-const BUILD_LABEL = `v${appConfig.expo.version} · ${process.env.EXPO_PUBLIC_BUILD_ID ?? 'dev'}`;
+/**
+ * Mis. "v1.0.0 (build 16) · 7e60233" — sebutkan ini setiap melaporkan bug:
+ * versi = rilis, build = nomor run "Build Android" di GitHub Actions, kode = commit.
+ */
+const BUILD_NUMBER = process.env.EXPO_PUBLIC_BUILD_NUMBER;
+const BUILD_LABEL = `v${appConfig.expo.version}${BUILD_NUMBER ? ` (build ${BUILD_NUMBER})` : ''} · ${process.env.EXPO_PUBLIC_BUILD_ID ?? 'dev'}`;
 
 export default function App() {
   // Font dimuat dari aset lokal (bukan internet), jadi cepat & tetap jalan offline.
