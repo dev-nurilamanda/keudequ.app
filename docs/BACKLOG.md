@@ -12,7 +12,11 @@ Setiap laporan bug menyertakan label build dari tab Pengaturan, mis. `v1.0.0 (bu
   - When: Akun → Hapus akun → konfirmasi
   - Then: dokumen usaha, produk, penjualan, ringkasan harian terhapus dari server; akun Google
     tidak lagi terhubung; login berikutnya mulai dari "Buat usaha pertamamu"
-- [ ] **Unduh salinan data** (ekspor penjualan & produk, mis. CSV)
+- [ ] **Unduh salinan data** (ekspor penjualan & produk, mis. CSV) — dibuat, **menunggu uji Nuril**
+  - Pengaturan → Data → Ekspor data; penjualan per periode (Bulan ini / Bulan lalu / Semua) + produk
+  - CSV pemisah `;` + BOM (Excel bahasa Indonesia), satu baris per barang, transaksi batal berstatus "Batal"
+  - Given: ada penjualan bulan ini / When: Ekspor penjualan → bagikan ke Drive/WhatsApp →
+    Then: file terbuka rapi per kolom di Excel/Sheets dan jumlah kolom Untung (Status = Sah) = laporan bulan ini
 - [ ] **Kebijakan privasi** (bahasa Indonesia) — ditulis SETELAH dua fitur di atas jadi;
       sebut Google Firebase sebagai penyedia server, kapan pengelola membuka data, hak pengguna (UU PDP)
 - [ ] Tautan **Kebijakan privasi** yang mudah ditemukan: di Pengaturan, dan kecil di halaman login

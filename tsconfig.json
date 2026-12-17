@@ -1,6 +1,8 @@
 {
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
-    "strict": true
+    "strict": true,
+    // Modul murni di src/lib diuji langsung oleh Node (npm test), yang butuh akhiran .ts.
+    "allowImportingTsExtensions": true
   }
 }

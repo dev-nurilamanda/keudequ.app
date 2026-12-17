@@ -50,7 +50,8 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 180
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "scheme": "keudequ"
   }

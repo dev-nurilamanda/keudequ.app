@@ -158,7 +158,7 @@ export function setSaleVoided(
   return batch.commit();
 }
 
-function toSale(id: string, d: Record<string, unknown>, pending: boolean): Sale {
+export function toSale(id: string, d: Record<string, unknown>, pending: boolean): Sale {
   const created = Number(d.clientCreatedAt ?? 0);
   return {
     id,
