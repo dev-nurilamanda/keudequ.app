@@ -28,6 +28,10 @@ Setiap laporan bug menyertakan label build dari tab Pengaturan, mis. `v1.0.0 (bu
 - [x] P4 "Sumber modal (boleh kosong)" terkesan tidak berguna → teks diganti dengan penjelasan manfaat
 - [x] P2 Tab Akun → **Pengaturan**; nama usaha & akun pembayaran dibuka di sub-halaman
 - [x] P4 Logo & halaman login dari desain Nuril (animasi asli di WebView, ikon adaptif + monokrom, splash)
+- [x] P2 Animasi login patah-patah, jeda logo diam di splash, ikon kurang terlihat (review video, build #18)
+      → animasi pindah dari WebView ke **Skia** di thread UI (keputusan Nuril, pilihan C; APK 13 → 19 MB);
+      splash ditutup saat layar siap; ikon berlatar gelap. **Lolos uji Nuril di build #21**: tanpa jeda,
+      mulus, teks muncul berurutan, ketuk = lewati, ketuk logo = putar ulang, login berulang berhasil.
 - [ ] P4 Sumber modal & Kategori sebagai dropdown — **menunggu desain form produk dari Nuril**
 
 ## Ditunda (diputuskan Nuril)
