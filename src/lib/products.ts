@@ -13,18 +13,42 @@ import {
 } from '@react-native-firebase/firestore';
 import { useEffect, useState } from 'react';
 
+/** goods = barang fisik (punya stok), digital = pulsa/kuota/token, service = jasa. */
+export type ProductType = 'goods' | 'digital' | 'service';
+
 export type Product = {
   id: string;
   name: string;
-  /** Harga jual dalam Rupiah, bilangan bulat. */
+  type: ProductType;
+  category: string;
+  /** Harga jual (Rupiah, bulat). */
   price: number;
-  stock: number;
+  /** Harga modal (Rupiah, bulat), opsional — untuk laba kotor. */
+  cost?: number;
+  /** Hanya untuk barang fisik. */
+  stock?: number;
   unit?: string;
 };
 
 export type ProductInput = Omit<Product, 'id'>;
 
+export const tracksStock = (p: Pick<Product, 'type'>) => p.type === 'goods';
+
 const productsCol = (bizId: string) => collection(getFirestore(), `businesses/${bizId}/products`);
+
+/** Data lama (sebelum ADR-007) tidak punya type/category → anggap barang. */
+function normalize(id: string, d: Record<string, unknown>): Product {
+  return {
+    id,
+    name: String(d.name ?? ''),
+    type: (d.type as ProductType) ?? 'goods',
+    category: (d.category as string) ?? 'Lainnya',
+    price: Number(d.price ?? 0),
+    cost: typeof d.cost === 'number' ? d.cost : undefined,
+    stock: typeof d.stock === 'number' ? d.stock : d.type ? undefined : 0,
+    unit: typeof d.unit === 'string' ? d.unit : undefined,
+  };
+}
 
 export function useProducts(bizId: string) {
   const [products, setProducts] = useState<Product[] | null>(null);
@@ -34,7 +58,7 @@ export function useProducts(bizId: string) {
     () =>
       onSnapshot(
         query(productsCol(bizId), orderBy('name')),
-        (snap) => setProducts(snap.docs.map((d) => ({ id: d.id, ...(d.data() as ProductInput) }))),
+        (snap) => setProducts(snap.docs.map((d) => normalize(d.id, d.data()))),
         (e) => setError(e.message),
       ),
     [bizId],
@@ -43,43 +67,49 @@ export function useProducts(bizId: string) {
   return { products, error };
 }
 
-/** Bersihkan input sebelum dikirim; aturan server juga memvalidasi ulang. */
-function clean(p: ProductInput) {
-  const out: Record<string, unknown> = {
-    name: p.name.trim(),
-    price: Math.max(0, Math.round(p.price)),
-    stock: p.stock,
-  };
-  if (p.unit?.trim()) out.unit = p.unit.trim();
-  return out;
-}
-
 export function validateProduct(p: ProductInput): string | null {
   if (!p.name.trim()) return 'Nama produk wajib diisi.';
   if (p.name.trim().length > 80) return 'Nama produk maksimal 80 karakter.';
-  if (!Number.isFinite(p.price) || p.price < 0) return 'Harga tidak valid.';
-  if (!Number.isFinite(p.stock)) return 'Stok tidak valid.';
+  if (!p.category.trim()) return 'Pilih atau ketik kategori.';
+  if (p.category.trim().length > 40) return 'Kategori maksimal 40 karakter.';
+  if (!Number.isFinite(p.price) || p.price < 0) return 'Harga jual tidak valid.';
+  if (p.cost !== undefined && (!Number.isFinite(p.cost) || p.cost < 0)) return 'Harga modal tidak valid.';
+  if (tracksStock(p) && !Number.isFinite(p.stock ?? NaN)) return 'Stok wajib diisi untuk barang.';
   return null;
 }
 
+/** Bentuk dokumen yang dikirim; aturan server memvalidasi ulang. */
+function toDoc(p: ProductInput) {
+  const out: Record<string, unknown> = {
+    name: p.name.trim(),
+    type: p.type,
+    category: p.category.trim(),
+    price: Math.max(0, Math.round(p.price)),
+  };
+  if (p.cost !== undefined) out.cost = Math.max(0, Math.round(p.cost));
+  if (tracksStock(p)) {
+    out.stock = p.stock ?? 0;
+    if (p.unit?.trim()) out.unit = p.unit.trim();
+  }
+  return out;
+}
+
 /*
- * Semua fungsi tulis mengembalikan Promise yang SENGAJA tidak ditunggu UI:
- * data lokal langsung tersimpan; Promise selesai saat server menerima,
- * atau gagal bila server menolak (mis. aturan keamanan) — tangkap untuk peringatan.
+ * Fungsi tulis mengembalikan Promise yang SENGAJA tidak ditunggu UI:
+ * data lokal tersimpan seketika; Promise selesai saat server menerima,
+ * atau gagal bila server menolak — tangkap untuk peringatan.
  */
 export function addProduct(bizId: string, p: ProductInput) {
   const ref = doc(productsCol(bizId)); // ID dibuat di perangkat → aman offline
-  return setDoc(ref, { ...clean(p), createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+  return setDoc(ref, { ...toDoc(p), createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
 }
 
 export function updateProduct(bizId: string, id: string, p: ProductInput) {
-  const data = clean(p);
-  return updateDoc(doc(productsCol(bizId), id), {
-    ...data,
-    // updateDoc tidak menghapus field yang tidak dikirim; satuan dikosongkan → hapus.
-    ...(data.unit === undefined ? { unit: deleteField() } : {}),
-    updatedAt: serverTimestamp(),
-  });
+  const data = toDoc(p);
+  // updateDoc tidak menghapus field yang tidak dikirim → hapus eksplisit.
+  const removed: Record<string, unknown> = {};
+  for (const k of ['cost', 'stock', 'unit']) if (!(k in data)) removed[k] = deleteField();
+  return updateDoc(doc(productsCol(bizId), id), { ...data, ...removed, updatedAt: serverTimestamp() });
 }
 
 export function removeProduct(bizId: string, id: string) {

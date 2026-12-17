@@ -4,9 +4,9 @@ rules_version = '2';
 // Prinsip: tolak semua, lalu buka hanya yang perlu (default deny).
 //
 // businesses/{bizId}            { name, ownerUid, members: { <uid>: 'owner' | 'cashier' } }
-//   products/{productId}        { name, price (Rupiah, bulat), stock, unit?, createdAt, updatedAt }
-//   sales/{saleId}              { items, total, cashierUid, createdAt, clientCreatedAt, negativeStock }
-//   dailySummary/{yyyy-mm-dd}   { total, count }
+//   products/{productId}        { name, type, category, price, cost?, stock?, unit?, createdAt, updatedAt }
+//   sales/{saleId}              { items, total, profit, paymentMethod, paid, change, cashierUid, createdAt, clientCreatedAt, day, negativeStock }
+//   dailySummary/{yyyy-mm-dd}   { total, count, profit, byMethod: { cash, transfer, qris } }
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -53,17 +53,26 @@ service cloud.firestore {
       // Hanya pemilik yang bisa mengubah; kepemilikan tidak bisa dipindah diam-diam.
       allow update: if signedIn()
         && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 60
         && request.resource.data.ownerUid == resource.data.ownerUid
         && request.resource.data.members[request.auth.uid] == 'owner';
 
       allow delete: if false;
 
       match /products/{productId} {
+        // ADR-007: goods = barang (wajib stok), digital/service = tanpa stok.
         function validProduct(p) {
-          return p.keys().hasOnly(['name', 'price', 'stock', 'unit', 'createdAt', 'updatedAt'])
+          return p.keys().hasOnly(['name', 'type', 'category', 'price', 'cost', 'stock', 'unit', 'createdAt', 'updatedAt'])
             && p.name is string && p.name.size() > 0 && p.name.size() <= 80
+            && p.type in ['goods', 'digital', 'service']
+            && p.category is string && p.category.size() > 0 && p.category.size() <= 40
             && p.price is int && p.price >= 0
-            && p.stock is number;
+            && (!('cost' in p) || (p.cost is int && p.cost >= 0))
+            && (p.type == 'goods'
+                  ? (p.stock is number)
+                  : (!('stock' in p) && !('unit' in p)));
         }
         allow read: if isMember(bizId);
         allow create: if isOwner(bizId) && validProduct(request.resource.data);
@@ -81,7 +90,9 @@ service cloud.firestore {
           && request.resource.data.total is number
           && request.resource.data.total >= 0
           && request.resource.data.items is list
-          && request.resource.data.items.size() > 0;
+          && request.resource.data.items.size() > 0
+          && (!('paymentMethod' in request.resource.data)
+              || request.resource.data.paymentMethod in ['cash', 'transfer', 'qris']);
         // Buku kas tidak boleh diubah/dihapus. Koreksi = transaksi pembatalan baru.
         allow update, delete: if false;
       }
@@ -89,8 +100,8 @@ service cloud.firestore {
       match /dailySummary/{day} {
         allow read: if isMember(bizId);
         allow create: if isMember(bizId)
-          && request.resource.data.keys().hasOnly(['total', 'count']);
-        allow update: if isMember(bizId) && onlyChanges(['total', 'count']);
+          && request.resource.data.keys().hasOnly(['total', 'count', 'profit', 'byMethod']);
+        allow update: if isMember(bizId) && onlyChanges(['total', 'count', 'profit', 'byMethod']);
         allow delete: if false;
       }
     }

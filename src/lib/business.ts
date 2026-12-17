@@ -1,4 +1,4 @@
-import { doc, getFirestore, onSnapshot, setDoc, serverTimestamp } from '@react-native-firebase/firestore';
+import { doc, getFirestore, onSnapshot, serverTimestamp, setDoc, updateDoc } from '@react-native-firebase/firestore';
 import { useEffect, useState } from 'react';
 
 export type Business = {
@@ -62,4 +62,8 @@ export function createBusiness(uid: string, name: string) {
     members: { [uid]: 'owner' },
     createdAt: serverTimestamp(),
   });
+}
+
+export function renameBusiness(bizId: string, name: string) {
+  return updateDoc(doc(getFirestore(), `businesses/${bizId}`), { name: name.trim() });
 }

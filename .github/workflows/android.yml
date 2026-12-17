@@ -29,6 +29,9 @@ jobs:
 
       - run: npm ci
 
+      - name: Cek tipe & uji unit
+        run: npx tsc --noEmit && npm test
+
       # google-services.json TIDAK di-commit; diambil dari secret.
       # Isi SALAH SATU: GOOGLE_SERVICES_JSON (isi file apa adanya, paling mudah dari HP)
       # atau GOOGLE_SERVICES_JSON_BASE64 (versi base64).

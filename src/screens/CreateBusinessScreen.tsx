@@ -21,7 +21,7 @@ export function CreateBusinessScreen({ uid }: { uid: string }) {
       <Text style={styles.body}>Beri nama usahamu. Nama ini bisa diubah nanti.</Text>
       <TextField
         label="Nama usaha"
-        placeholder="mis. Keude Kopi Nuril"
+        placeholder="mis. RILCELL"
         value={name}
         onChangeText={setName}
         maxLength={60}

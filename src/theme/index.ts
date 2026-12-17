@@ -16,7 +16,11 @@ export const colors = {
   success: '#34C759',
   danger: '#FF3B30',
   warning: '#FF9500',
+  digital: '#AF52DE', // iOS systemPurple
+  service: '#FF9500',
+  fill: 'rgba(120,120,128,0.12)', // iOS tertiarySystemFill (latar chip/search)
 } as const;
+
 
 export const radius = {
   card: 24,

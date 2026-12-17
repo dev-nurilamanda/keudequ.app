@@ -4,7 +4,7 @@ import { colors, radius, spacing, typography } from '../theme';
 type Props = {
   title: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary';
+  variant?: 'primary' | 'secondary' | 'danger';
   disabled?: boolean;
 };
 
@@ -18,11 +18,13 @@ export function PillButton({ title, onPress, variant = 'primary', disabled }: Pr
       disabled={disabled}
       style={({ pressed }) => [
         styles.base,
-        { backgroundColor: primary ? colors.primary : colors.glass },
+        primary ? { backgroundColor: colors.primary } : styles.secondary,
         (pressed || disabled) && { opacity: 0.6 },
       ]}
     >
-      <Text style={[styles.text, { color: primary ? '#fff' : colors.primary }]}>{title}</Text>
+      <Text style={[styles.text, { color: primary ? '#fff' : variant === 'danger' ? colors.danger : colors.primary }]}>
+        {title}
+      </Text>
     </Pressable>
   );
 }
@@ -34,5 +36,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     alignItems: 'center',
   },
+  secondary: { backgroundColor: '#fff', borderWidth: 1, borderColor: colors.separator },
   text: { ...typography.body, fontWeight: '600' },
 });

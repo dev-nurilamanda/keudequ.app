@@ -6,16 +6,17 @@ Firebase (Auth Google + Firestore), offline-first. UI bergaya iOS, full rounded,
 
 ## Struktur
 ```
-App.tsx                  alur: login → buat usaha → Beranda / Produk
-src/screens/             layar: buat usaha, daftar & form produk
+App.tsx                  gerbang: login → buat usaha → MainTabs
+src/navigation/          MainTabs: Beranda · Kasir · Produk · Laporan (+ Akun)
+src/screens/             layar & lembar (form produk, keranjang, pembayaran, akun)
+src/components/          komponen UI (Screen, Sheet, TabBar, ProductRow, SyncBadge, …)
+src/lib/                 data & logika (produk, penjualan, keranjang, sinkron, laporan)
 src/theme/               warna, radius, tipografi
-src/components/          GlassCard, PillButton, TextField, TabBar
-src/lib/firebase.ts      login Google → Firebase Auth
-src/lib/sales.ts         pencatatan penjualan aman-offline
+tests/                   uji unit logika murni (npm test)
 firestore.rules          aturan keamanan database
-firestore-tests/         uji otomatis aturan keamanan
+firestore-tests/         uji otomatis aturan keamanan (emulator)
 docs/adr/                catatan keputusan arsitektur
-.github/workflows/       build Android di GitHub Actions
+.github/workflows/       build Android & uji aturan di GitHub Actions
 ```
 
 ## Setup pertama kali
