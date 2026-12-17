@@ -27,7 +27,8 @@ jobs:
       - run: npm ci
       - run: npm test
 
-  # Rules di server selalu sama dengan repo: dipasang otomatis setelah uji lolos di main.
+  # Rules di server selalu sama dengan repo: dipasang otomatis setelah uji lolos di main
+  # lewat Firebase Rules API (firestore-tests/deploy-rules.mjs).
   deploy:
     needs: test
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -69,6 +70,5 @@ jobs:
           # project_id: dari google-services.json, atau dari kunci service account.
           PROJECT_ID=$(printf '%s' "${GS_JSON:-$SA_JSON}" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('project_info',{}).get('project_id') or d.get('project_id',''))")
           if [ -z "$PROJECT_ID" ]; then echo "::error::project_id tidak ditemukan"; exit 1; fi
-          GOOGLE_APPLICATION_CREDENTIALS="$KEY" npx firebase deploy \
-            --only firestore:rules --project "$PROJECT_ID" --config ../firebase.json --non-interactive
+          GOOGLE_APPLICATION_CREDENTIALS="$KEY" PROJECT_ID="$PROJECT_ID" node deploy-rules.mjs || { rm -f "$KEY"; exit 1; }
           rm -f "$KEY"
