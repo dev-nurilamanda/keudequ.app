@@ -35,7 +35,12 @@ Uji aturan (butuh JDK 25+):
 ```bash
 cd firestore-tests && npm ci && npm test
 ```
-Pasang aturan: salin isi `firestore.rules` ke Firebase Console → Firestore → **Rules** → **Publish**.
+Pasang aturan: **otomatis** oleh workflow *Uji & Pasang Firestore Rules* setiap kali `firestore.rules`
+berubah di `main` (setelah uji lolos). Butuh secret `FIREBASE_SERVICE_ACCOUNT`:
+Firebase → ⚙️ Project settings → **Service accounts** → **Generate new private key** → salin isi
+file JSON ke secret tersebut, lalu hapus file JSON dari perangkat.
+
+Cadangan manual: salin isi `firestore.rules` ke Firebase Console → Firestore → **Rules** → **Publish**.
 
 ## Upload keystore (sekali saja, simpan cadangannya di 2 tempat!)
 ```bash
@@ -49,6 +54,7 @@ base64 -w0 keudequ-upload.keystore                   # → secret UPLOAD_KEYSTOR
 | Secret | Isi |
 |---|---|
 | `GOOGLE_SERVICES_JSON` | isi file `google-services.json` apa adanya (salin–tempel) |
+| `FIREBASE_SERVICE_ACCOUNT` | kunci service account (JSON) untuk memasang rules otomatis |
 | `GOOGLE_SERVICES_JSON_BASE64` | alternatif: `base64 -w0 google-services.json` |
 | `UPLOAD_KEYSTORE_BASE64` | keystore dalam base64 |
 | `UPLOAD_KEY_ALIAS` | `keudequ-upload` |
