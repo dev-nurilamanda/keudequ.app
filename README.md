@@ -33,7 +33,8 @@ base64 -w0 keudequ-upload.keystore                   # → secret UPLOAD_KEYSTOR
 ## GitHub Secrets
 | Secret | Isi |
 |---|---|
-| `GOOGLE_SERVICES_JSON_BASE64` | `base64 -w0 google-services.json` |
+| `GOOGLE_SERVICES_JSON` | isi file `google-services.json` apa adanya (salin–tempel) |
+| `GOOGLE_SERVICES_JSON_BASE64` | alternatif: `base64 -w0 google-services.json` |
 | `UPLOAD_KEYSTORE_BASE64` | keystore dalam base64 |
 | `UPLOAD_KEY_ALIAS` | `keudequ-upload` |
 | `UPLOAD_STORE_PASSWORD` / `UPLOAD_KEY_PASSWORD` | password keystore |
