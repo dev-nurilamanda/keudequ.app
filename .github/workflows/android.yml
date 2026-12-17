@@ -45,6 +45,13 @@ jobs:
           fi
           python3 -c "import json; d=json.load(open('google-services.json')); assert any(c['client_info']['android_client_info']['package_name']=='com.keudequ.app' for c in d['client']), 'package com.keudequ.app tidak ada di google-services.json'" \
             || { echo "::error::google-services.json tidak valid atau bukan untuk com.keudequ.app"; exit 1; }
+          # Web client ID (client_type 3) wajib untuk login Google; ditanam ke bundle JS
+          # lewat EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID.
+          WEB_ID=$(python3 -c "import json; d=json.load(open('google-services.json')); print(next((o['client_id'] for c in d['client'] for o in c.get('oauth_client', []) if o.get('client_type') == 3), ''))")
+          if [ -z "$WEB_ID" ]; then
+            echo "::warning::Web client ID tidak ditemukan. Aktifkan login Google di Firebase, unduh ulang google-services.json, lalu perbarui secret."
+          fi
+          echo "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=$WEB_ID" >> "$GITHUB_ENV"
 
       - run: npx expo prebuild --platform android --no-install
 
