@@ -1,22 +1,21 @@
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, spacing, typography } from '../theme';
+import { colors, type } from '../theme';
+import { RoundButton } from './RoundButton';
 
 type Props = {
   visible: boolean;
   title: string;
   onClose: () => void;
-  closeLabel?: string;
   children: ReactNode;
   /** Area tetap di bawah (mis. tombol simpan), di atas inset navigasi. */
   footer?: ReactNode;
 };
 
 /**
- * Lembar modal layar penuh. Modal Android tidak mewarisi inset dari root,
- * jadi punya SafeAreaProvider sendiri + status bar tembus pandang
- * (perbaikan header yang tertabrak status bar).
+ * Lembar layar penuh (form produk). Modal Android tidak mewarisi inset dari root,
+ * jadi punya SafeAreaProvider sendiri + status bar tembus pandang.
  */
 export function Sheet(props: Props) {
   return (
@@ -35,23 +34,18 @@ export function Sheet(props: Props) {
   );
 }
 
-function SheetBody({ title, onClose, closeLabel = 'Batal', children, footer }: Props) {
+function SheetBody({ title, onClose, children, footer }: Props) {
   const insets = useSafeAreaInsets();
   return (
-    <KeyboardAvoidingView
-      style={[styles.root, { paddingTop: insets.top }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-    >
+    <KeyboardAvoidingView style={[styles.root, { paddingTop: insets.top }]} behavior="padding">
       <View style={styles.header}>
-        <Pressable onPress={onClose} hitSlop={12} style={styles.side}>
-          <Text style={styles.action}>{closeLabel}</Text>
-        </Pressable>
-        <Text style={styles.title} numberOfLines={1}>{title}</Text>
+        <RoundButton name="chevron-back" label="Kembali" onPress={onClose} />
+        <Text style={[type.navTitle, styles.title]} numberOfLines={1} accessibilityRole="header">{title}</Text>
         <View style={styles.side} />
       </View>
       <View style={styles.body}>{children}</View>
       {footer ? (
-        <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.md }]}>{footer}</View>
+        <View style={[styles.footer, { paddingBottom: insets.bottom + 16 }]}>{footer}</View>
       ) : (
         <View style={{ height: insets.bottom }} />
       )}
@@ -61,24 +55,9 @@ function SheetBody({ title, onClose, closeLabel = 'Batal', children, footer }: P
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md - 2,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.separator,
-  },
-  side: { width: 72 },
-  title: { flex: 1, textAlign: 'center', ...typography.body, fontWeight: '600', color: colors.label },
-  action: { ...typography.body, color: colors.primary },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12 },
+  title: { flex: 1, textAlign: 'center' },
+  side: { width: 44 },
   body: { flex: 1 },
-  footer: {
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.sm,
-    gap: spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.separator,
-    backgroundColor: colors.background,
-  },
+  footer: { paddingHorizontal: 16, paddingTop: 10, gap: 10, backgroundColor: colors.background },
 });

@@ -1,102 +1,120 @@
-import type { ReactNode } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { GlassCard } from '../components/GlassCard';
-import { SaleRow } from '../components/SaleRow';
+import { Card, Divider } from '../components/Card';
 import { Screen } from '../components/Screen';
-import { formatRupiah } from '../lib/format';
+import { SyncBadge } from '../components/SyncBadge';
+import { formatNumber, formatRupiah } from '../lib/format';
+import { methodKey, paymentLabel, summarize, type PaymentAccount, type Sale } from '../lib/ledger';
 import { formatDay, useDailySummaries } from '../lib/reports';
-import { PAYMENT_LABEL, dayKey, type PaymentMethod, type Sale } from '../lib/sales';
-import { colors, spacing, typography } from '../theme';
+import { dayKey } from '../lib/sales';
+import type { SyncStatus } from '../lib/sync';
+import { colors, font, radius, type } from '../theme';
 
-type Props = { bizId: string; todaySales: Sale[] | null; headerRight: ReactNode };
+type Props = { bizId: string; todaySales: Sale[] | null; accounts: PaymentAccount[]; sync: SyncStatus };
 
-export function ReportsScreen({ bizId, todaySales, headerRight }: Props) {
+export function ReportsScreen({ bizId, todaySales, accounts, sync }: Props) {
   const days = useDailySummaries(bizId, 30);
   const sales = todaySales ?? [];
+  const sum = summarize(sales); // hari ini dari data lokal: langsung benar walau offline
   const today = dayKey();
 
-  // Hari ini dihitung dari penjualan lokal agar langsung benar walau offline.
-  const byMethod = sales.reduce<Partial<Record<PaymentMethod, number>>>((m, s) => {
-    m[s.paymentMethod] = (m[s.paymentMethod] ?? 0) + s.total;
-    return m;
-  }, {});
-  const total = sales.reduce((s, x) => s + x.total, 0);
-  const profit = sales.reduce((s, x) => s + x.profit, 0);
+  // Uang masuk per cara bayar hari ini (Tunai, tiap akun, Utang).
+  const byMethod = new Map<string, { label: string; total: number }>();
+  byMethod.set('cash', { label: 'Tunai', total: 0 });
+  for (const a of accounts) byMethod.set(`acc_${a.id}`, { label: a.name, total: 0 });
+  byMethod.set('debt', { label: 'Utang (belum dibayar)', total: 0 });
+  for (const s of sales) {
+    if (s.voided) continue;
+    const k = methodKey(s);
+    const cur = byMethod.get(k) ?? { label: paymentLabel({ ...s, debtor: undefined }), total: 0 };
+    byMethod.set(k, { ...cur, total: cur.total + s.total });
+  }
+
   const past = (days ?? []).filter((d) => d.day !== today);
-  const sum30 = past.reduce((s, d) => s + d.total, total);
+  const sum30 = past.reduce((a, d) => a + d.total, sum.revenue);
+  const profit30 = past.reduce((a, d) => a + d.profit, sum.profit);
 
   return (
-    <Screen title="Laporan" right={headerRight}>
+    <Screen title="Laporan" aside={<SyncBadge status={sync} />}>
       <ScrollView contentContainerStyle={styles.content}>
-        <GlassCard style={{ gap: spacing.md }}>
-          <Text style={styles.sectionTitle}>Hari ini</Text>
-          <View style={styles.grid}>
-            <Cell label="Penjualan" value={formatRupiah(total)} />
-            <Cell label="Transaksi" value={String(sales.length)} />
-            <Cell label="Laba kotor" value={formatRupiah(profit)} />
+        <View style={styles.hero}>
+          <Text style={font(500, 15, '#FFFFFF')}>Hari ini · {sum.count} transaksi</Text>
+          <View style={styles.heroRow}>
+            <Hero label="Pendapatan" value={sum.revenue} />
+            <Hero label="Untung" value={sum.profit} accent />
           </View>
-          <View style={styles.divider} />
-          {(['cash', 'transfer', 'qris'] as const).map((m) => (
-            <View key={m} style={styles.lineRow}>
-              <Text style={styles.body}>{PAYMENT_LABEL[m]}</Text>
-              <Text style={styles.body}>{formatRupiah(byMethod[m] ?? 0)}</Text>
+        </View>
+
+        <Text style={[type.section, styles.sectionTitle]}>Uang masuk hari ini</Text>
+        <Card>
+          {[...byMethod.entries()].map(([k, v], i) => (
+            <View key={k}>
+              {i ? <Divider /> : null}
+              <View style={styles.row}>
+                <Text style={[font(500, 15), styles.flex]}>{v.label}</Text>
+                <Text style={font(700, 15, k === 'debt' && v.total ? colors.debt : colors.ink)}>{formatRupiah(v.total)}</Text>
+              </View>
             </View>
           ))}
-          <Text style={styles.caption}>Laba kotor hanya dari produk yang punya harga modal.</Text>
-        </GlassCard>
+        </Card>
 
-        <GlassCard style={{ gap: spacing.xs }}>
-          <Text style={styles.sectionTitle}>Penjualan hari ini</Text>
-          {sales.length === 0 ? (
-            <Text style={styles.muted}>Belum ada penjualan.</Text>
-          ) : (
-            sales.map((s) => <SaleRow key={s.id} sale={s} />)
-          )}
-        </GlassCard>
-
-        <GlassCard style={{ gap: spacing.xs }}>
-          <View style={styles.lineRow}>
-            <Text style={styles.sectionTitle}>30 hari terakhir</Text>
-            <Text style={styles.body}>{formatRupiah(sum30)}</Text>
+        <Text style={[type.section, styles.sectionTitle]}>30 hari terakhir</Text>
+        <Card>
+          <View style={styles.row}>
+            <Text style={[font(700, 15), styles.flex]}>Total</Text>
+            <View style={styles.right}>
+              <Text style={font(700, 15)}>{formatRupiah(sum30)}</Text>
+              <Text style={font(600, 12, colors.profit)}>untung {formatNumber(profit30)}</Text>
+            </View>
           </View>
           {!days ? (
-            <ActivityIndicator />
+            <ActivityIndicator style={{ padding: 16 }} color={colors.ink} />
           ) : past.length === 0 ? (
-            <Text style={styles.muted}>Riwayat hari sebelumnya akan muncul di sini.</Text>
+            <>
+              <Divider />
+              <Text style={[type.caption, styles.row]}>Riwayat hari sebelumnya akan muncul di sini.</Text>
+            </>
           ) : (
             past.map((d) => (
-              <View key={d.day} style={styles.dayRow}>
-                <Text style={styles.body}>{formatDay(d.day)}</Text>
-                <Text style={styles.caption}>{d.count} trx</Text>
-                <Text style={[styles.body, styles.right]}>{formatRupiah(d.total)}</Text>
+              <View key={d.day}>
+                <Divider />
+                <View style={styles.row}>
+                  <View style={styles.flex}>
+                    <Text style={font(600, 15)}>{formatDay(d.day)}</Text>
+                    <Text style={type.tiny}>{d.count} transaksi</Text>
+                  </View>
+                  <View style={styles.right}>
+                    <Text style={font(600, 15)}>{formatRupiah(d.total)}</Text>
+                    <Text style={font(600, 12, d.profit < 0 ? colors.loss : colors.profit)}>untung {formatNumber(d.profit)}</Text>
+                  </View>
+                </View>
               </View>
             ))
           )}
-        </GlassCard>
+        </Card>
+        <Text style={[type.tiny, styles.foot]}>Transaksi yang dibatalkan tidak dihitung.</Text>
       </ScrollView>
     </Screen>
   );
 }
 
-function Cell({ label, value }: { label: string; value: string }) {
+function Hero({ label, value, accent }: { label: string; value: number; accent?: boolean }) {
   return (
-    <View style={{ flex: 1 }}>
-      <Text style={styles.caption}>{label}</Text>
-      <Text style={styles.cellValue} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+    <View style={styles.flex}>
+      <Text style={font(500, 13, colors.heroMuted)}>{label}</Text>
+      <Text style={font(800, 22, accent ? colors.mint : '#FFFFFF')} numberOfLines={1} adjustsFontSizeToFit>
+        {formatRupiah(value)}
+      </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl },
-  sectionTitle: { ...typography.title, fontSize: 20, color: colors.label },
-  grid: { flexDirection: 'row', gap: spacing.md },
-  cellValue: { ...typography.title, fontSize: 18, color: colors.label, marginTop: 2 },
-  divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.separator },
-  lineRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  dayRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm },
-  right: { flex: 1, textAlign: 'right', fontWeight: '600' },
-  body: { ...typography.body, color: colors.label },
-  caption: { ...typography.caption, color: colors.secondaryLabel },
-  muted: { ...typography.body, color: colors.secondaryLabel },
+  content: { paddingHorizontal: 16, paddingBottom: 24, gap: 8 },
+  hero: { borderRadius: radius.card, backgroundColor: colors.ink, padding: 20, gap: 12 },
+  heroRow: { flexDirection: 'row', gap: 16 },
+  sectionTitle: { paddingHorizontal: 16, paddingTop: 12 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
+  flex: { flex: 1 },
+  right: { alignItems: 'flex-end' },
+  foot: { textAlign: 'center', marginTop: 8 },
 });

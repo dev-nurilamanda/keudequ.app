@@ -28,9 +28,13 @@ export type Product = {
   /** Hanya untuk barang fisik. */
   stock?: number;
   unit?: string;
+  /** Sumber modal / pemasok, mis. WeKios, Digipos, grosir. Opsional. */
+  source?: string;
+  /** Jumlah terjual sepanjang waktu (untuk "Paling sering laku"). Diisi oleh penjualan. */
+  sold?: number;
 };
 
-export type ProductInput = Omit<Product, 'id'>;
+export type ProductInput = Omit<Product, 'id' | 'sold'>;
 
 export const tracksStock = (p: Pick<Product, 'type'>) => p.type === 'goods';
 
@@ -47,6 +51,8 @@ function normalize(id: string, d: Record<string, unknown>): Product {
     cost: typeof d.cost === 'number' ? d.cost : undefined,
     stock: typeof d.stock === 'number' ? d.stock : d.type ? undefined : 0,
     unit: typeof d.unit === 'string' ? d.unit : undefined,
+    source: typeof d.source === 'string' ? d.source : undefined,
+    sold: typeof d.sold === 'number' ? d.sold : 0,
   };
 }
 
@@ -74,6 +80,7 @@ export function validateProduct(p: ProductInput): string | null {
   if (p.category.trim().length > 40) return 'Kategori maksimal 40 karakter.';
   if (!Number.isFinite(p.price) || p.price < 0) return 'Harga jual tidak valid.';
   if (p.cost !== undefined && (!Number.isFinite(p.cost) || p.cost < 0)) return 'Harga modal tidak valid.';
+  if ((p.source?.trim().length ?? 0) > 40) return 'Sumber modal maksimal 40 karakter.';
   if (tracksStock(p) && !Number.isFinite(p.stock ?? NaN)) return 'Stok wajib diisi untuk barang.';
   return null;
 }
@@ -87,6 +94,7 @@ function toDoc(p: ProductInput) {
     price: Math.max(0, Math.round(p.price)),
   };
   if (p.cost !== undefined) out.cost = Math.max(0, Math.round(p.cost));
+  if (p.source?.trim()) out.source = p.source.trim();
   if (tracksStock(p)) {
     out.stock = p.stock ?? 0;
     if (p.unit?.trim()) out.unit = p.unit.trim();
@@ -108,7 +116,7 @@ export function updateProduct(bizId: string, id: string, p: ProductInput) {
   const data = toDoc(p);
   // updateDoc tidak menghapus field yang tidak dikirim → hapus eksplisit.
   const removed: Record<string, unknown> = {};
-  for (const k of ['cost', 'stock', 'unit']) if (!(k in data)) removed[k] = deleteField();
+  for (const k of ['cost', 'stock', 'unit', 'source']) if (!(k in data)) removed[k] = deleteField();
   return updateDoc(doc(productsCol(bizId), id), { ...data, ...removed, updatedAt: serverTimestamp() });
 }
 

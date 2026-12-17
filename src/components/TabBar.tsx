@@ -2,22 +2,22 @@ import { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, radius, spacing } from '../theme';
+import { colors, font } from '../theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
 type Props<T extends string> = {
-  tabs: { key: T; label: string; icon: IconName; iconOn: IconName; badge?: number }[];
+  tabs: { key: T; label: string; icon: IconName; iconOn: IconName }[];
   active: T;
   onChange: (key: T) => void;
 };
 
-/** Tab bar pil mengambang dengan ikon + label, di atas inset navigasi Android. */
+/** Tab bar pil putih; tab aktif hitam — senada dengan pilihan cara bayar. */
 export function TabBar<T extends string>({ tabs, active, onChange }: Props<T>) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.outer, { paddingBottom: Math.max(insets.bottom, spacing.sm) }]}>
-      <View style={styles.bar}>
+    <View style={[styles.outer, { paddingBottom: Math.max(insets.bottom, 8) }]}>
+      <View style={styles.bar} accessibilityRole="tablist">
         {tabs.map((t) => {
           const on = t.key === active;
           return (
@@ -29,15 +29,8 @@ export function TabBar<T extends string>({ tabs, active, onChange }: Props<T>) {
               onPress={() => onChange(t.key)}
               style={[styles.tab, on && styles.tabOn]}
             >
-              <View>
-                <Ionicons name={on ? t.iconOn : t.icon} size={22} color={on ? colors.primary : colors.secondaryLabel} />
-                {t.badge ? (
-                  <View style={styles.badge}>
-                    <Text style={styles.badgeText}>{t.badge > 99 ? '99+' : t.badge}</Text>
-                  </View>
-                ) : null}
-              </View>
-              <Text style={[styles.label, on && styles.labelOn]}>{t.label}</Text>
+              <Ionicons name={on ? t.iconOn : t.icon} size={20} color={on ? '#FFFFFF' : colors.muted} />
+              <Text style={font(700, 11, on ? '#FFFFFF' : colors.muted)}>{t.label}</Text>
             </Pressable>
           );
         })}
@@ -47,30 +40,8 @@ export function TabBar<T extends string>({ tabs, active, onChange }: Props<T>) {
 }
 
 const styles = StyleSheet.create({
-  outer: { paddingHorizontal: spacing.md, paddingTop: spacing.xs, backgroundColor: colors.background },
-  bar: {
-    flexDirection: 'row',
-    padding: spacing.xs,
-    borderRadius: radius.pill,
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: colors.separator,
-  },
-  tab: { flex: 1, alignItems: 'center', paddingVertical: 6, borderRadius: radius.pill, gap: 2 },
-  tabOn: { backgroundColor: 'rgba(0,122,255,0.10)' },
-  label: { fontSize: 11, fontWeight: '600', color: colors.secondaryLabel },
-  labelOn: { color: colors.primary },
-  badge: {
-    position: 'absolute',
-    top: -4,
-    right: -10,
-    minWidth: 18,
-    height: 18,
-    paddingHorizontal: 4,
-    borderRadius: 9,
-    backgroundColor: colors.danger,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  badgeText: { color: '#fff', fontSize: 11, fontWeight: '700' },
+  outer: { paddingHorizontal: 16, paddingTop: 6, backgroundColor: colors.background },
+  bar: { flexDirection: 'row', padding: 4, borderRadius: 32, backgroundColor: colors.card, gap: 2 },
+  tab: { flex: 1, height: 52, alignItems: 'center', justifyContent: 'center', borderRadius: 26, gap: 1 },
+  tabOn: { backgroundColor: colors.ink },
 });

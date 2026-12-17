@@ -13,44 +13,17 @@ import {
 } from '@react-native-firebase/firestore';
 import { useEffect, useState } from 'react';
 import { cartProfit, cartTotal, type Cart } from './cart';
-import type { ProductType } from './products';
+import { methodKey, type Payment, type PaymentMethod, type Sale, type SaleItem } from './ledger';
+
+export type { Payment, PaymentMethod, Sale, SaleItem } from './ledger';
 
 /**
  * Pencatatan penjualan yang AMAN OFFLINE (ADR-003) dan single entry (ADR-006).
  *  - ID dibuat di perangkat; stok & ringkasan pakai increment(); tanpa runTransaction().
  *  - UI tidak menunggu commit(): saat offline promise baru selesai setelah tersinkron.
  *  - Stok hanya berkurang untuk barang fisik (ADR-007).
+ *  - Salah catat → BATALKAN (ADR-008), bukan hapus: jejak tetap terlihat.
  */
-export type PaymentMethod = 'cash' | 'transfer' | 'qris';
-
-export const PAYMENT_LABEL: Record<PaymentMethod, string> = {
-  cash: 'Tunai',
-  transfer: 'Transfer',
-  qris: 'QRIS',
-};
-
-export type SaleItem = {
-  productId: string;
-  name: string;
-  type: ProductType;
-  price: number;
-  cost?: number;
-  qty: number;
-};
-
-export type Sale = {
-  id: string;
-  items: SaleItem[];
-  total: number;
-  profit: number;
-  paymentMethod: PaymentMethod;
-  paid: number;
-  change: number;
-  clientCreatedAt: number;
-  negativeStock: string[];
-  /** true = belum diterima server. */
-  pending: boolean;
-};
 
 export function dayKey(d = new Date()) {
   const p = (n: number) => String(n).padStart(2, '0');
@@ -65,13 +38,18 @@ export type RecordSaleInput = {
   businessId: string;
   cashierUid: string;
   cart: Cart;
-  paymentMethod: PaymentMethod;
+  payment: Payment;
+  /** Uang diterima (tunai); 0 = tidak diisi. */
   paid: number;
+  note: string;
   /** Stok lokal saat ini, untuk menandai stok minus (ADR-004). */
   stockOf: (productId: string) => number | undefined;
+  /** Produk yang dihapus tidak boleh di-update: satu update gagal = seluruh batch gagal. */
+  productExists: (productId: string) => boolean;
 };
 
-export function recordSale({ businessId, cashierUid, cart, paymentMethod, paid, stockOf }: RecordSaleInput) {
+export function recordSale(input: RecordSaleInput) {
+  const { businessId, cashierUid, cart, payment, paid, note, stockOf, productExists } = input;
   if (cart.length === 0) throw new Error('Keranjang kosong');
   const db = getFirestore();
   const biz = `businesses/${businessId}`;
@@ -79,15 +57,16 @@ export function recordSale({ businessId, cashierUid, cart, paymentMethod, paid, 
   const total = cartTotal(cart);
   const profit = cartProfit(cart);
 
-  const items: Record<string, unknown>[] = cart.map((l) => {
+  const items = cart.map((l) => {
     const it: Record<string, unknown> = {
       productId: l.productId,
       name: l.name,
       type: l.type,
       price: l.price,
+      cost: l.cost,
       qty: l.qty,
     };
-    if (l.cost !== undefined) it.cost = l.cost;
+    if (l.source) it.source = l.source;
     return it;
   });
 
@@ -96,31 +75,46 @@ export function recordSale({ businessId, cashierUid, cart, paymentMethod, paid, 
     .filter((l) => l.type === 'goods' && (stockOf(l.productId) ?? Infinity) - l.qty < 0)
     .map((l) => l.productId);
 
-  const batch = writeBatch(db);
-  batch.set(saleRef, {
+  const pay: Record<string, unknown> = { paymentMethod: payment.kind };
+  if (payment.kind === 'account') {
+    pay.accountId = payment.account.id;
+    pay.accountName = payment.account.name;
+  }
+  if (payment.kind === 'debt') pay.debtor = payment.debtor.trim();
+
+  const cashPaid = payment.kind === 'cash' && paid > 0 ? paid : total;
+  const day = dayKey();
+  const sale: Record<string, unknown> = {
     items,
     total,
     profit,
-    paymentMethod,
-    paid,
-    change: Math.max(0, paid - total),
+    ...pay,
+    paid: cashPaid,
+    change: Math.max(0, cashPaid - total),
     cashierUid,
     createdAt: serverTimestamp(),
     clientCreatedAt: Date.now(),
-    day: dayKey(),
+    day,
     negativeStock,
-  });
+  };
+  if (note.trim()) sale.note = note.trim().slice(0, 200);
+
+  const batch = writeBatch(db);
+  batch.set(saleRef, sale);
   for (const l of cart) {
-    if (l.type !== 'goods') continue;
-    batch.update(doc(db, `${biz}/products/${l.productId}`), { stock: increment(-l.qty) });
+    if (!productExists(l.productId)) continue;
+    const change: Record<string, unknown> = { sold: increment(l.qty) };
+    if (l.type === 'goods') change.stock = increment(-l.qty);
+    batch.update(doc(db, `${biz}/products/${l.productId}`), change);
   }
+  const key = methodKey({ paymentMethod: payment.kind, accountId: payment.kind === 'account' ? payment.account.id : undefined });
   batch.set(
-    doc(db, `${biz}/dailySummary/${dayKey()}`),
+    doc(db, `${biz}/dailySummary/${day}`),
     {
       total: increment(total),
       count: increment(1),
       profit: increment(profit),
-      byMethod: { [paymentMethod]: increment(total) },
+      byMethod: { [key]: increment(total) },
     },
     { merge: true },
   );
@@ -129,23 +123,65 @@ export function recordSale({ businessId, cashierUid, cart, paymentMethod, paid, 
   return { saleId: saleRef.id, total, negativeStock, synced };
 }
 
+/**
+ * Batalkan / pulihkan transaksi (ADR-008). Semua efeknya dibalik dalam satu batch:
+ * stok kembali, jumlah terjual & ringkasan harian dikurangi. Data penjualan tetap ada.
+ */
+export function setSaleVoided(
+  businessId: string,
+  sale: Sale,
+  voided: boolean,
+  uid: string,
+  productExists: (productId: string) => boolean,
+) {
+  const db = getFirestore();
+  const biz = `businesses/${businessId}`;
+  const sign = voided ? -1 : 1; // -1 = keluarkan dari hitungan
+  const batch = writeBatch(db);
+  batch.update(doc(db, `${biz}/sales/${sale.id}`), { voided, voidedAt: serverTimestamp(), voidedBy: uid });
+  for (const it of sale.items) {
+    if (!productExists(it.productId)) continue;
+    const change: Record<string, unknown> = { sold: increment(sign * it.qty) };
+    if ((it.type ?? 'goods') === 'goods') change.stock = increment(-sign * it.qty);
+    batch.update(doc(db, `${biz}/products/${it.productId}`), change);
+  }
+  batch.set(
+    doc(db, `${biz}/dailySummary/${sale.day}`),
+    {
+      total: increment(sign * sale.total),
+      count: increment(sign),
+      profit: increment(sign * sale.profit),
+      byMethod: { [methodKey(sale)]: increment(sign * sale.total) },
+    },
+    { merge: true },
+  );
+  return batch.commit();
+}
+
 function toSale(id: string, d: Record<string, unknown>, pending: boolean): Sale {
+  const created = Number(d.clientCreatedAt ?? 0);
   return {
     id,
     items: (d.items as SaleItem[]) ?? [],
     total: Number(d.total ?? 0),
     profit: Number(d.profit ?? 0),
     paymentMethod: (d.paymentMethod as PaymentMethod) ?? 'cash',
+    accountId: d.accountId as string | undefined,
+    accountName: d.accountName as string | undefined,
+    debtor: d.debtor as string | undefined,
+    note: d.note as string | undefined,
     paid: Number(d.paid ?? d.total ?? 0),
     change: Number(d.change ?? 0),
-    clientCreatedAt: Number(d.clientCreatedAt ?? 0),
+    clientCreatedAt: created,
+    day: (d.day as string) ?? dayKey(new Date(created)),
     negativeStock: (d.negativeStock as string[]) ?? [],
+    voided: d.voided === true,
     pending,
   };
 }
 
 /** Penjualan sejak awal hari ini, terbaru dulu, termasuk yang belum tersinkron. */
-export function useTodaySales(bizId: string, max = 200) {
+export function useTodaySales(bizId: string, max = 300) {
   const [sales, setSales] = useState<Sale[] | null>(null);
   useEffect(
     () =>

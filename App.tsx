@@ -1,25 +1,39 @@
 import type { User } from '@react-native-firebase/auth';
+import {
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_600SemiBold,
+  PlusJakartaSans_700Bold,
+  PlusJakartaSans_800ExtraBold,
+  useFonts,
+} from '@expo-google-fonts/plus-jakarta-sans';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import appConfig from './app.json';
-import { GlassCard } from './src/components/GlassCard';
+import { Card } from './src/components/Card';
 import { PillButton } from './src/components/PillButton';
 import { useBusiness } from './src/lib/business';
 import { signInWithGoogle, signOut, subscribeAuth } from './src/lib/firebase';
 import { MainTabs } from './src/navigation/MainTabs';
 import { CreateBusinessScreen } from './src/screens/CreateBusinessScreen';
-import { colors, spacing, typography } from './src/theme';
+import { colors, font, spacing, type } from './src/theme';
 
 /** Mis. "v1.0.0 · 7316ac7" — cocokkan dengan commit di GitHub Actions. */
 const BUILD_LABEL = `v${appConfig.expo.version} · ${process.env.EXPO_PUBLIC_BUILD_ID ?? 'dev'}`;
 
 export default function App() {
+  // Font dimuat dari aset lokal (bukan internet), jadi cepat & tetap jalan offline.
+  const [fontsLoaded, fontError] = useFonts({
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
+    PlusJakartaSans_800ExtraBold,
+  });
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
-      <Root />
+      {fontsLoaded || fontError ? <Root /> : <View style={styles.root} />}
     </SafeAreaProvider>
   );
 }
@@ -58,15 +72,19 @@ function SignedOut() {
   };
 
   return (
-    <Page title="KeudeQu" subtitle="Catatan keuangan & kasir usahamu">
-      <GlassCard>
+    <Page title="KeudeQu" subtitle="Catatan penjualan & untung usahamu">
+      <View style={styles.hero}>
+        <Text style={font(500, 15, '#FFFFFF')}>Untung hari ini</Text>
+        <Text style={font(800, 28, colors.mint)}>Rp0</Text>
+        <Text style={font(500, 13, colors.heroMuted)}>Catat setiap penjualan, lihat untungmu langsung.</Text>
+      </View>
+      <Card style={styles.card}>
         <Text style={styles.body}>
           Masuk dengan Google untuk mencadangkan datamu. Setelah login, KeudeQu tetap bisa dipakai walau tanpa
           sinyal.
         </Text>
-        <View style={{ height: spacing.md }} />
         <PillButton title={busy ? 'Memproses…' : 'Masuk dengan Google'} onPress={login} disabled={busy} />
-      </GlassCard>
+      </Card>
       <Text style={styles.footer}>{BUILD_LABEL}</Text>
     </Page>
   );
@@ -79,9 +97,9 @@ function SignedIn({ user }: { user: User }) {
   if (biz.status === 'error') {
     return (
       <Page title="KeudeQu" subtitle="Terjadi masalah">
-        <GlassCard>
+        <Card style={styles.card}>
           <Text style={styles.body}>Gagal memuat usaha: {biz.message}</Text>
-        </GlassCard>
+        </Card>
         <PillButton title="Coba lagi" onPress={biz.retry} />
         <PillButton title="Keluar" variant="danger" onPress={signOut} />
       </Page>
@@ -119,7 +137,7 @@ function Page({ title, subtitle, children }: { title: string; subtitle?: string;
 function Centered({ text }: { text?: string }) {
   return (
     <View style={[styles.root, styles.center]}>
-      <ActivityIndicator />
+      <ActivityIndicator color={colors.ink} />
       {text ? <Text style={[styles.subtitle, { marginTop: spacing.sm }]}>{text}</Text> : null}
     </View>
   );
@@ -129,8 +147,10 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   center: { alignItems: 'center', justifyContent: 'center' },
   content: { padding: spacing.md, gap: spacing.md },
-  largeTitle: { ...typography.largeTitle, color: colors.label },
-  subtitle: { ...typography.body, color: colors.secondaryLabel, marginTop: spacing.xs },
-  body: { ...typography.body, color: colors.label },
-  footer: { ...typography.caption, color: colors.secondaryLabel, textAlign: 'center', marginTop: spacing.lg },
+  largeTitle: { ...type.title, fontSize: 34, letterSpacing: -0.6 },
+  subtitle: { ...font(500, 16, colors.muted), marginTop: spacing.xs },
+  body: { ...font(500, 16), lineHeight: 23 },
+  card: { padding: 20, gap: 16 },
+  hero: { borderRadius: 28, backgroundColor: colors.ink, padding: 20, gap: 6 },
+  footer: { ...type.tiny, textAlign: 'center', marginTop: spacing.lg },
 });

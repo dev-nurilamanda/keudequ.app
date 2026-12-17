@@ -1,0 +1,34 @@
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { colors, font } from '../theme';
+
+/** − jumlah + (tombol bulat 44). */
+export function Stepper({ value, onChange, min = 1, max = 999 }: { value: number; onChange: (n: number) => void; min?: number; max?: number }) {
+  return (
+    <View style={styles.row}>
+      <Btn label="−" a11y="Kurangi jumlah" disabled={value <= min} onPress={() => onChange(Math.max(min, value - 1))} />
+      <Text style={[font(800, 18), styles.value]} accessibilityLabel={`Jumlah ${value}`}>{value}</Text>
+      <Btn label="+" a11y="Tambah jumlah" disabled={value >= max} onPress={() => onChange(Math.min(max, value + 1))} />
+    </View>
+  );
+}
+
+function Btn({ label, a11y, onPress, disabled }: { label: string; a11y: string; onPress: () => void; disabled: boolean }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={a11y}
+      onPress={onPress}
+      disabled={disabled}
+      hitSlop={4}
+      style={({ pressed }) => [styles.btn, (pressed || disabled) && { opacity: 0.4 }]}
+    >
+      <Text style={font(700, 22)}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  btn: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.field, alignItems: 'center', justifyContent: 'center' },
+  value: { minWidth: 36, textAlign: 'center' },
+});

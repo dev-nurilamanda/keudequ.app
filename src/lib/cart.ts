@@ -1,40 +1,43 @@
-import type { Product, ProductType } from './products';
+import type { ProductType } from './products';
 
-/** Satu baris keranjang. Harga boleh diubah saat jual (pulsa/servis sering beda). */
+/**
+ * Satu baris keranjang. Modal & harga jual diisi per penjualan (desain Nuril):
+ * harga pulsa/servis sering berubah, dan modal yang benar membuat untung akurat.
+ */
 export type CartLine = {
   productId: string;
   name: string;
   type: ProductType;
+  /** Harga jual satuan. */
   price: number;
-  cost?: number;
+  /** Modal satuan. */
+  cost: number;
   qty: number;
+  /** Sumber modal produk saat dijual (mis. WeKios) — ditampilkan di detail transaksi. */
+  source?: string;
 };
 
 export type Cart = CartLine[];
 
 export type CartAction =
-  | { type: 'add'; product: Product }
-  | { type: 'setQty'; productId: string; qty: number }
-  | { type: 'setPrice'; productId: string; price: number }
+  | { type: 'upsert'; line: CartLine }
   | { type: 'remove'; productId: string }
   | { type: 'clear' };
 
+const clean = (l: CartLine): CartLine => ({
+  ...l,
+  price: Math.max(0, Math.round(l.price)),
+  cost: Math.max(0, Math.round(l.cost)),
+  qty: Math.max(1, Math.round(l.qty)),
+});
+
 export function cartReducer(cart: Cart, a: CartAction): Cart {
   switch (a.type) {
-    case 'add': {
-      const p = a.product;
-      const found = cart.find((l) => l.productId === p.id);
-      if (found) return cart.map((l) => (l === found ? { ...l, qty: l.qty + 1 } : l));
-      return [...cart, { productId: p.id, name: p.name, type: p.type, price: p.price, cost: p.cost, qty: 1 }];
+    case 'upsert': {
+      const line = clean(a.line);
+      const exists = cart.some((l) => l.productId === line.productId);
+      return exists ? cart.map((l) => (l.productId === line.productId ? line : l)) : [...cart, line];
     }
-    case 'setQty':
-      return a.qty <= 0
-        ? cart.filter((l) => l.productId !== a.productId)
-        : cart.map((l) => (l.productId === a.productId ? { ...l, qty: a.qty } : l));
-    case 'setPrice':
-      return cart.map((l) =>
-        l.productId === a.productId ? { ...l, price: Math.max(0, Math.round(a.price)) } : l,
-      );
     case 'remove':
       return cart.filter((l) => l.productId !== a.productId);
     case 'clear':
@@ -43,11 +46,21 @@ export function cartReducer(cart: Cart, a: CartAction): Cart {
 }
 
 export const cartTotal = (cart: Cart) => cart.reduce((s, l) => s + l.price * l.qty, 0);
+export const cartCost = (cart: Cart) => cart.reduce((s, l) => s + l.cost * l.qty, 0);
+export const cartProfit = (cart: Cart) => cartTotal(cart) - cartCost(cart);
 export const cartCount = (cart: Cart) => cart.reduce((s, l) => s + l.qty, 0);
 
-/** Laba kotor; baris tanpa harga modal tidak dihitung (bukan dianggap modal 0). */
-export const cartProfit = (cart: Cart) =>
-  cart.reduce((s, l) => (l.cost === undefined ? s : s + (l.price - l.cost) * l.qty), 0);
+/**
+ * Validasi isian sheet produk. Modal boleh 0 (mis. jasa tanpa bahan),
+ * tapi harus DIISI: kosong berarti lupa, dan untung jadi bohong.
+ */
+export function validateLine(v: { qty: number; cost: string; price: string }): string | null {
+  if (!v.cost.trim() && !v.price.trim()) return 'Isi modal dan harga jualnya.';
+  if (!v.cost.trim()) return 'Isi modal satuan (tulis 0 kalau tanpa modal).';
+  if (!v.price.trim()) return 'Isi harga jual satuan.';
+  if (v.qty < 1) return 'Jumlah minimal 1.';
+  return null;
+}
 
 /** Kembalian; null bila uang kurang. */
 export function changeDue(total: number, paid: number) {

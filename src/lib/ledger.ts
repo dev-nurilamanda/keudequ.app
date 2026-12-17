@@ -1,0 +1,109 @@
+/**
+ * Hitungan buku penjualan yang murni (tanpa Firebase) — mudah diuji.
+ */
+import type { ProductType } from './products';
+
+/** cash/account/debt = sekarang; transfer/qris = data lama sebelum akun pembayaran. */
+export type PaymentMethod = 'cash' | 'account' | 'debt' | 'transfer' | 'qris';
+
+/** Tempat uang masuk selain tunai: bank, e-wallet (BSI, DANA, GoPay, …). */
+export type PaymentAccount = { id: string; name: string };
+
+export type Payment =
+  | { kind: 'cash' }
+  | { kind: 'account'; account: PaymentAccount }
+  | { kind: 'debt'; debtor: string };
+
+export type SaleItem = {
+  productId: string;
+  name: string;
+  type: ProductType;
+  price: number;
+  cost?: number;
+  qty: number;
+  source?: string;
+};
+
+export type Sale = {
+  id: string;
+  items: SaleItem[];
+  total: number;
+  profit: number;
+  paymentMethod: PaymentMethod;
+  accountId?: string;
+  accountName?: string;
+  debtor?: string;
+  note?: string;
+  paid: number;
+  change: number;
+  clientCreatedAt: number;
+  day: string;
+  negativeStock: string[];
+  voided: boolean;
+  /** true = belum diterima server. */
+  pending: boolean;
+};
+
+type SaleLike = Pick<Sale, 'items' | 'total' | 'profit' | 'paymentMethod' | 'voided'> &
+  Partial<Pick<Sale, 'accountId' | 'accountName' | 'debtor'>>;
+
+/** Modal satu transaksi; baris lama tanpa modal tidak dihitung. */
+export const saleCost = (s: Pick<Sale, 'items'>) =>
+  s.items.reduce((sum, i) => (i.cost === undefined ? sum : sum + i.cost * i.qty), 0);
+
+/** Kunci di dailySummary.byMethod. Akun pakai ID (nama boleh diganti, ID tetap). */
+export function methodKey(s: Pick<SaleLike, 'paymentMethod' | 'accountId'>) {
+  return s.paymentMethod === 'account' ? `acc_${s.accountId ?? 'lain'}` : s.paymentMethod;
+}
+
+export function paymentLabel(s: Pick<SaleLike, 'paymentMethod' | 'accountName' | 'debtor'>) {
+  switch (s.paymentMethod) {
+    case 'cash':
+      return 'Tunai';
+    case 'account':
+      return s.accountName || 'Transfer';
+    case 'debt':
+      return s.debtor ? `Utang, ${s.debtor}` : 'Utang';
+    case 'transfer':
+      return 'Transfer';
+    case 'qris':
+      return 'QRIS';
+  }
+}
+
+/** "Telkomsel 10rb ×2" atau "Casing, Tempered glass +1". */
+export function saleTitle(items: Pick<SaleItem, 'name' | 'qty'>[]) {
+  if (items.length === 0) return 'Penjualan';
+  if (items.length === 1) return items[0].name + (items[0].qty > 1 ? ` ×${items[0].qty}` : '');
+  const rest = items.length - 2;
+  return `${items[0].name}, ${items[1].name}${rest > 0 ? ` +${rest}` : ''}`;
+}
+
+/** Ringkasan kartu hitam. Transaksi batal tetap tampil di daftar, tapi tidak dihitung. */
+export function summarize(sales: SaleLike[]) {
+  const ok = sales.filter((s) => !s.voided);
+  const revenue = ok.reduce((a, s) => a + s.total, 0);
+  const profit = ok.reduce((a, s) => a + s.profit, 0);
+  return {
+    count: ok.length,
+    revenue,
+    profit,
+    cost: ok.reduce((a, s) => a + saleCost(s), 0),
+    debt: ok.reduce((a, s) => a + (s.paymentMethod === 'debt' ? s.total : 0), 0),
+  };
+}
+
+/** Produk paling laku (berdasarkan jumlah terjual sepanjang waktu). */
+export function topSellers<T extends { sold?: number }>(products: T[], n = 5): T[] {
+  return products
+    .filter((p) => (p.sold ?? 0) > 0)
+    .sort((a, b) => (b.sold ?? 0) - (a.sold ?? 0))
+    .slice(0, n);
+}
+
+/** Validasi pembayaran sebelum simpan. */
+export function validatePayment(p: Payment | null): string | null {
+  if (!p) return 'Pilih cara bayar.';
+  if (p.kind === 'debt' && !p.debtor.trim()) return 'Tulis nama yang berutang.';
+  return null;
+}

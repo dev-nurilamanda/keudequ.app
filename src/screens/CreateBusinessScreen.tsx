@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
-import { GlassCard } from '../components/GlassCard';
+import { Alert, StyleSheet, Text } from 'react-native';
+import { Card } from '../components/Card';
 import { PillButton } from '../components/PillButton';
 import { TextField } from '../components/TextField';
 import { createBusiness } from '../lib/business';
-import { colors, spacing, typography } from '../theme';
+import { font, type } from '../theme';
 
 export function CreateBusinessScreen({ uid }: { uid: string }) {
   const [name, setName] = useState('');
@@ -16,11 +16,12 @@ export function CreateBusinessScreen({ uid }: { uid: string }) {
   };
 
   return (
-    <GlassCard style={styles.card}>
-      <Text style={styles.title}>Buat usaha pertamamu</Text>
-      <Text style={styles.body}>Beri nama usahamu. Nama ini bisa diubah nanti.</Text>
+    <Card style={styles.card}>
+      <Text style={font(800, 21)}>Buat usaha pertamamu</Text>
+      <Text style={type.caption}>Beri nama usahamu. Nama ini bisa diubah nanti di tab Akun.</Text>
       <TextField
         label="Nama usaha"
+        tone="field"
         placeholder="mis. RILCELL"
         value={name}
         onChangeText={setName}
@@ -29,14 +30,11 @@ export function CreateBusinessScreen({ uid }: { uid: string }) {
         returnKeyType="done"
         onSubmitEditing={submit}
       />
-      <View style={{ height: spacing.sm }} />
       <PillButton title="Buat usaha" onPress={submit} disabled={!name.trim()} />
-    </GlassCard>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { gap: spacing.md },
-  title: { ...typography.title, color: colors.label },
-  body: { ...typography.body, color: colors.secondaryLabel },
+  card: { padding: 20, gap: 14 },
 });

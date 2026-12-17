@@ -1,11 +1,14 @@
 import { doc, getFirestore, onSnapshot, serverTimestamp, setDoc, updateDoc } from '@react-native-firebase/firestore';
 import { useEffect, useState } from 'react';
+import type { PaymentAccount } from './ledger';
 
 export type Business = {
   id: string;
   name: string;
   ownerUid: string;
   members: Record<string, 'owner' | 'cashier'>;
+  /** Tempat bayar selain tunai (bank, e-wallet). Diatur pemilik di tab Akun. */
+  paymentAccounts: PaymentAccount[];
 };
 
 export type BusinessState =
@@ -38,7 +41,8 @@ export function useBusiness(uid: string): BusinessState & { retry: () => void } 
           setState({ status: 'none' });
           return;
         }
-        setState({ status: 'ready', business: { id: snap.id, ...(snap.data() as Omit<Business, 'id'>) } });
+        const d = snap.data() as Omit<Business, 'id'>;
+        setState({ status: 'ready', business: { ...d, id: snap.id, paymentAccounts: d.paymentAccounts ?? [] } });
       },
       (e) =>
         setState({
@@ -66,4 +70,15 @@ export function createBusiness(uid: string, name: string) {
 
 export function renameBusiness(bizId: string, name: string) {
   return updateDoc(doc(getFirestore(), `businesses/${bizId}`), { name: name.trim() });
+}
+
+export const MAX_PAYMENT_ACCOUNTS = 20;
+
+/** ID pendek acak: nama akun boleh diganti tanpa memecah ringkasan harian lama. */
+export const newAccountId = () => Math.random().toString(36).slice(2, 10);
+
+export function setPaymentAccounts(bizId: string, accounts: PaymentAccount[]) {
+  return updateDoc(doc(getFirestore(), `businesses/${bizId}`), {
+    paymentAccounts: accounts.map((a) => ({ id: a.id, name: a.name.trim() })),
+  });
 }

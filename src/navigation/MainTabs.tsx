@@ -1,88 +1,116 @@
 import type { User } from '@react-native-firebase/auth';
-import { useReducer, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Avatar } from '../components/Avatar';
-import { SyncBadge } from '../components/SyncBadge';
 import { TabBar } from '../components/TabBar';
 import type { Business } from '../lib/business';
 import { cartCount, cartReducer } from '../lib/cart';
+import type { Sale } from '../lib/ledger';
 import { useProducts } from '../lib/products';
 import { useTodaySales } from '../lib/sales';
 import { useSyncStatus } from '../lib/sync';
-import { AccountSheet } from '../screens/AccountSheet';
-import { CashierScreen } from '../screens/CashierScreen';
-import { HomeScreen } from '../screens/HomeScreen';
+import { AccountScreen } from '../screens/AccountScreen';
+import { PickProductScreen } from '../screens/PickProductScreen';
 import { ProductsScreen } from '../screens/ProductsScreen';
 import { ReportsScreen } from '../screens/ReportsScreen';
+import { SaleDetailSheet } from '../screens/SaleDetailSheet';
+import { SalesScreen } from '../screens/SalesScreen';
 import { colors } from '../theme';
 
-type Tab = 'home' | 'cashier' | 'products' | 'reports';
+type Tab = 'sales' | 'products' | 'reports' | 'account';
 
 /**
- * Data yang dipakai banyak tab (produk, penjualan hari ini, keranjang, status sinkron)
+ * Data yang dipakai banyak layar (produk, penjualan hari ini, keranjang, status sinkron)
  * dipegang di sini: satu listener untuk semua tab, dan keranjang tidak hilang saat pindah tab.
  */
 export function MainTabs({ user, business, buildLabel }: { user: User; business: Business; buildLabel: string }) {
-  const [tab, setTab] = useState<Tab>('home');
-  const [accountOpen, setAccountOpen] = useState(false);
+  const [tab, setTab] = useState<Tab>('sales');
+  const [picking, setPicking] = useState(false);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [toast, setToast] = useState('');
   const [cart, dispatch] = useReducer(cartReducer, []);
   const { products, error } = useProducts(business.id);
   const todaySales = useTodaySales(business.id);
   const sync = useSyncStatus(business.id);
 
-  const headerRight = (
-    <>
-      <SyncBadge status={sync} />
-      <Avatar name={user.displayName} photoURL={user.photoURL} onPress={() => setAccountOpen(true)} />
-    </>
-  );
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const say = useCallback((msg: string) => {
+    clearTimeout(timer.current);
+    setToast(msg);
+    timer.current = setTimeout(() => setToast(''), 4000);
+  }, []);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const productExists = (id: string) => !!products?.some((p) => p.id === id);
+  // Ambil versi terbaru dari daftar (status batal/terkirim ikut berubah saat lembar terbuka).
+  const detail: Sale | null = todaySales?.find((s) => s.id === detailId) ?? null;
+  const closePick = useCallback(() => setPicking(false), []);
+
+  if (picking) {
+    return (
+      <PickProductScreen
+        bizId={business.id}
+        uid={user.uid}
+        products={products}
+        accounts={business.paymentAccounts}
+        cart={cart}
+        dispatch={dispatch}
+        onBack={closePick}
+        onSaved={(msg) => {
+          setPicking(false);
+          setTab('sales');
+          say(msg);
+        }}
+        onGoToProducts={() => {
+          setPicking(false);
+          setTab('products');
+        }}
+      />
+    );
+  }
 
   return (
     <View style={styles.root}>
       <View style={styles.root}>
-        {tab === 'home' ? (
-          <HomeScreen
-            businessName={business.name}
-            products={products}
-            todaySales={todaySales}
-            headerRight={headerRight}
-            onSell={() => setTab('cashier')}
-            onOpenProducts={() => setTab('products')}
-            onOpenReports={() => setTab('reports')}
-          />
-        ) : tab === 'cashier' ? (
-          <CashierScreen
-            bizId={business.id}
-            uid={user.uid}
-            products={products}
-            cart={cart}
-            dispatch={dispatch}
-            headerRight={headerRight}
-            onGoToProducts={() => setTab('products')}
+        {tab === 'sales' ? (
+          <SalesScreen
+            sales={todaySales}
+            sync={sync}
+            cartCount={cartCount(cart)}
+            toast={toast}
+            onStart={() => {
+              setToast('');
+              setPicking(true);
+            }}
+            onOpenSale={(s) => setDetailId(s.id)}
           />
         ) : tab === 'products' ? (
-          <ProductsScreen bizId={business.id} products={products} error={error} headerRight={headerRight} />
+          <ProductsScreen bizId={business.id} products={products} error={error} />
+        ) : tab === 'reports' ? (
+          <ReportsScreen bizId={business.id} todaySales={todaySales} accounts={business.paymentAccounts} sync={sync} />
         ) : (
-          <ReportsScreen bizId={business.id} todaySales={todaySales} headerRight={headerRight} />
+          <AccountScreen user={user} business={business} buildLabel={buildLabel} sync={sync} />
         )}
       </View>
       <TabBar<Tab>
         tabs={[
-          { key: 'home', label: 'Beranda', icon: 'home-outline', iconOn: 'home' },
-          { key: 'cashier', label: 'Kasir', icon: 'cart-outline', iconOn: 'cart', badge: cartCount(cart) },
+          { key: 'sales', label: 'Penjualan', icon: 'receipt-outline', iconOn: 'receipt' },
           { key: 'products', label: 'Produk', icon: 'cube-outline', iconOn: 'cube' },
           { key: 'reports', label: 'Laporan', icon: 'bar-chart-outline', iconOn: 'bar-chart' },
+          { key: 'account', label: 'Akun', icon: 'person-circle-outline', iconOn: 'person-circle' },
         ]}
         active={tab}
         onChange={setTab}
       />
-      <AccountSheet
-        visible={accountOpen}
-        user={user}
-        business={business}
-        buildLabel={buildLabel}
-        pendingCount={sync.state === 'pending' ? sync.count : 0}
-        onClose={() => setAccountOpen(false)}
+      <SaleDetailSheet
+        bizId={business.id}
+        uid={user.uid}
+        sale={detail}
+        productExists={productExists}
+        onClose={() => setDetailId(null)}
+        onDone={(msg) => {
+          setDetailId(null);
+          say(msg);
+        }}
       />
     </View>
   );

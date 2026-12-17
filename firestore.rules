@@ -3,10 +3,12 @@ rules_version = '2';
 // KeudeQu — Firestore Security Rules
 // Prinsip: tolak semua, lalu buka hanya yang perlu (default deny).
 //
-// businesses/{bizId}            { name, ownerUid, members: { <uid>: 'owner' | 'cashier' } }
-//   products/{productId}        { name, type, category, price, cost?, stock?, unit?, createdAt, updatedAt }
-//   sales/{saleId}              { items, total, profit, paymentMethod, paid, change, cashierUid, createdAt, clientCreatedAt, day, negativeStock }
-//   dailySummary/{yyyy-mm-dd}   { total, count, profit, byMethod: { cash, transfer, qris } }
+// businesses/{bizId}            { name, ownerUid, members: { <uid>: 'owner' | 'cashier' }, paymentAccounts?: [{ id, name }] }
+//   products/{productId}        { name, type, category, price, cost?, stock?, unit?, source?, sold?, createdAt, updatedAt }
+//   sales/{saleId}              { items, total, profit, paymentMethod, accountId?, accountName?, debtor?, note?,
+//                                 paid, change, cashierUid, createdAt, clientCreatedAt, day, negativeStock,
+//                                 voided?, voidedAt?, voidedBy? }
+//   dailySummary/{yyyy-mm-dd}   { total, count, profit, byMethod: { cash, debt, acc_<id>, … } }
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -57,19 +59,24 @@ service cloud.firestore {
         && request.resource.data.name.size() > 0
         && request.resource.data.name.size() <= 60
         && request.resource.data.ownerUid == resource.data.ownerUid
-        && request.resource.data.members[request.auth.uid] == 'owner';
+        && request.resource.data.members[request.auth.uid] == 'owner'
+        && (!('paymentAccounts' in request.resource.data)
+            || (request.resource.data.paymentAccounts is list
+                && request.resource.data.paymentAccounts.size() <= 20));
 
       allow delete: if false;
 
       match /products/{productId} {
         // ADR-007: goods = barang (wajib stok), digital/service = tanpa stok.
         function validProduct(p) {
-          return p.keys().hasOnly(['name', 'type', 'category', 'price', 'cost', 'stock', 'unit', 'createdAt', 'updatedAt'])
+          return p.keys().hasOnly(['name', 'type', 'category', 'price', 'cost', 'stock', 'unit', 'source', 'sold', 'createdAt', 'updatedAt'])
             && p.name is string && p.name.size() > 0 && p.name.size() <= 80
             && p.type in ['goods', 'digital', 'service']
             && p.category is string && p.category.size() > 0 && p.category.size() <= 40
             && p.price is int && p.price >= 0
             && (!('cost' in p) || (p.cost is int && p.cost >= 0))
+            && (!('source' in p) || (p.source is string && p.source.size() <= 40))
+            && (!('sold' in p) || p.sold is number)
             && (p.type == 'goods'
                   ? (p.stock is number)
                   : (!('stock' in p) && !('unit' in p)));
@@ -77,9 +84,11 @@ service cloud.firestore {
         allow read: if isMember(bizId);
         allow create: if isOwner(bizId) && validProduct(request.resource.data);
         allow delete: if isOwner(bizId);
-        // Pemilik boleh mengubah semua; kasir hanya boleh mengubah stok (saat menjual).
+        // Pemilik boleh mengubah semua; kasir hanya boleh mengubah stok & jumlah terjual (saat menjual/membatalkan).
         allow update: if (isOwner(bizId) && validProduct(request.resource.data))
-          || (isMember(bizId) && onlyChanges(['stock']) && request.resource.data.stock is number);
+          || (isMember(bizId) && onlyChanges(['stock', 'sold'])
+              && request.resource.data.get('stock', 0) is number
+              && request.resource.data.get('sold', 0) is number);
       }
 
       match /sales/{saleId} {
@@ -91,10 +100,26 @@ service cloud.firestore {
           && request.resource.data.total >= 0
           && request.resource.data.items is list
           && request.resource.data.items.size() > 0
-          && (!('paymentMethod' in request.resource.data)
-              || request.resource.data.paymentMethod in ['cash', 'transfer', 'qris']);
-        // Buku kas tidak boleh diubah/dihapus. Koreksi = transaksi pembatalan baru.
-        allow update, delete: if false;
+          && !('voided' in request.resource.data)
+          && validPayment(request.resource.data)
+          && (!('note' in request.resource.data)
+              || (request.resource.data.note is string && request.resource.data.note.size() <= 200));
+        // ADR-008: isi transaksi tidak boleh diubah/dihapus. Salah catat = tandai BATAL
+        // (dan boleh dipulihkan); transaksi yang batal tetap terlihat sebagai jejak.
+        allow update: if isMember(bizId)
+          && onlyChanges(['voided', 'voidedAt', 'voidedBy'])
+          && request.resource.data.voided is bool
+          && request.resource.data.voidedBy == request.auth.uid;
+        allow delete: if false;
+
+        function validPayment(s) {
+          return !('paymentMethod' in s)
+            || s.paymentMethod in ['cash', 'transfer', 'qris']
+            || (s.paymentMethod == 'account'
+                && s.accountName is string && s.accountName.size() > 0 && s.accountName.size() <= 40)
+            || (s.paymentMethod == 'debt'
+                && s.debtor is string && s.debtor.size() > 0 && s.debtor.size() <= 60);
+        }
       }
 
       match /dailySummary/{day} {

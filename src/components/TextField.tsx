@@ -1,16 +1,19 @@
 import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
-import { colors, radius, spacing, typography } from '../theme';
+import { colors, font } from '../theme';
 
-type Props = TextInputProps & { label: string; hint?: string };
+type Props = TextInputProps & { label: string; hint?: string; tone?: 'card' | 'field' };
 
-/** Kolom isian full rounded bergaya iOS. */
-export function TextField({ label, hint, style, ...rest }: Props) {
+/**
+ * Kolom isian full rounded. tone "card" = putih (di atas latar abu),
+ * "field" = abu (di dalam kartu putih).
+ */
+export function TextField({ label, hint, style, tone = 'card', ...rest }: Props) {
   return (
     <View style={styles.wrap}>
       <Text style={styles.label}>{label}</Text>
       <TextInput
-        placeholderTextColor={colors.secondaryLabel}
-        style={[styles.input, style]}
+        placeholderTextColor={colors.muted}
+        style={[styles.input, { backgroundColor: tone === 'card' ? colors.card : colors.field }, style]}
         {...rest}
       />
       {hint ? <Text style={styles.hint}>{hint}</Text> : null}
@@ -19,17 +22,8 @@ export function TextField({ label, hint, style, ...rest }: Props) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: spacing.xs },
-  label: { ...typography.caption, color: colors.secondaryLabel, marginLeft: spacing.md },
-  input: {
-    ...typography.body,
-    color: colors.label,
-    backgroundColor: '#fff',
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.separator,
-    paddingHorizontal: spacing.md + 4,
-    paddingVertical: spacing.md - 4,
-  },
-  hint: { ...typography.caption, color: colors.secondaryLabel, marginLeft: spacing.md },
+  wrap: { gap: 6 },
+  label: { ...font(600, 14, colors.muted), marginLeft: 16 },
+  input: { ...font(600, 16), height: 48, borderRadius: 24, paddingHorizontal: 18, paddingVertical: 0 },
+  hint: { ...font(500, 13, colors.muted), marginLeft: 16 },
 });

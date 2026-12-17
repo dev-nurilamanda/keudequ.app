@@ -1,27 +1,30 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, radius, spacing, typography } from '../theme';
+import { colors, font } from '../theme';
 
 type Props<T extends string> = {
   options: { value: T; label: string }[];
-  value: T;
+  value: T | null;
   onChange: (v: T) => void;
 };
 
-/** Segmented control gaya iOS, full rounded. */
+/**
+ * Pilihan pil dalam wadah putih; yang aktif hitam (desain "Tunai | BSI | Utang").
+ * Lebih dari 3 pilihan otomatis turun ke baris berikutnya (banyak akun pembayaran).
+ */
 export function SegmentedControl<T extends string>({ options, value, onChange }: Props<T>) {
   return (
-    <View style={styles.wrap}>
+    <View style={styles.wrap} accessibilityRole="radiogroup">
       {options.map((o) => {
         const on = o.value === value;
         return (
           <Pressable
             key={o.value}
-            accessibilityRole="button"
+            accessibilityRole="radio"
             accessibilityState={{ selected: on }}
             onPress={() => onChange(o.value)}
-            style={[styles.item, on && styles.itemOn]}
+            style={[styles.item, options.length > 3 && styles.itemWrap, on && styles.itemOn]}
           >
-            <Text style={[styles.label, on && styles.labelOn]}>{o.label}</Text>
+            <Text style={font(700, 15, on ? '#FFFFFF' : colors.ink)} numberOfLines={1}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -30,9 +33,8 @@ export function SegmentedControl<T extends string>({ options, value, onChange }:
 }
 
 const styles = StyleSheet.create({
-  wrap: { flexDirection: 'row', backgroundColor: colors.fill, borderRadius: radius.pill, padding: 3 },
-  item: { flex: 1, alignItems: 'center', paddingVertical: spacing.sm, borderRadius: radius.pill },
-  itemOn: { backgroundColor: '#fff', borderWidth: 1, borderColor: colors.separator },
-  label: { ...typography.caption, fontSize: 15, fontWeight: '600', color: colors.secondaryLabel },
-  labelOn: { color: colors.label },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', backgroundColor: colors.card, borderRadius: 28, padding: 4, gap: 2 },
+  item: { flexGrow: 1, flexBasis: 0, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+  itemWrap: { flexBasis: '31%' },
+  itemOn: { backgroundColor: colors.ink },
 });

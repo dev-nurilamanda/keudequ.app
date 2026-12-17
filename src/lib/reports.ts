@@ -8,14 +8,14 @@ import {
   query,
 } from '@react-native-firebase/firestore';
 import { useEffect, useState } from 'react';
-import type { PaymentMethod } from './sales';
 
 export type DailySummary = {
   day: string; // yyyy-mm-dd
   total: number;
   count: number;
   profit: number;
-  byMethod: Partial<Record<PaymentMethod, number>>;
+  /** cash, debt, acc_<id>, (lama: transfer, qris) */
+  byMethod: Record<string, number>;
 };
 
 /** Ringkasan harian terbaru (default 30 hari), terbaru dulu. */

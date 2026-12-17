@@ -1,26 +1,17 @@
-import { Image, Pressable, StyleSheet, Text } from 'react-native';
-import { colors, radius } from '../theme';
+import { Image, StyleSheet, Text, View } from 'react-native';
+import { colors, font } from '../theme';
 
 /** Foto profil Google, atau inisial bila tidak ada. */
-export function Avatar({ name, photoURL, onPress }: { name?: string | null; photoURL?: string | null; onPress: () => void }) {
+export function Avatar({ name, photoURL, size = 56 }: { name?: string | null; photoURL?: string | null; size?: number }) {
   const initial = (name ?? '?').trim().charAt(0).toUpperCase() || '?';
+  const box = { width: size, height: size, borderRadius: size / 2 };
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel="Akun" hitSlop={6} style={styles.wrap}>
-      {photoURL ? <Image source={{ uri: photoURL }} style={styles.img} /> : <Text style={styles.initial}>{initial}</Text>}
-    </Pressable>
+    <View style={[styles.wrap, box]}>
+      {photoURL ? <Image source={{ uri: photoURL }} style={box} /> : <Text style={font(800, size * 0.42, colors.mint)}>{initial}</Text>}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.pill,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  img: { width: 40, height: 40 },
-  initial: { color: '#fff', fontWeight: '700', fontSize: 17 },
+  wrap: { backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
 });

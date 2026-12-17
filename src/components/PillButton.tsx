@@ -1,41 +1,45 @@
-import { Pressable, StyleSheet, Text } from 'react-native';
-import { colors, radius, spacing, typography } from '../theme';
+import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
+import { colors, font, radius } from '../theme';
+
+type Variant = 'primary' | 'dark' | 'secondary' | 'danger' | 'success';
 
 type Props = {
   title: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'danger';
+  variant?: Variant;
   disabled?: boolean;
+  style?: StyleProp<ViewStyle>;
 };
 
-/** Tombol full rounded bergaya iOS. */
-export function PillButton({ title, onPress, variant = 'primary', disabled }: Props) {
-  const primary = variant === 'primary';
+const LOOK: Record<Variant, { bg: string; fg: string }> = {
+  primary: { bg: colors.mint, fg: colors.ink }, // "Catat penjualan", "Simpan Rp…"
+  dark: { bg: colors.ink, fg: '#FFFFFF' },
+  secondary: { bg: colors.card, fg: colors.ink },
+  danger: { bg: colors.card, fg: colors.loss }, // "Batalkan transaksi"
+  success: { bg: colors.card, fg: colors.profit }, // "Pulihkan transaksi"
+};
+
+/** Tombol pil tinggi 54 (target sentuh lega untuk jempol). */
+export function PillButton({ title, onPress, variant = 'primary', disabled, style }: Props) {
+  const look = LOOK[variant];
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled }}
       onPress={onPress}
       disabled={disabled}
       style={({ pressed }) => [
         styles.base,
-        primary ? { backgroundColor: colors.primary } : styles.secondary,
-        (pressed || disabled) && { opacity: 0.6 },
+        { backgroundColor: look.bg },
+        (pressed || disabled) && { opacity: disabled ? 0.45 : 0.75 },
+        style,
       ]}
     >
-      <Text style={[styles.text, { color: primary ? '#fff' : variant === 'danger' ? colors.danger : colors.primary }]}>
-        {title}
-      </Text>
+      <Text style={[font(700, 16, look.fg)]} numberOfLines={1}>{title}</Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  base: {
-    borderRadius: radius.pill,
-    paddingVertical: spacing.md - 2,
-    paddingHorizontal: spacing.lg,
-    alignItems: 'center',
-  },
-  secondary: { backgroundColor: '#fff', borderWidth: 1, borderColor: colors.separator },
-  text: { ...typography.body, fontWeight: '600' },
+  base: { height: 54, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 },
 });

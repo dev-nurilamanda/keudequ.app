@@ -5,7 +5,7 @@ import {
   assertSucceeds,
   initializeTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { doc, getDoc, increment, setDoc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
+import { doc, getDoc, increment, serverTimestamp, setDoc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
 
 let env;
 const OWNER = 'nuril';
@@ -141,7 +141,7 @@ describe('Pemilik', () => {
     assertSucceeds(updateDoc(doc(db(OWNER), `${BIZ}/products/kopi`), { price: 6000 })));
   it('TIDAK bisa menghapus penjualan (buku kas permanen)', () =>
     assertFails(deleteDoc(doc(db(OWNER), `${BIZ}/sales/s1`))));
-  it('TIDAK bisa mengubah penjualan', () =>
+  it('TIDAK bisa mengubah isi penjualan', () =>
     assertFails(updateDoc(doc(db(OWNER), `${BIZ}/sales/s1`), { total: 1 })));
 });
 
@@ -170,4 +170,63 @@ describe('Kasir', () => {
     assertFails(setDoc(doc(db(CASHIER), `${BIZ}/dailySummary/2026-12-18`), { total: 1, count: 1, bonus: 9 })));
   it('TIDAK bisa mengubah data usaha', () =>
     assertFails(updateDoc(doc(db(CASHIER), BIZ), { name: 'Diubah kasir' })));
+});
+
+describe('Desain baru: akun pembayaran, utang, batal transaksi (ADR-008)', () => {
+  it('pemilik bisa menyimpan daftar akun pembayaran', () =>
+    assertSucceeds(updateDoc(doc(db(OWNER), BIZ), { paymentAccounts: [{ id: 'a1', name: 'BSI' }, { id: 'a2', name: 'DANA' }] })));
+  it('TIDAK bisa akun pembayaran bukan daftar', () =>
+    assertFails(updateDoc(doc(db(OWNER), BIZ), { paymentAccounts: 'BSI' })));
+  it('kasir TIDAK bisa mengubah akun pembayaran', () =>
+    assertFails(updateDoc(doc(db(CASHIER), BIZ), { paymentAccounts: [] })));
+
+  it('bisa mencatat bayar lewat akun (mis. BSI)', () =>
+    assertSucceeds(setDoc(doc(db(CASHIER), `${BIZ}/sales/x`), sale(CASHIER, { paymentMethod: 'account', accountId: 'a1', accountName: 'BSI' }))));
+  it('TIDAK bisa bayar lewat akun tanpa nama akun', () =>
+    assertFails(setDoc(doc(db(CASHIER), `${BIZ}/sales/x`), sale(CASHIER, { paymentMethod: 'account', accountId: 'a1' }))));
+  it('bisa mencatat utang dengan nama yang berutang + catatan', () =>
+    assertSucceeds(setDoc(doc(db(CASHIER), `${BIZ}/sales/x`), sale(CASHIER, { paymentMethod: 'debt', debtor: 'Bang Din', note: 'Bayar Jumat' }))));
+  it('TIDAK bisa utang tanpa nama', async () => {
+    await assertFails(setDoc(doc(db(CASHIER), `${BIZ}/sales/x`), sale(CASHIER, { paymentMethod: 'debt' })));
+    await assertFails(setDoc(doc(db(CASHIER), `${BIZ}/sales/y`), sale(CASHIER, { paymentMethod: 'debt', debtor: '' })));
+  });
+  it('TIDAK bisa membuat penjualan yang langsung berstatus batal', () =>
+    assertFails(setDoc(doc(db(CASHIER), `${BIZ}/sales/x`), sale(CASHIER, { voided: true }))));
+
+  it('produk baru boleh punya sumber modal', () =>
+    assertSucceeds(setDoc(doc(db(OWNER), `${BIZ}/products/tsel`), {
+      name: 'Telkomsel 10rb', type: 'digital', category: 'Pulsa & Kuota', price: 12000, cost: 10400, source: 'WeKios',
+    })));
+  it('kasir bisa menambah jumlah terjual produk digital (tanpa stok)', async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), `${BIZ}/products/tsel`), { name: 'Telkomsel 10rb', type: 'digital', category: 'Pulsa & Kuota', price: 12000 }));
+    await assertSucceeds(updateDoc(doc(db(CASHIER), `${BIZ}/products/tsel`), { sold: increment(1) }));
+  });
+  it('pemilik masih bisa mengubah produk yang sudah punya jumlah terjual', async () => {
+    await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), `${BIZ}/products/kopi`), { sold: 7 }));
+    await assertSucceeds(updateDoc(doc(db(OWNER), `${BIZ}/products/kopi`), { price: 6000 }));
+  });
+
+  it('bisa membatalkan transaksi seperti setSaleVoided() (stok & ringkasan dibalik)', async () => {
+    const f = db(OWNER);
+    const b = writeBatch(f);
+    b.update(doc(f, `${BIZ}/sales/s1`), { voided: true, voidedAt: serverTimestamp(), voidedBy: OWNER });
+    b.update(doc(f, `${BIZ}/products/kopi`), { stock: increment(1), sold: increment(-1) });
+    b.set(
+      doc(f, `${BIZ}/dailySummary/2026-12-17`),
+      { total: increment(-5000), count: increment(-1), profit: increment(0), byMethod: { cash: increment(-5000) } },
+      { merge: true },
+    );
+    await assertSucceeds(b.commit());
+  });
+  it('bisa memulihkan transaksi yang batal', async () => {
+    await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), `${BIZ}/sales/s1`), { voided: true }));
+    await assertSucceeds(updateDoc(doc(db(CASHIER), `${BIZ}/sales/s1`), { voided: false, voidedAt: serverTimestamp(), voidedBy: CASHIER }));
+  });
+  it('TIDAK bisa membatalkan sambil mengubah isi transaksi', () =>
+    assertFails(updateDoc(doc(db(OWNER), `${BIZ}/sales/s1`), { voided: true, voidedBy: OWNER, total: 0 })));
+  it('TIDAK bisa membatalkan atas nama orang lain', () =>
+    assertFails(updateDoc(doc(db(CASHIER), `${BIZ}/sales/s1`), { voided: true, voidedBy: OWNER })));
+  it('orang lain TIDAK bisa membatalkan transaksi', () =>
+    assertFails(updateDoc(doc(db(STRANGER), `${BIZ}/sales/s1`), { voided: true, voidedBy: STRANGER })));
 });

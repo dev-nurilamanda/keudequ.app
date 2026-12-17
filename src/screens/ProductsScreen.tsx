@@ -1,21 +1,21 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
+import { Card } from '../components/Card';
 import { ChipRow } from '../components/Chip';
-import { GlassCard } from '../components/GlassCard';
-import { IconButton } from '../components/IconButton';
 import { PillButton } from '../components/PillButton';
 import { ProductRow } from '../components/ProductRow';
+import { RoundButton } from '../components/RoundButton';
 import { Screen } from '../components/Screen';
 import { SearchField } from '../components/SearchField';
 import { DEFAULT_CATEGORIES } from '../lib/categories';
 import type { Product } from '../lib/products';
 import { filterProducts, usedCategories } from '../lib/search';
-import { colors, spacing, typography } from '../theme';
+import { colors, font, radius, type } from '../theme';
 import { ProductFormModal } from './ProductFormModal';
 
-type Props = { bizId: string; products: Product[] | null; error: string | null; headerRight: ReactNode };
+type Props = { bizId: string; products: Product[] | null; error: string | null };
 
-export function ProductsScreen({ bizId, products, error, headerRight }: Props) {
+export function ProductsScreen({ bizId, products, error }: Props) {
   const [q, setQ] = useState('');
   const [category, setCategory] = useState<string | null>(null);
   const [editing, setEditing] = useState<Product | null>(null);
@@ -33,27 +33,27 @@ export function ProductsScreen({ bizId, products, error, headerRight }: Props) {
   return (
     <Screen
       title="Produk"
-      subtitle={products ? `${list.length} produk` : undefined}
-      right={
+      aside={
         <>
-          {headerRight}
-          <IconButton name="add" label="Tambah produk" filled onPress={() => open(null)} />
+          {products ? <Text style={font(500, 14, colors.muted)}>{list.length} produk</Text> : null}
+          <RoundButton name="add" label="Tambah produk" bg={colors.mint} onPress={() => open(null)} />
         </>
       }
     >
       {error ? (
-        <Text style={styles.error}>Gagal memuat produk: {error}</Text>
+        <Text style={[font(600, 15, colors.loss), styles.pad]}>Gagal memuat produk: {error}</Text>
       ) : !products ? (
-        <ActivityIndicator style={{ marginTop: spacing.xl }} />
+        <ActivityIndicator style={{ marginTop: 32 }} color={colors.ink} />
       ) : list.length === 0 ? (
         <View style={styles.pad}>
-          <GlassCard style={{ gap: spacing.md }}>
-            <Text style={styles.emptyTitle}>Belum ada produk</Text>
-            <Text style={styles.muted}>
-              Masukkan barang (aksesoris, rokok), produk digital (pulsa, kuota), dan jasa servis yang kamu jual.
+          <Card style={styles.empty}>
+            <Text style={font(700, 18)}>Belum ada produk</Text>
+            <Text style={type.caption}>
+              Masukkan pulsa & kuota, token, aksesoris, rokok, dan jasa servis yang kamu jual. Isi juga sumber modalnya
+              (mis. WeKios, Digipos) supaya mudah dicari.
             </Text>
             <PillButton title="Tambah produk pertama" onPress={() => open(null)} />
-          </GlassCard>
+          </Card>
         </View>
       ) : (
         <>
@@ -66,8 +66,14 @@ export function ProductsScreen({ bizId, products, error, headerRight }: Props) {
             keyExtractor={(p) => p.id}
             contentContainerStyle={styles.list}
             keyboardShouldPersistTaps="handled"
-            ListEmptyComponent={<Text style={styles.muted}>Tidak ada produk yang cocok.</Text>}
-            renderItem={({ item }) => <ProductRow product={item} onPress={() => open(item)} />}
+            ListEmptyComponent={<Text style={[type.caption, styles.center]}>Tidak ada produk yang cocok.</Text>}
+            renderItem={({ item, index }) => (
+              <View
+                style={[{ overflow: 'hidden' }, index === 0 && styles.top, index === shown.length - 1 && styles.bottom]}
+              >
+                <ProductRow product={item} first={index === 0} onPress={() => open(item)} />
+              </View>
+            )}
           />
         </>
       )}
@@ -83,10 +89,11 @@ export function ProductsScreen({ bizId, products, error, headerRight }: Props) {
 }
 
 const styles = StyleSheet.create({
-  pad: { padding: spacing.md },
-  chips: { paddingVertical: spacing.sm + 2 },
-  list: { paddingHorizontal: spacing.md, gap: spacing.sm, paddingBottom: spacing.lg },
-  emptyTitle: { ...typography.title, color: colors.label },
-  muted: { ...typography.body, color: colors.secondaryLabel, textAlign: 'left' },
-  error: { ...typography.body, color: colors.danger, padding: spacing.md },
+  pad: { padding: 16 },
+  empty: { padding: 20, gap: 10 },
+  chips: { paddingVertical: 12 },
+  list: { paddingHorizontal: 16, paddingBottom: 24 },
+  top: { borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card },
+  bottom: { borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card },
+  center: { textAlign: 'center', marginTop: 24 },
 });

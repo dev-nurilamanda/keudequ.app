@@ -1,0 +1,37 @@
+import { Ionicons } from '@expo/vector-icons';
+import type { ComponentProps } from 'react';
+import { Pressable, StyleSheet } from 'react-native';
+import { colors } from '../theme';
+
+type IconName = ComponentProps<typeof Ionicons>['name'];
+
+/** Tombol ikon bulat 44 (kembali, tutup, tambah). */
+export function RoundButton({
+  name,
+  onPress,
+  label,
+  bg = colors.card,
+  color = colors.ink,
+}: {
+  name: IconName;
+  onPress: () => void;
+  label: string;
+  bg?: string;
+  color?: string;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      hitSlop={6}
+      style={({ pressed }) => [styles.btn, { backgroundColor: bg }, pressed && { opacity: 0.6 }]}
+    >
+      <Ionicons name={name} size={22} color={color} />
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  btn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+});

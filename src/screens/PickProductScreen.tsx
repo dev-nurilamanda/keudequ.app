@@ -1,0 +1,202 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Alert, BackHandler, SectionList, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SheetModal } from '../components/BottomSheet';
+import { Card } from '../components/Card';
+import { PillButton } from '../components/PillButton';
+import { ProductRow } from '../components/ProductRow';
+import { RoundButton } from '../components/RoundButton';
+import { SearchField } from '../components/SearchField';
+import { cartCount, cartTotal, type Cart, type CartAction, type CartLine } from '../lib/cart';
+import { formatRupiah } from '../lib/format';
+import { topSellers, type Payment, type PaymentAccount } from '../lib/ledger';
+import type { Product } from '../lib/products';
+import { recordSale } from '../lib/sales';
+import { filterProducts } from '../lib/search';
+import { colors, font, radius, type } from '../theme';
+import { CheckoutPanel } from './CheckoutPanel';
+import { ItemPanel } from './ItemPanel';
+
+type Props = {
+  bizId: string;
+  uid: string;
+  products: Product[] | null;
+  accounts: PaymentAccount[];
+  cart: Cart;
+  dispatch: (a: CartAction) => void;
+  onBack: () => void;
+  onSaved: (message: string) => void;
+  onGoToProducts: () => void;
+};
+
+type SheetState = { kind: 'item'; productId: string } | { kind: 'checkout' } | null;
+
+/** "Pilih produk": cari, paling sering laku, lalu isi jumlah/modal/harga di lembar bawah. */
+export function PickProductScreen(props: Props) {
+  const { bizId, uid, products, accounts, cart, dispatch, onBack, onSaved, onGoToProducts } = props;
+  const insets = useSafeAreaInsets();
+  const [q, setQ] = useState('');
+  const [sheet, setSheet] = useState<SheetState>(null);
+
+  // Tombol kembali Android: tutup layar ini, bukan keluar aplikasi.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      onBack();
+      return true;
+    });
+    return () => sub.remove();
+  }, [onBack]);
+
+  const list = products ?? [];
+  const sections = useMemo(() => {
+    if (q.trim()) {
+      const found = filterProducts(list, q, null);
+      return found.length ? [{ title: 'Hasil pencarian', data: found }] : [];
+    }
+    const top = topSellers(list, 5);
+    const ids = new Set(top.map((p) => p.id));
+    const rest = list.filter((p) => !ids.has(p.id));
+    return [
+      ...(top.length ? [{ title: 'Paling sering laku', data: top }] : []),
+      ...(rest.length ? [{ title: top.length ? 'Produk lainnya' : 'Semua produk', data: rest }] : []),
+    ];
+  }, [list, q]);
+
+  const qtyOf = (id: string) => cart.find((l) => l.productId === id)?.qty;
+  const byId = (id: string) => list.find((p) => p.id === id);
+  const sheetProduct = sheet?.kind === 'item' ? byId(sheet.productId) : undefined;
+  const total = cartTotal(cart);
+
+  const save = (cartNow: Cart, { payment, paid, note }: { payment: Payment; paid: number; note: string }) => {
+    const res = recordSale({
+      businessId: bizId,
+      cashierUid: uid,
+      cart: cartNow,
+      payment,
+      paid,
+      note,
+      stockOf: (id) => byId(id)?.stock,
+      productExists: (id) => !!byId(id),
+    });
+    res.synced.catch((e: Error) => Alert.alert('Server menolak penjualan', e.message));
+    setSheet(null);
+    dispatch({ type: 'clear' });
+    const minus = res.negativeStock.map((id) => byId(id)?.name).filter(Boolean);
+    onSaved(
+      `${formatRupiah(res.total)} tercatat` + (minus.length ? ` · stok ${minus.join(', ')} jadi minus` : ''),
+    );
+  };
+
+  return (
+    <View style={[styles.root, { paddingTop: insets.top }]}>
+      <View style={styles.header}>
+        <RoundButton name="chevron-back" label="Kembali ke penjualan" onPress={onBack} />
+        <Text style={[type.navTitle, styles.title]} accessibilityRole="header">Pilih produk</Text>
+        <View style={{ width: 44 }} />
+      </View>
+      <SearchField value={q} onChangeText={setQ} placeholder="Cari nama, kategori, atau sumber" />
+
+      {list.length === 0 ? (
+        <View style={styles.pad}>
+          <Card style={styles.empty}>
+            <Text style={font(700, 16)}>Belum ada produk</Text>
+            <Text style={type.caption}>Tambahkan dulu pulsa, aksesoris, atau jasa servis yang kamu jual.</Text>
+            <PillButton title="Ke halaman Produk" variant="dark" onPress={onGoToProducts} />
+          </Card>
+        </View>
+      ) : (
+        <SectionList
+          sections={sections}
+          keyExtractor={(p) => p.id}
+          style={styles.flex}
+          contentContainerStyle={styles.list}
+          keyboardShouldPersistTaps="handled"
+          stickySectionHeadersEnabled={false}
+          renderSectionHeader={({ section }) => <Text style={[type.section, styles.sectionTitle]}>{section.title}</Text>}
+          renderItem={({ item, index, section }) => (
+            <View
+              style={[
+                { overflow: 'hidden' },
+                index === 0 && styles.top,
+                index === section.data.length - 1 && styles.bottom,
+              ]}
+            >
+              <ProductRow
+                product={item}
+                first={index === 0}
+                inCart={qtyOf(item.id)}
+                onPress={() => setSheet({ kind: 'item', productId: item.id })}
+              />
+            </View>
+          )}
+          ListEmptyComponent={
+            <View style={styles.notFound}>
+              <Text style={font(700, 16)}>Produk tidak ditemukan</Text>
+              <Text style={[type.caption, { textAlign: 'center' }]}>
+                Periksa ejaannya, atau tambahkan dulu di halaman Produk.
+              </Text>
+            </View>
+          }
+        />
+      )}
+
+      {cart.length ? (
+        <View style={[styles.bottomBar, { paddingBottom: insets.bottom + 12 }]}>
+          <PillButton
+            title={`Bayar ${formatRupiah(total)} · ${cartCount(cart)} barang`}
+            onPress={() => setSheet({ kind: 'checkout' })}
+          />
+        </View>
+      ) : (
+        <View style={{ height: insets.bottom }} />
+      )}
+
+      <SheetModal visible={sheet !== null} onClose={() => setSheet(null)}>
+        {sheet?.kind === 'item' && sheetProduct ? (
+          <ItemPanel
+            key={sheetProduct.id}
+            product={sheetProduct}
+            line={cart.find((l) => l.productId === sheetProduct.id)}
+            otherTotal={cartTotal(cart.filter((l) => l.productId !== sheetProduct.id))}
+            onClose={() => setSheet(null)}
+            onAdd={(line: CartLine) => {
+              dispatch({ type: 'upsert', line });
+              setSheet(null);
+            }}
+            onPayNow={(line: CartLine) => {
+              dispatch({ type: 'upsert', line });
+              setSheet({ kind: 'checkout' });
+            }}
+            onRemove={() => {
+              dispatch({ type: 'remove', productId: sheetProduct.id });
+              setSheet(cart.length > 1 ? { kind: 'checkout' } : null);
+            }}
+          />
+        ) : sheet?.kind === 'checkout' && cart.length ? (
+          <CheckoutPanel
+            cart={cart}
+            accounts={accounts}
+            onClose={() => setSheet(null)}
+            onEditLine={(productId) => (byId(productId) ? setSheet({ kind: 'item', productId }) : undefined)}
+            onSave={(p) => save(cart, p)}
+          />
+        ) : null}
+      </SheetModal>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.background },
+  flex: { flex: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 24, paddingBottom: 12 },
+  title: { flex: 1, textAlign: 'center' },
+  pad: { padding: 16 },
+  empty: { padding: 20, gap: 10 },
+  list: { paddingHorizontal: 16, paddingBottom: 24, paddingTop: 4 },
+  sectionTitle: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8 },
+  top: { borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card },
+  bottom: { borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card },
+  notFound: { alignItems: 'center', gap: 6, paddingTop: 48, paddingHorizontal: 24 },
+  bottomBar: { paddingHorizontal: 16, paddingTop: 10 },
+});

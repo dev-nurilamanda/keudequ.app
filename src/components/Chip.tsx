@@ -1,15 +1,16 @@
 import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
-import { colors, radius, spacing, typography } from '../theme';
+import { colors, font } from '../theme';
 
-export function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+/** onCard: chip di dalam kartu putih memakai latar abu supaya tetap terlihat. */
+export function Chip({ label, selected, onPress, onCard }: { label: string; selected: boolean; onPress: () => void; onCard?: boolean }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected }}
       onPress={onPress}
-      style={[styles.chip, selected && styles.chipOn]}
+      style={[styles.chip, onCard && { backgroundColor: colors.field }, selected && styles.chipOn]}
     >
-      <Text style={[styles.label, selected && styles.labelOn]}>{label}</Text>
+      <Text style={font(600, 14, selected ? '#FFFFFF' : colors.ink)}>{label}</Text>
     </Pressable>
   );
 }
@@ -42,14 +43,7 @@ export function ChipRow({
 }
 
 const styles = StyleSheet.create({
-  row: { gap: spacing.sm, paddingHorizontal: spacing.md },
-  chip: {
-    paddingHorizontal: spacing.md - 2,
-    paddingVertical: spacing.sm - 1,
-    borderRadius: radius.pill,
-    backgroundColor: colors.fill,
-  },
-  chipOn: { backgroundColor: colors.primary },
-  label: { ...typography.caption, fontSize: 14, fontWeight: '600', color: colors.label },
-  labelOn: { color: '#fff' },
+  row: { gap: 8, paddingHorizontal: 16 },
+  chip: { height: 36, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 18, backgroundColor: colors.card },
+  chipOn: { backgroundColor: colors.ink },
 });
