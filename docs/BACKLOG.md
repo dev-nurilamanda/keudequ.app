@@ -79,7 +79,11 @@ Penjualan `wQaBYN2Z` (17 Des 23.57 WIB = 16.57 UTC) ada di file ekspor, tapi tid
 ## Temuan build #30: transaksi hari sebelumnya tidak bisa dilihat (Nuril, 18 Des) — P1
 Tab Penjualan hanya memuat hari ini; Laporan menghitung "17 Des · 1 transaksi" tanpa jalan membukanya,
 dan transaksi salah dari hari lalu tidak bisa dibatalkan. Cacat desain (angka tak bisa ditelusuri).
-- [ ] Perbaikan: Penjualan `‹ Jumat, 18 Des ›` (› mati di hari ini, "Kembali ke hari ini"); baris hari di
+- [x] **Lolos build #31** (screenshot Nuril 19.43): 17 Des dibuka dari Laporan, dibatalkan → baris dicoret
+      "dibatalkan", Laporan Total Rp36.000 → Rp24.000, untung 5.100 → 3.400.
+- [ ] Kecil (usulan, menunggu persetujuan teks): kepala tabel "0 transaksi" padahal 1 baris (batal) terlihat →
+      "0 transaksi · 1 dibatalkan"; Laporan "0 transaksi · untung 0" hijau → "1 dibatalkan", angka 0 abu-abu.
+- Perbaikan: Penjualan `‹ Jumat, 18 Des ›` (› mati di hari ini, "Kembali ke hari ini"); baris hari di
       Laporan bisa diketuk → Penjualan hari itu; detail transaksi menyebut tanggal + jam.
       Given data uji (17 Des 1 trx, 18 Des 2 trx):
       When Laporan → ketuk "Kam, 17 Des", Then Penjualan Kam, 17 Des: 1 trx Pulsa Telkomsel 10.000, untung 1.700.
