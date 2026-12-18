@@ -150,6 +150,28 @@ Draf: `docs/design/laporan-periode/laporan-periode.png` (ukuran huruf baru).
 - Rumus wajib saat Transfer/Tarik tunai ada: pendapatan = admin saja, nominal titipan masuk mutasi Dompet,
   bukan Pendapatan (jurnal harus seimbang; perubahan total semua dompet = untung).
 
+## Peta jalan fitur (dicatat atas instruksi Nuril, 18 Des) — urutan = ketergantungan
+Prinsip: **satu angka satu sumber**. Setiap uang bergerak dicatat sebagai jurnal double entry; aplikasi MENOLAK
+jurnal tidak seimbang (debit = kredit). Saldo dompet = jumlah mutasinya, tidak pernah diketik terpisah.
+1. [ ] **Dompet** (gabungan "Dompet & saldo modal" + "Mutasi saldo", keputusan Nuril): daftar dompet (Laci tunai,
+       BSI, DANA, Saldo server …) + total; ketuk → mutasi (masuk hijau, keluar merah) + saldo berjalan;
+       tombol "Pindah saldo" (setor laci → BSI dll). "Sumber modal" produk = dompet.
+   [ ] **Pengaturan → Data referensi**: daftar LABEL saja (Kategori, Satuan …) untuk dropdown.
+       Entitas yang punya angka (dompet, pelanggan) TIDAK di sini — punya halaman sendiri.
+2. [ ] **Buku pelanggan**: nama tersimpan; Utang (kini teks bebas `debtor`) ditautkan ke pelanggan.
+3. [ ] **Biaya operasional** (listrik, sewa, gaji …) dibayar dari dompet → Laporan bisa membedakan
+       untung kotor (jual − modal) dan untung bersih (− biaya).
+4. [ ] **Transfer & Tarik tunai** (bank & e-wallet): pendapatan = ADMIN saja; nominal titipan = mutasi dompet.
+       Biaya bank (mis. BI-FAST 2.500) = beban. Form perlu pilihan "Admin: dipotong dari transfer / tunai terpisah".
+       Contoh uji (Given–When–Then):
+       - Given transfer 500.000 admin 5.000 tunai, biaya bank 2.500, When disimpan, Then Laci +505.000,
+         BSI −502.500, Pendapatan 5.000, Beban 2.500, total dompet +2.500 = untung.
+       - Given tarik tunai 300.000, pelanggan transfer 305.000 ke BSI, When disimpan, Then jurnal
+         BSI D 305.000 / Kas K 300.000 / Pendapatan admin K 5.000 (seimbang).
+       - Given admin dibayar tunai terpisah, Then BSI D 300.000, Kas D 5.000 & K 300.000, Pendapatan K 5.000.
+5. [ ] **Tutup buku & rekap kas**: uang menurut aplikasi vs uang dihitung di laci/rekening → selisih dicatat.
+6. [ ] **Laporan** terakhir — pakai desain "Laporan per periode" di atas, isi bawah "Hari ini" = posisi dompet.
+
 ## Fitur berikutnya (urutan diskusi 18 Des)
 - [~] **Hitung ulang dari transaksi** — DISEMBUNYIKAN (keputusan 18 Des): tidak berguna setelah Nuril mulai
       dengan data bersih. Kode `src/lib/recount*.ts` + `RecountSheet.tsx` disimpan sebagai cadangan.
