@@ -108,6 +108,16 @@ Uji Android:
 - [x] Kalender lolos: 15/16/17 Des dipilih, 19 Des ke atas abu-abu.
 - [ ] Kecil: saat memuat, judul panel sempat "Jumat, 18 Des · 0" & kartu Rp0 (frame pertama video) → tampilkan "…".
 
+## Desain Produk "pill" — DISETUJUI Nuril, BELUM dikerjakan (tunggu instruksi)
+Masalah: nama produk panjang terpotong ("Paket data Telkomsel 7GB …") karena berbagi baris dengan 3 kolom angka.
+Draf: `docs/design/produk-pill/produk-pill-atas.png`, `produk-pill-bawah.png`.
+- Informasi dikurangi: nama + harga jual saja (modal/untung di form Ubah produk).
+- Kartu: baris atas = nama selebar kartu, tanpa batas baris. Baris bawah: kiri pill sumber modal (abu #F1F3F4,
+  teks #56616B) + pill stok untuk barang ("Stok habis" #FDECEA/#9B1C1C); kanan bawah pill harga jual hitam
+  #101418, angka putih 15/700. Jual < modal → pill merah "Rugi 500" di kiri pill harga.
+- Judul kolom "Nama | Modal | Jual | Untung" dihapus.
+- Terbuka: pill harga hitam (draf) atau abu-abu; sekalian rapikan spasi ganda di nama produk saat disimpan.
+
 ## Fitur berikutnya (urutan diskusi 18 Des)
 - [~] **Hitung ulang dari transaksi** — DISEMBUNYIKAN (keputusan 18 Des): tidak berguna setelah Nuril mulai
       dengan data bersih. Kode `src/lib/recount*.ts` + `RecountSheet.tsx` disimpan sebagai cadangan.
