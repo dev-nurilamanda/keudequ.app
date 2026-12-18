@@ -137,6 +137,18 @@ Draf: `docs/design/form-produk/1-form.png`, `2-kategori.png`, `3-sumber.png`.
 - [ ] Given keyboard terbuka, When ketuk Kategori/Provider/Sumber modal, Then keyboard turun dulu, lembar pilih
       langsung tampil penuh (sebelumnya sempat sempit/terpotong lalu melompat).
 
+## Temuan Nuril di Dompet (screenshot 19 Des) — diperbaiki build berikutnya
+- [ ] Given Laci tunai saldo awal belum diisi, When isi Rp1.000.000 lalu Simpan, Then tersimpan
+      (dulu: `permission-denied`). Penyebab yang dicurigai: dua update ke dokumen dompet yang sama dalam
+      satu batch (opened, lalu saldo). Emulator meloloskannya, server menolak; kini satu update saja,
+      sama seperti "Tambah dompet" yang terbukti jalan. Saldo Laci tunai → Rp1.000.000, mutasi "Saldo awal".
+- [ ] Given kolom uang, When mengetik 100.000.000, Then semua digit terlihat (kotak melebar, dulu "L.000.000").
+- [ ] Given form dompet, Then label "Peringatan saldo tipis" + penjelasan; "Bisa untuk bayar pelanggan"
+      menjelaskan cara mematikannya.
+- [ ] Given dompet Dana (E-wallet, dibuat sebelum build ini), When buka Sumber modal produk, Then Dana
+      TIDAK muncul. When nyalakan "Bisa jadi sumber modal" di Dana, Then Dana muncul, dan menjual produk
+      bersumber Dana memotong saldo Dana sebesar modal. Dompet lama: hanya jenis Server otomatis sumber modal.
+
 ## Uji Android build #35 — Dompet (tab ke-5)
 Model: `wallets/{id}` (saldo = ringkasan jurnal) + `journal/{waktu_acak}` double entry, server menolak jurnal
 tidak seimbang & melarang ubah/hapus jurnal. Akun pembayaran lama → dompet ber-ID sama (Pengaturan → Akun

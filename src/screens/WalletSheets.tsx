@@ -42,6 +42,7 @@ export function WalletFormSheet({
   const [opening, setOpeningAmt] = useState('');
   const [lowAt, setLowAt] = useState('');
   const [payable, setPayable] = useState(false);
+  const [source, setSource] = useState(false);
   const [active, setActive] = useState(true);
 
   useEffect(() => {
@@ -51,6 +52,7 @@ export function WalletFormSheet({
     setOpeningAmt('');
     setLowAt(wallet?.lowAt ? String(wallet.lowAt) : '');
     setPayable(wallet?.payable ?? false);
+    setSource(wallet?.source ?? false);
     setActive(wallet?.active ?? true);
   }, [visible, wallet]);
 
@@ -60,7 +62,7 @@ export function WalletFormSheet({
   const save = () => {
     const err = validateWallet({ name }, wallets, wallet?.id);
     if (err) return Alert.alert('Periksa lagi', err);
-    const input = { name, kind, payable, lowAt: Number(lowAt || 0) };
+    const input = { name, kind, payable, source, lowAt: Number(lowAt || 0) };
     if (wallet) updateWallet(bizId, wallet, { ...input, active }).catch(warn('Gagal menyimpan dompet'));
     else addWallet(bizId, uid, input, amount, wallets.length).catch(warn('Gagal menambah dompet'));
     onClose(); // tersimpan di HP dulu, terkirim saat ada sinyal
@@ -95,7 +97,12 @@ export function WalletFormSheet({
               return (
                 <Pressable
                   key={k}
-                  onPress={() => !isCash && setKind(k)}
+                  onPress={() => {
+                    if (isCash) return;
+                    setKind(k);
+                    // Dompet baru: Server pulsa biasanya sumber modal; jenis lain tidak, kecuali kamu nyalakan.
+                    if (!wallet) setSource(k === 'server');
+                  }}
                   disabled={isCash && !on}
                   accessibilityRole="radio"
                   accessibilityState={{ selected: on, disabled: isCash && !on }}
@@ -118,16 +125,31 @@ export function WalletFormSheet({
           </>
         )}
         <Divider />
-        <FormRow label="Ingatkan bila di bawah" hint="Boleh kosong">
+        <FormRow label="Peringatan saldo tipis" hint="Saldo di bawah angka ini ditandai merah. Kosongkan bila tak perlu">
           <MoneyInput value={lowAt} onChangeText={setLowAt} accessibilityLabel="Batas saldo menipis" />
         </FormRow>
         <Divider />
         <ToggleRow
           title="Bisa untuk bayar pelanggan"
-          hint={isCash ? 'Tunai selalu bisa dipakai' : 'Muncul di pilihan bayar saat menjual'}
+          hint={
+            isCash
+              ? 'Tunai selalu bisa dipakai'
+              : 'Pelanggan bisa membayar ke dompet ini (muncul di Pembayaran). Matikan bila tidak dipakai menerima uang'
+          }
           value={isCash ? true : payable}
           onChange={isCash ? undefined : setPayable}
         />
+        {isCash || kind === 'cash' ? null : (
+          <>
+            <Divider />
+            <ToggleRow
+              title="Bisa jadi sumber modal"
+              hint="Muncul di pilihan Sumber modal produk. Modal yang terjual dipotong dari saldo dompet ini"
+              value={source}
+              onChange={setSource}
+            />
+          </>
+        )}
         {wallet && !isCash ? (
           <>
             <Divider />

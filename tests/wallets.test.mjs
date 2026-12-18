@@ -14,7 +14,7 @@ import {
   walletRows,
 } from '../src/lib/wallets.ts';
 
-const w = (id, name, kind, balance = 0, extra = {}) => ({ id, name, kind, payable: true, balance, opened: true, active: true, order: 0, ...extra });
+const w = (id, name, kind, balance = 0, extra = {}) => ({ id, name, kind, payable: true, source: kind === 'server', balance, opened: true, active: true, order: 0, ...extra });
 const WALLETS = [w('cash', 'Laci tunai', 'cash', 1245000), w('bsi', 'BSI', 'bank', 1502900), w('dgp', 'Digipos', 'server', 412500), w('wk', 'WeKios', 'server', 25000, { lowAt: 50000 })];
 
 test('saldo awal: Dompet (D) / Modal pemilik (K), seimbang, bukan pendapatan', () => {
@@ -37,6 +37,12 @@ test('jual barang (sumber bukan dompet) via BSI: modal keluar dari Persediaan', 
   assert.ok(isBalanced(l));
   assert.deepEqual(walletDeltas(l), { bsi: 25000 });
   assert.equal(l.find((x) => x.acc === 'stock').amt, -20000);
+});
+
+test('dompet tanpa izin sumber modal TIDAK dipotong walau namanya sama', () => {
+  const l = saleLines({ total: 12000, paymentMethod: 'cash', items: [{ cost: 10000, qty: 1, source: 'BSI' }] }, WALLETS);
+  assert.deepEqual(walletDeltas(l), { cash: 12000 });
+  assert.equal(l.find((x) => x.acc === 'stock').amt, -10000);
 });
 
 test('utang: masuk Piutang, bukan dompet', () => {

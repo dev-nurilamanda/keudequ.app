@@ -9,6 +9,7 @@ import { useProducts } from '../lib/products';
 import { dayKey, useDaySales } from '../lib/sales';
 import { useSyncStatus } from '../lib/sync';
 import { createDefaultWallets, useWallets } from '../lib/walletStore';
+import { isSource } from '../lib/wallets';
 import { PickProductScreen } from '../screens/PickProductScreen';
 import { ProductsScreen } from '../screens/ProductsScreen';
 import { ReportsScreen } from '../screens/ReportsScreen';
@@ -131,7 +132,7 @@ export function MainTabs({ user, business, buildLabel }: { user: User; business:
             bizId={business.id}
             products={products}
             error={error}
-            walletNames={(wallets ?? []).filter((w) => w.active && w.kind !== 'cash').map((w) => w.name)}
+            walletNames={(wallets ?? []).filter(isSource).map((w) => w.name)}
           />
         ) : tab === 'wallets' ? (
           <WalletsScreen

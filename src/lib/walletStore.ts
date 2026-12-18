@@ -47,6 +47,8 @@ function toWallet(id: string, d: Record<string, unknown>, pending: boolean): Wal
     name: String(d.name ?? ''),
     kind: (d.kind as WalletKind) ?? 'bank',
     payable: d.payable === true,
+    // Dompet lama tanpa field ini: hanya Server pulsa yang otomatis jadi sumber modal.
+    source: typeof d.source === 'boolean' ? d.source : d.kind === 'server',
     lowAt: typeof d.lowAt === 'number' ? d.lowAt : undefined,
     balance: Number(d.balance ?? 0),
     opened: d.opened === true,
@@ -124,7 +126,7 @@ export function addJournal(
 export function createDefaultWallets(bizId: string, accounts: PaymentAccount[]) {
   const db = getFirestore();
   const batch = writeBatch(db);
-  const base = { payable: true, balance: 0, opened: false, active: true, createdAt: serverTimestamp() };
+  const base = { payable: true, source: false, balance: 0, opened: false, active: true, createdAt: serverTimestamp() };
   batch.set(doc(db, `businesses/${bizId}/wallets/${CASH_WALLET}`), { ...base, name: 'Laci tunai', kind: 'cash', order: 0 });
   accounts.forEach((a, i) =>
     batch.set(doc(db, `businesses/${bizId}/wallets/${a.id}`), { ...base, name: a.name.trim().slice(0, 40), kind: 'bank', order: i + 1 }),
@@ -132,10 +134,10 @@ export function createDefaultWallets(bizId: string, accounts: PaymentAccount[]) 
   return batch.commit();
 }
 
-export type WalletInput = { name: string; kind: WalletKind; payable: boolean; lowAt?: number };
+export type WalletInput = { name: string; kind: WalletKind; payable: boolean; source: boolean; lowAt?: number };
 
 const clean = (w: WalletInput) => {
-  const out: Record<string, unknown> = { name: w.name.trim(), kind: w.kind, payable: w.payable };
+  const out: Record<string, unknown> = { name: w.name.trim(), kind: w.kind, payable: w.payable, source: w.kind !== 'cash' && w.source };
   if (w.lowAt && w.lowAt > 0) out.lowAt = w.lowAt;
   return out;
 };
@@ -169,8 +171,14 @@ export function updateWallet(bizId: string, wallet: Wallet, w: WalletInput & { a
 export function setOpening(bizId: string, uid: string, wallet: Wallet, amount: number) {
   const db = getFirestore();
   const batch = writeBatch(db);
-  batch.update(doc(db, `businesses/${bizId}/wallets/${wallet.id}`), { opened: true });
-  if (amount > 0) addJournal(batch, bizId, uid, { kind: 'opening', note: 'Saldo awal', lines: openingLines(wallet.id, amount) });
+  // Satu tulisan ke dokumen dompet (opened + saldo sekaligus), jurnalnya melewati dompet ini.
+  // Dua update ke dokumen yang sama dalam satu batch ditolak rules di server (permission-denied).
+  batch.update(doc(db, `businesses/${bizId}/wallets/${wallet.id}`), {
+    opened: true,
+    ...(amount > 0 ? { balance: increment(amount) } : {}),
+  });
+  if (amount > 0)
+    addJournal(batch, bizId, uid, { kind: 'opening', note: 'Saldo awal', lines: openingLines(wallet.id, amount) }, [wallet.id]);
   return batch.commit();
 }
 

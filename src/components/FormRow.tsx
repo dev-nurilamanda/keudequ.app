@@ -20,7 +20,8 @@ export function FormRow({ label, hint, children }: { label: string; hint?: strin
 export function MoneyInput({ value, onChangeText, ...rest }: { value: string; onChangeText: (t: string) => void } & Omit<TextInputProps, 'value' | 'onChangeText'>) {
   const shown = value ? formatNumber(Number(value)) : '';
   return (
-    <View style={styles.money}>
+    // Melebar mengikuti panjang angka supaya 100.000.000 tidak terpotong.
+    <View style={[styles.money, { width: Math.min(220, Math.max(132, 58 + shown.length * 11.5)) }]}>
       <Text style={font(600, 13, colors.muted)}>Rp</Text>
       <TextInput
         value={shown}
@@ -40,7 +41,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
   flex: { flex: 1, gap: 2 },
   money: {
-    width: 132,
     height: 44,
     borderRadius: 22,
     backgroundColor: colors.field,

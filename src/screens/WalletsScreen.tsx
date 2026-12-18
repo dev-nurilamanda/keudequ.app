@@ -264,7 +264,7 @@ function WalletDetail({
           <Text style={font(500, 12.5, colors.heroMuted)}>
             {KIND_HINT[w.kind]}
             {w.payable || w.kind === 'cash' ? ' · bisa untuk bayar pelanggan' : ''}
-            {w.lowAt ? ` · ingatkan di bawah ${formatNumber(w.lowAt)}` : ''}
+            {w.lowAt ? ` · batas tipis ${formatNumber(w.lowAt)}` : ''}
           </Text>
         </View>
 

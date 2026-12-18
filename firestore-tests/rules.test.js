@@ -269,6 +269,10 @@ describe('Dompet & jurnal double entry', () => {
     b.set(doc(f, `${BIZ}/journal/0001766000000000_a`), jr(OWNER, [{ acc: 'w:dana', amt: 250000 }, { acc: 'equity', amt: -250000 }], { kind: 'opening', wallets: ['dana'] }));
     await assertSucceeds(b.commit());
   });
+  it('izin sumber modal harus true/false', async () => {
+    await assertSucceeds(setDoc(doc(db(OWNER), `${BIZ}/wallets/s1`), wal({ source: true })));
+    await assertFails(setDoc(doc(db(OWNER), `${BIZ}/wallets/s2`), wal({ source: 'ya' })));
+  });
   it('kasir TIDAK bisa menambah dompet', () => assertFails(setDoc(doc(db(CASHIER), `${BIZ}/wallets/x`), wal())));
   it('TIDAK bisa jenis dompet tak dikenal / saldo pecahan', async () => {
     await assertFails(setDoc(doc(db(OWNER), `${BIZ}/wallets/x`), wal({ kind: 'emas' })));
@@ -305,6 +309,15 @@ describe('Dompet & jurnal double entry', () => {
     await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), `${BIZ}/journal/j8`), jr(OWNER, [{ acc: 'w:cash', amt: 1 }, { acc: 'revenue', amt: -1 }])));
     await assertFails(updateDoc(doc(db(OWNER), `${BIZ}/journal/j8`), { note: 'ubah' }));
     await assertFails(deleteDoc(doc(db(OWNER), `${BIZ}/journal/j8`)));
+  });
+  it('pemilik bisa mengisi saldo awal dompet bawaan (Laci tunai) dalam satu batch', async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), `${BIZ}/wallets/cash`), wal({ name: 'Laci tunai', kind: 'cash', balance: 0, opened: false, order: 0 })));
+    const f = db(OWNER);
+    const b = writeBatch(f);
+    b.update(doc(f, `${BIZ}/wallets/cash`), { opened: true, balance: increment(1000000) });
+    b.set(doc(f, `${BIZ}/journal/0001766000000000_b`), jr(OWNER, [{ acc: 'w:cash', amt: 1000000 }, { acc: 'equity', amt: -1000000 }], { kind: 'opening' }));
+    await assertSucceeds(b.commit());
   });
   it('orang lain TIDAK bisa membaca jurnal', () => assertFails(getDoc(doc(db(STRANGER), `${BIZ}/journal/j1`))));
 });

@@ -18,6 +18,8 @@ export type Wallet = {
   kind: WalletKind;
   /** Muncul sebagai cara bayar saat menjual. */
   payable: boolean;
+  /** Boleh dipilih sebagai "Sumber modal" produk; modal terjual dipotong dari saldo dompet ini. */
+  source: boolean;
   /** Ingatkan "Saldo menipis" bila saldo di bawah angka ini. */
   lowAt?: number;
   balance: number;
@@ -127,11 +129,14 @@ export function payAccount(sale: Pick<SaleForJournal, 'paymentMethod' | 'account
  *   atau Persediaan (K) bila sumbernya bukan dompet (barang, grosir).
  * null = tidak dijurnal (dompet bayar belum ada).
  */
+/** Dompet yang boleh jadi sumber modal: aktif, bukan tunai, dan diizinkan pemilik. */
+export const isSource = (w: Wallet) => w.active && w.kind !== 'cash' && w.source;
+
 export function saleLines(sale: SaleForJournal, wallets: Wallet[]): Line[] | null {
   const pay = payAccount(sale, wallets);
   if (!pay) return null;
   const byName = new Map(
-    wallets.filter((w) => w.active && w.kind !== 'cash').map((w) => [w.name.trim().toLowerCase(), w.id]),
+    wallets.filter(isSource).map((w) => [w.name.trim().toLowerCase(), w.id]),
   );
   const credits = new Map<string, number>();
   let cost = 0;
