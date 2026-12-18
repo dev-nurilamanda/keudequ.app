@@ -6,7 +6,7 @@ import type { Business } from '../lib/business';
 import { cartCount, cartReducer } from '../lib/cart';
 import type { Sale } from '../lib/ledger';
 import { useProducts } from '../lib/products';
-import { useTodaySales } from '../lib/sales';
+import { dayKey, useDaySales } from '../lib/sales';
 import { useSyncStatus } from '../lib/sync';
 import { PickProductScreen } from '../screens/PickProductScreen';
 import { ProductsScreen } from '../screens/ProductsScreen';
@@ -29,7 +29,16 @@ export function MainTabs({ user, business, buildLabel }: { user: User; business:
   const [toast, setToast] = useState('');
   const [cart, dispatch] = useReducer(cartReducer, []);
   const { products, error } = useProducts(business.id);
-  const todaySales = useTodaySales(business.id);
+  const today = dayKey();
+  // Hari yang dilihat di tab Penjualan (‹ ›, atau ketuk baris hari di Laporan).
+  // null = "hari ini" yang selalu mengikuti tanggal HP (aplikasi terbuka lewat tengah malam tetap benar).
+  const [picked, setPicked] = useState<string | null>(null);
+  const day = picked && picked < today ? picked : today;
+  const viewingToday = day === today;
+  const setDay = (d: string) => setPicked(d >= today ? null : d);
+  const todayData = useDaySales(business.id, today); // dipakai juga oleh Laporan
+  const pastData = useDaySales(business.id, viewingToday ? null : day);
+  const shown = viewingToday ? todayData : pastData;
   const sync = useSyncStatus(business.id);
 
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -42,7 +51,7 @@ export function MainTabs({ user, business, buildLabel }: { user: User; business:
 
   const productExists = (id: string) => !!products?.some((p) => p.id === id);
   // Ambil versi terbaru dari daftar (status batal/terkirim ikut berubah saat lembar terbuka).
-  const detail: Sale | null = todaySales?.find((s) => s.id === detailId) ?? null;
+  const detail: Sale | null = shown.sales?.find((s) => s.id === detailId) ?? null;
   const closePick = useCallback(() => setPicking(false), []);
 
   if (picking) {
@@ -58,6 +67,7 @@ export function MainTabs({ user, business, buildLabel }: { user: User; business:
         onSaved={(msg) => {
           setPicking(false);
           setTab('sales');
+          setDay(today); // penjualan baru selalu tercatat hari ini
           say(msg);
         }}
         onGoToProducts={() => {
@@ -73,7 +83,11 @@ export function MainTabs({ user, business, buildLabel }: { user: User; business:
       <View style={styles.root}>
         {tab === 'sales' ? (
           <SalesScreen
-            sales={todaySales}
+            day={day}
+            today={today}
+            onChangeDay={setDay}
+            sales={shown.sales}
+            error={shown.error}
             sync={sync}
             cartCount={cartCount(cart)}
             toast={toast}
@@ -86,7 +100,16 @@ export function MainTabs({ user, business, buildLabel }: { user: User; business:
         ) : tab === 'products' ? (
           <ProductsScreen bizId={business.id} products={products} error={error} />
         ) : tab === 'reports' ? (
-          <ReportsScreen bizId={business.id} todaySales={todaySales} accounts={business.paymentAccounts} sync={sync} />
+          <ReportsScreen
+            bizId={business.id}
+            todaySales={todayData.sales}
+            accounts={business.paymentAccounts}
+            sync={sync}
+            onOpenDay={(d) => {
+              setDay(d);
+              setTab('sales');
+            }}
+          />
         ) : (
           <SettingsScreen user={user} business={business} buildLabel={buildLabel} sync={sync} />
         )}

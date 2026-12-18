@@ -4,7 +4,7 @@ import { Card, Divider } from '../components/Card';
 import { PillButton } from '../components/PillButton';
 import { formatRupiah } from '../lib/format';
 import { paymentLabel, saleCost, saleTitle, type Sale } from '../lib/ledger';
-import { formatTime } from '../lib/reports';
+import { formatDay, formatTime } from '../lib/reports';
 import { setSaleVoided } from '../lib/sales';
 import { colors, font } from '../theme';
 
@@ -48,7 +48,7 @@ export function SaleDetailSheet({ bizId, uid, sale, productExists, onClose, onDo
       onDone(`${title} ${sale.voided ? 'dipulihkan' : 'dibatalkan'}`);
     };
     if (sale.voided) return run();
-    Alert.alert('Batalkan transaksi ini?', 'Stok dan hitungan hari ini dikembalikan. Kamu bisa memulihkannya lagi.', [
+    Alert.alert('Batalkan transaksi ini?', 'Stok dan hitungan hari itu dikembalikan. Kamu bisa memulihkannya lagi.', [
       { text: 'Jangan', style: 'cancel' },
       { text: 'Batalkan', style: 'destructive', onPress: run },
     ]);
@@ -58,7 +58,7 @@ export function SaleDetailSheet({ bizId, uid, sale, productExists, onClose, onDo
     <BottomSheet
       visible
       title={title}
-      subtitle={`Dicatat pukul ${formatTime(sale.clientCreatedAt)}${sale.pending ? ' · belum terkirim' : ''}`}
+      subtitle={`Dicatat ${formatDay(sale.day)}, pukul ${formatTime(sale.clientCreatedAt)}${sale.pending ? ' · belum terkirim' : ''}`}
       onClose={onClose}
       footer={
         <PillButton

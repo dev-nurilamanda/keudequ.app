@@ -64,7 +64,7 @@ Penjualan `wQaBYN2Z` (17 Des 23.57 WIB = 16.57 UTC) ada di file ekspor, tapi tid
       di HP. Sekalian benar secara makna: "30 hari" = 30 hari kalender, bukan 30 dokumen terakhir.
       Uji: Laporan 30 hari menampilkan 17 Des; total Rp36.000, untung sama dengan jumlah kolom Untung
       (Status Sah) di ekspor penjualan.
-- [ ] `useTodaySales` juga menelan error (`() => setSales([])`) → "Hari ini" bisa tampil Rp0 diam-diam.
+- [x] `useTodaySales` juga menelan error → diganti `useDaySales` yang mengembalikan `error` (tampil merah).
 - [ ] Pertimbangkan alat "Hitung ulang dari transaksi" (pemilik): bangun ulang Terjual & ringkasan
       harian dari catatan penjualan, untuk data lama yang dicatat versi sebelumnya.
 
@@ -76,8 +76,19 @@ Penjualan `wQaBYN2Z` (17 Des 23.57 WIB = 16.57 UTC) ada di file ekspor, tapi tid
       17 Des – 18 Des" selama data < 30 hari, baru "30 hari terakhir · 19 Nov – 18 Des" bila sudah penuh.
       Given 3 penjualan (17 & 18 Des), Then baris Hari ini Rp24.000 + 17 Des Rp12.000 = Total Rp36.000.
 
+## Temuan build #30: transaksi hari sebelumnya tidak bisa dilihat (Nuril, 18 Des) — P1
+Tab Penjualan hanya memuat hari ini; Laporan menghitung "17 Des · 1 transaksi" tanpa jalan membukanya,
+dan transaksi salah dari hari lalu tidak bisa dibatalkan. Cacat desain (angka tak bisa ditelusuri).
+- [ ] Perbaikan: Penjualan `‹ Jumat, 18 Des ›` (› mati di hari ini, "Kembali ke hari ini"); baris hari di
+      Laporan bisa diketuk → Penjualan hari itu; detail transaksi menyebut tanggal + jam.
+      Given data uji (17 Des 1 trx, 18 Des 2 trx):
+      When Laporan → ketuk "Kam, 17 Des", Then Penjualan Kam, 17 Des: 1 trx Pulsa Telkomsel 10.000, untung 1.700.
+      When ‹ dari hari ini, Then sama; When ›, Then kembali ke hari ini (2 trx, Rp24.000).
+      When transaksi 17 Des dibatalkan, Then Laporan Total Rp24.000; Pulihkan → Rp36.000.
+
 ## Fitur berikutnya (urutan diskusi 18 Des)
-- [ ] **Hitung ulang dari transaksi** — dibuat, menunggu uji Nuril (build #27).
+- [~] **Hitung ulang dari transaksi** — DISEMBUNYIKAN (keputusan 18 Des): tidak berguna setelah Nuril mulai
+      dengan data bersih. Kode `src/lib/recount*.ts` + `RecountSheet.tsx` disimpan sebagai cadangan.
       Pengaturan → Data (baris hanya tampil untuk pemilik). Baca dari SERVER, hanya jalan bila semua data
       sudah terkirim; pratinjau dulu; tulis setelah "Betulkan". Stok & catatan penjualan tidak diubah.
       Given data uji Nuril, When Periksa angka, Then pratinjau "Pulsa Telkomsel 10.000: 2 → 3" dan

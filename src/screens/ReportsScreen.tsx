@@ -1,4 +1,5 @@
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Card, Divider } from '../components/Card';
 import { Screen } from '../components/Screen';
 import { SyncBadge } from '../components/SyncBadge';
@@ -9,9 +10,16 @@ import { dayKey } from '../lib/sales';
 import type { SyncStatus } from '../lib/sync';
 import { colors, font, radius, type } from '../theme';
 
-type Props = { bizId: string; todaySales: Sale[] | null; accounts: PaymentAccount[]; sync: SyncStatus };
+type Props = {
+  bizId: string;
+  todaySales: Sale[] | null;
+  accounts: PaymentAccount[];
+  sync: SyncStatus;
+  /** Ketuk baris hari → buka transaksi hari itu di tab Penjualan. */
+  onOpenDay: (day: string) => void;
+};
 
-export function ReportsScreen({ bizId, todaySales, accounts, sync }: Props) {
+export function ReportsScreen({ bizId, todaySales, accounts, sync, onOpenDay }: Props) {
   const { days, error } = useDailySummaries(bizId, 30);
   const sales = todaySales ?? [];
   const sum = summarize(sales); // hari ini dari data lokal: langsung benar walau offline
@@ -102,7 +110,12 @@ export function ReportsScreen({ bizId, todaySales, accounts, sync }: Props) {
             rows.map((d) => (
               <View key={d.day}>
                 <Divider />
-                <View style={styles.row}>
+                <Pressable
+                  style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+                  onPress={() => onOpenDay(d.day)}
+                  accessibilityRole="button"
+                  accessibilityHint="Buka daftar transaksi hari itu"
+                >
                   <View style={styles.flex}>
                     <Text style={font(600, 15)}>{d.day === today ? `Hari ini, ${formatDay(d.day)}` : formatDay(d.day)}</Text>
                     <Text style={type.tiny}>{d.count} transaksi</Text>
@@ -111,7 +124,8 @@ export function ReportsScreen({ bizId, todaySales, accounts, sync }: Props) {
                     <Text style={font(600, 15)}>{formatRupiah(d.total)}</Text>
                     <Text style={font(600, 12, d.profit < 0 ? colors.loss : colors.profit)}>untung {formatNumber(d.profit)}</Text>
                   </View>
-                </View>
+                  <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+                </Pressable>
               </View>
             ))
           )}
@@ -141,5 +155,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
   flex: { flex: 1 },
   right: { alignItems: 'flex-end' },
+  pressed: { backgroundColor: colors.field },
   foot: { textAlign: 'center', marginTop: 8 },
 });

@@ -180,23 +180,51 @@ export function toSale(id: string, d: Record<string, unknown>, pending: boolean)
   };
 }
 
-/** Penjualan sejak awal hari ini, terbaru dulu, termasuk yang belum tersinkron. */
-export function useTodaySales(bizId: string, max = 300) {
+/** "2026-12-17" → Date lokal 17 Des 00.00. */
+export function fromDayKey(day: string) {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+/** Geser kunci hari: shiftDay("2026-12-18", -1) → "2026-12-17". */
+export function shiftDay(day: string, by: number) {
+  const d = fromDayKey(day);
+  d.setDate(d.getDate() + by);
+  return dayKey(d);
+}
+
+/**
+ * Penjualan satu hari (`day` = yyyy-mm-dd), terbaru dulu, termasuk yang belum tersinkron.
+ * `day` null = tidak mendengarkan apa pun. Gagal membaca → `error` diisi, BUKAN daftar kosong
+ * (daftar kosong terlihat seperti "tidak ada penjualan" — salah tanpa peringatan).
+ */
+export function useDaySales(bizId: string, day: string | null, max = 500) {
   const [sales, setSales] = useState<Sale[] | null>(null);
-  useEffect(
-    () =>
-      onSnapshot(
-        query(
-          collection(getFirestore(), `businesses/${bizId}/sales`),
-          where('clientCreatedAt', '>=', startOfDay()),
-          orderBy('clientCreatedAt', 'desc'),
-          limit(max),
-        ),
-        { includeMetadataChanges: true },
-        (snap) => setSales(snap.docs.map((d) => toSale(d.id, d.data(), d.metadata.hasPendingWrites))),
-        () => setSales([]),
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    setSales(null);
+    setError(null);
+    if (!day) return;
+    const from = fromDayKey(day).getTime();
+    const to = fromDayKey(shiftDay(day, 1)).getTime();
+    return onSnapshot(
+      query(
+        collection(getFirestore(), `businesses/${bizId}/sales`),
+        where('clientCreatedAt', '>=', from),
+        where('clientCreatedAt', '<', to),
+        orderBy('clientCreatedAt', 'desc'),
+        limit(max),
       ),
-    [bizId, max],
-  );
-  return sales;
+      { includeMetadataChanges: true },
+      (snap) => {
+        setError(null);
+        setSales(snap.docs.map((d) => toSale(d.id, d.data(), d.metadata.hasPendingWrites)));
+      },
+      (e) => {
+        setSales(null);
+        setError(e.message);
+      },
+    );
+  }, [bizId, day, max]);
+  return { sales, error };
 }

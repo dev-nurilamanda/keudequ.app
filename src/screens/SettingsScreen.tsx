@@ -14,7 +14,6 @@ import { font, type } from '../theme';
 import { BusinessNameSheet } from './BusinessNameSheet';
 import { ExportSheet } from './ExportSheet';
 import { PaymentAccountsSheet } from './PaymentAccountsSheet';
-import { RecountSheet } from './RecountSheet';
 
 type Props = { user: User; business: Business; buildLabel: string; sync: SyncStatus };
 
@@ -26,10 +25,9 @@ const SYNC_TEXT: Record<SyncStatus['state'], string> = {
 
 /** Pengaturan: akun di atas, lalu pengaturan usaha. Tiap bagian dibuka di halaman sendiri. */
 export function SettingsScreen({ user, business, buildLabel, sync }: Props) {
-  const [open, setOpen] = useState<'name' | 'payments' | 'export' | 'recount' | null>(null);
+  const [open, setOpen] = useState<'name' | 'payments' | 'export' | null>(null);
   const pending = sync.state === 'pending' ? sync.count : 0;
   const n = business.paymentAccounts.length;
-  const isOwner = business.members[user.uid] === 'owner';
 
   const confirmSignOut = () => {
     // Data yang belum terkirim tetap aman di HP, tapi pengguna perlu tahu.
@@ -70,12 +68,6 @@ export function SettingsScreen({ user, business, buildLabel, sync }: Props) {
           <SettingsRow icon="cloud-outline" title={SYNC_TEXT[sync.state]} right={<SyncBadge status={sync} compact />} />
           <Divider />
           <SettingsRow icon="download-outline" title="Ekspor data" value="CSV" onPress={() => setOpen('export')} />
-          {isOwner && (
-            <>
-              <Divider />
-              <SettingsRow icon="refresh-outline" title="Hitung ulang dari transaksi" onPress={() => setOpen('recount')} />
-            </>
-          )}
         </Card>
 
         <View style={{ height: 12 }} />
@@ -86,7 +78,6 @@ export function SettingsScreen({ user, business, buildLabel, sync }: Props) {
       <BusinessNameSheet visible={open === 'name'} business={business} onClose={() => setOpen(null)} />
       <PaymentAccountsSheet visible={open === 'payments'} business={business} onClose={() => setOpen(null)} />
       <ExportSheet visible={open === 'export'} business={business} onClose={() => setOpen(null)} />
-      <RecountSheet visible={open === 'recount'} business={business} sync={sync} onClose={() => setOpen(null)} />
     </Screen>
   );
 }
