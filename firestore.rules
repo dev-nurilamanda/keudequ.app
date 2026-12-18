@@ -149,7 +149,10 @@ service cloud.firestore {
         // Pemilik mengatur dompet; kasir hanya ikut mengubah saldo lewat penjualan/batal.
         allow update: if (isOwner(bizId) && validWallet(request.resource.data))
           || (isMember(bizId) && onlyChanges(['balance']) && wholeNumber(request.resource.data.balance));
-        allow delete: if false; // dompet tidak dihapus (mutasinya jejak), cukup dinonaktifkan
+        // Hapus hanya dompet salah buat: saldo 0, bukan Laci tunai. Aplikasi memastikan dulu ke server
+        // bahwa dompet ini belum pernah punya mutasi; yang pernah dipakai cukup dinonaktifkan.
+        allow delete: if isOwner(bizId) && resource.data.kind != 'cash' && wholeNumber(resource.data.balance)
+          && resource.data.balance == 0;
       }
 
       // Jurnal double entry: permanen (tidak bisa diubah/dihapus), dan WAJIB seimbang.

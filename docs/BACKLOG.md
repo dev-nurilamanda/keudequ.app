@@ -152,6 +152,19 @@ Draf: `docs/design/form-produk/1-form.png`, `2-kategori.png`, `3-sumber.png`.
       TIDAK muncul. When nyalakan "Bisa jadi sumber modal" di Dana, Then Dana muncul, dan menjual produk
       bersumber Dana memotong saldo Dana sebesar modal. Dompet lama: hanya jenis Server otomatis sumber modal.
 
+## Aturan hapus / nonaktif / ganti nama dompet (disetujui Nuril, 19 Des)
+Prinsip: catatan tidak pernah dihapus, hanya dipindah/ditutup. Buku harus sama dengan uang nyata.
+- [ ] Given dompet baru "Dnaa" saldo 0 tanpa mutasi, When Ubah → Hapus dompet → Hapus, Then dompet hilang
+      (dicek ke server; tanpa sinyal: "Tidak ada sinyal").
+- [ ] Given Dana pernah punya mutasi (saldo awal/penjualan), When Hapus, Then ditolak: "sudah punya
+      mutasi … Nonaktifkan saja". Given saldo ≠ 0, Then "Pindahkan saldonya dulu".
+- [ ] Given Dana Rp512.000, When matikan Aktif, Then muncul "Saldo Rp512.000 pindahkan ke" (wajib pilih).
+      Pilih Laci tunai → Simpan, Then Laci +512.000, Dana Rp0 & pindah ke "Tidak aktif", Total tetap,
+      mutasi "pindah saldo" di keduanya. Saldo minus ditutup dari dompet tujuan.
+- [ ] Given produk bersumber modal "Digipoos", When dompet Digipoos diganti nama "Digipos", Then sumber
+      modal produk itu ikut jadi "Digipos" (pencocokan tanpa beda huruf besar/kecil).
+- Laci tunai tidak bisa dihapus (rules + aplikasi).
+
 ## Uji Android build #35 — Dompet (tab ke-5)
 Model: `wallets/{id}` (saldo = ringkasan jurnal) + `journal/{waktu_acak}` double entry, server menolak jurnal
 tidak seimbang & melarang ubah/hapus jurnal. Akun pembayaran lama → dompet ber-ID sama (Pengaturan → Akun

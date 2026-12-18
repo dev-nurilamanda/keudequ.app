@@ -6,7 +6,7 @@ import { Card, Divider } from '../components/Card';
 import { FormRow, MoneyInput } from '../components/FormRow';
 import { PillButton } from '../components/PillButton';
 import { formatNumber, formatRupiah } from '../lib/format';
-import { addWallet, moveBalance, setOpening, updateWallet } from '../lib/walletStore';
+import { addWallet, deleteWallet, moveBalance, setOpening, updateWallet } from '../lib/walletStore';
 import { KIND_LABEL, validateMove, validateWallet, type Wallet, type WalletKind } from '../lib/wallets';
 import { colors, font, type } from '../theme';
 
@@ -44,6 +44,8 @@ export function WalletFormSheet({
   const [payable, setPayable] = useState(false);
   const [source, setSource] = useState(false);
   const [active, setActive] = useState(true);
+  const [moveTo, setMoveTo] = useState<string | undefined>();
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!visible) return;
@@ -54,16 +56,24 @@ export function WalletFormSheet({
     setPayable(wallet?.payable ?? false);
     setSource(wallet?.source ?? false);
     setActive(wallet?.active ?? true);
+    setMoveTo(undefined);
+    setBusy(false);
   }, [visible, wallet]);
 
   const isCash = wallet?.id === 'cash';
+  // Saldo terbaru (yang dibawa `wallet` bisa basi bila ada penjualan saat lembar terbuka).
+  const cur = wallet ? (wallets.find((x) => x.id === wallet.id) ?? wallet) : null;
+  const needMove = !!cur && cur.active && !active && cur.balance !== 0;
+  const targets = wallets.filter((x) => x.active && x.id !== wallet?.id);
   const amount = Number(opening || 0);
 
   const save = () => {
     const err = validateWallet({ name }, wallets, wallet?.id);
     if (err) return Alert.alert('Periksa lagi', err);
     const input = { name, kind, payable, source, lowAt: Number(lowAt || 0) };
-    if (wallet) updateWallet(bizId, wallet, { ...input, active }).catch(warn('Gagal menyimpan dompet'));
+    const target = targets.find((x) => x.id === moveTo);
+    if (needMove && !target) return Alert.alert('Saldo masih ada', `Pilih dompet tujuan untuk ${formatRupiah(cur!.balance)} yang tersisa.`);
+    if (cur) updateWallet(bizId, uid, cur, { ...input, active }, needMove ? target : undefined).catch(warn('Gagal menyimpan dompet'));
     else addWallet(bizId, uid, input, amount, wallets.length).catch(warn('Gagal menambah dompet'));
     onClose(); // tersimpan di HP dulu, terkirim saat ada sinyal
   };
@@ -162,13 +172,61 @@ export function WalletFormSheet({
           </>
         ) : null}
       </Card>
+      {needMove && cur ? (
+        <Card>
+          <PillPick label={`Saldo ${formatRupiah(cur.balance)} pindahkan ke`} wallets={targets} value={moveTo} onChange={setMoveTo} />
+        </Card>
+      ) : null}
       <Text style={[type.caption, styles.note]}>
-        {wallet
+        {needMove && cur
+          ? `${cur.name} masih ${cur.balance > 0 ? 'berisi' : 'minus'} ${formatRupiah(Math.abs(cur.balance))}. Saldonya dipindah dulu (dicatat sebagai pindah saldo), baru dinonaktifkan, supaya Total tetap sesuai uang yang ada.`
+          : wallet
           ? 'Saldo tidak diubah di sini. Saldo hanya berubah lewat mutasi (penjualan, pindah saldo).'
           : amount
             ? `Saldo awal ${formatRupiah(amount)} dicatat sebagai modal masuk, bukan pendapatan.`
             : 'Saldo awal dicatat sekali sebagai modal masuk, bukan pendapatan.'}
       </Text>
+      {cur && !isCash ? (
+        <PillButton
+          title={busy ? 'Memeriksa…' : 'Hapus dompet'}
+          variant="danger"
+          disabled={busy}
+          onPress={() => {
+            if (cur.balance !== 0)
+              return Alert.alert(
+                'Belum bisa dihapus',
+                `Saldo ${cur.name} masih ${formatRupiah(cur.balance)}. Pindahkan saldonya dulu, atau nonaktifkan dompet ini.`,
+              );
+            Alert.alert(
+              `Hapus ${cur.name}?`,
+              'Hanya dompet yang belum pernah punya mutasi yang bisa dihapus. Butuh sinyal untuk memeriksanya.',
+              [
+                { text: 'Batal', style: 'cancel' },
+                {
+                  text: 'Hapus',
+                  style: 'destructive',
+                  onPress: () => {
+                    setBusy(true);
+                    deleteWallet(bizId, cur)
+                      .then((r) => {
+                        setBusy(false);
+                        if (r === 'deleted') return onClose();
+                        Alert.alert(
+                          'Tidak bisa dihapus',
+                          `${cur.name} sudah punya mutasi. Menghapusnya membuat riwayat itu kehilangan dompetnya. Nonaktifkan saja: dompet disembunyikan, riwayatnya tetap utuh.`,
+                        );
+                      })
+                      .catch((e: Error) => {
+                        setBusy(false);
+                        Alert.alert('Gagal menghapus', /unavailable|offline|network/i.test(e.message) ? 'Tidak ada sinyal. Coba lagi saat online.' : e.message);
+                      });
+                  },
+                },
+              ],
+            );
+          }}
+        />
+      ) : null}
     </BottomSheet>
   );
 }

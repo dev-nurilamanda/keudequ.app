@@ -291,9 +291,28 @@ describe('Dompet & jurnal double entry', () => {
     await assertSucceeds(updateDoc(doc(db(CASHIER), `${BIZ}/wallets/cash`), { balance: increment(12000) }));
     await assertFails(updateDoc(doc(db(CASHIER), `${BIZ}/wallets/cash`), { name: 'Laci saya' }));
   });
-  it('TIDAK bisa menghapus dompet', async () => {
-    await seed();
+  it('TIDAK bisa menghapus Laci tunai, walau saldonya 0', async () => {
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), `${BIZ}/wallets/cash`), wal({ name: 'Laci tunai', kind: 'cash', balance: 0 })));
     await assertFails(deleteDoc(doc(db(OWNER), `${BIZ}/wallets/cash`)));
+  });
+  it('pemilik bisa menghapus dompet salah buat (saldo 0); saldo ≠ 0 atau kasir ditolak', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), `${BIZ}/wallets/typo`), wal({ name: 'Dnaa', balance: 0 }));
+      await setDoc(doc(ctx.firestore(), `${BIZ}/wallets/dana`), wal());
+    });
+    await assertFails(deleteDoc(doc(db(CASHIER), `${BIZ}/wallets/typo`)));
+    await assertFails(deleteDoc(doc(db(OWNER), `${BIZ}/wallets/dana`)));
+    await assertSucceeds(deleteDoc(doc(db(OWNER), `${BIZ}/wallets/typo`)));
+  });
+  it('nonaktifkan dompet bersaldo: saldo dipindah + nonaktif dalam satu batch', async () => {
+    await seed();
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), `${BIZ}/wallets/dana`), wal({ balance: 512000 })));
+    const f = db(OWNER);
+    const b = writeBatch(f);
+    b.set(doc(f, `${BIZ}/journal/0001766000000000_c`), jr(OWNER, [{ acc: 'w:cash', amt: 512000 }, { acc: 'w:dana', amt: -512000 }], { kind: 'move', wallets: ['cash', 'dana'], meta: { from: 'DANA', to: 'Laci tunai' } }));
+    b.update(doc(f, `${BIZ}/wallets/cash`), { balance: increment(512000) });
+    b.update(doc(f, `${BIZ}/wallets/dana`), { name: 'DANA', kind: 'ewallet', payable: true, source: false, active: false, balance: increment(-512000) });
+    await assertSucceeds(b.commit());
   });
   it('kasir bisa mencatat jurnal penjualan yang seimbang', () =>
     assertSucceeds(setDoc(doc(db(CASHIER), `${BIZ}/journal/j1`), jr(CASHIER, [

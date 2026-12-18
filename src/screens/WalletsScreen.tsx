@@ -40,6 +40,12 @@ export function WalletsScreen({ bizId, uid, isOwner, wallets, error, sync }: Pro
   const list = wallets ?? [];
   const open = list.find((w) => w.id === openId) ?? null;
 
+  // Dompet yang sedang dibuka baru saja dihapus → kembali ke daftar.
+  const gone = !!openId && !!wallets && !open;
+  useEffect(() => {
+    if (gone) setOpenId(null);
+  }, [gone]);
+
   // Tombol kembali HP: tutup mutasi dulu, bukan keluar aplikasi.
   useEffect(() => {
     if (!openId) return;

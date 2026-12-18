@@ -1,9 +1,13 @@
 import {
   collection,
+  deleteDoc,
   doc,
   documentId,
+  getDocs,
+  getDocsFromServer,
   getFirestore,
   increment,
+  limit,
   onSnapshot,
   orderBy,
   query,
@@ -154,17 +158,76 @@ export function addWallet(bizId: string, uid: string, w: WalletInput, opening: n
   return batch.commit();
 }
 
-export function updateWallet(bizId: string, wallet: Wallet, w: WalletInput & { active?: boolean }) {
+/**
+ * Ubah dompet, semuanya dalam satu batch:
+ *  - Ganti nama → produk yang sumber modalnya memakai nama lama ikut diganti (pencocokan sumber pakai nama).
+ *  - Dinonaktifkan padahal saldo ≠ 0 → saldo dipindah dulu ke `moveTo` (jurnal pindah saldo), supaya
+ *    Total tidak kehilangan uang yang masih nyata.
+ */
+export async function updateWallet(
+  bizId: string,
+  uid: string,
+  wallet: Wallet,
+  w: WalletInput & { active?: boolean },
+  moveTo?: Wallet,
+) {
   const db = getFirestore();
   const batch = writeBatch(db);
   const data = clean(w);
-  batch.update(doc(db, `businesses/${bizId}/wallets/${wallet.id}`), {
+  const active = w.active ?? wallet.active;
+  const change: Record<string, unknown> = {
     ...data,
-    active: w.active ?? wallet.active,
+    active,
     // lowAt dikosongkan = hapus field
     ...(data.lowAt === undefined && wallet.lowAt !== undefined ? { lowAt: 0 } : {}),
-  });
+  };
+  if (!active && wallet.balance !== 0) {
+    if (!moveTo || moveTo.id === wallet.id) throw new Error('Pilih dompet tujuan untuk saldo yang tersisa.');
+    const amount = Math.abs(wallet.balance);
+    const [from, to] = wallet.balance > 0 ? [wallet, moveTo] : [moveTo, wallet];
+    addJournal(
+      batch,
+      bizId,
+      uid,
+      {
+        kind: 'move',
+        note: `${wallet.name} dinonaktifkan`,
+        lines: moveLines(from.id, to.id, amount),
+        meta: { from: from.name, to: to.name },
+      },
+      [wallet.id], // saldo dompet ini diubah di update yang sama di bawah (satu tulisan)
+    );
+    change.balance = increment(-wallet.balance);
+  }
+  batch.update(doc(db, `businesses/${bizId}/wallets/${wallet.id}`), change);
+
+  const oldKey = wallet.name.trim().toLowerCase();
+  const newName = String(data.name);
+  if (newName.toLowerCase() !== oldKey) {
+    const products = await getDocs(collection(db, `businesses/${bizId}/products`));
+    products.docs
+      .filter((d) => String(d.data().source ?? '').trim().toLowerCase() === oldKey)
+      .slice(0, 400) // batas batch Firestore 500 tulisan
+      .forEach((d) => batch.update(d.ref, { source: newName, updatedAt: serverTimestamp() }));
+  }
   return batch.commit();
+}
+
+/**
+ * Hapus dompet — hanya untuk dompet salah buat: bukan Laci tunai, saldo 0, dan BELUM PERNAH punya
+ * mutasi (jurnal) maupun penjualan lama. Dicek langsung ke server; tanpa sinyal ditolak.
+ */
+export async function deleteWallet(bizId: string, wallet: Wallet): Promise<'deleted' | 'has-history'> {
+  if (wallet.kind === 'cash' || wallet.id === CASH_WALLET) throw new Error('Laci tunai tidak bisa dihapus.');
+  if (wallet.balance !== 0) throw new Error('Saldonya belum Rp0.');
+  const db = getFirestore();
+  const [journal, sales] = await Promise.all([
+    getDocsFromServer(query(collection(db, `businesses/${bizId}/journal`), where('wallets', 'array-contains', wallet.id), limit(1))),
+    getDocsFromServer(query(collection(db, `businesses/${bizId}/sales`), where('accountId', '==', wallet.id), limit(1))),
+  ]);
+  if (!journal.empty || !sales.empty) return 'has-history';
+  await deleteDoc(doc(db, `businesses/${bizId}/wallets/${wallet.id}`));
+  return 'deleted';
 }
 
 /** Isi saldo awal dompet bawaan (sekali). */
