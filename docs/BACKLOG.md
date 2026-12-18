@@ -81,7 +81,10 @@ Tab Penjualan hanya memuat hari ini; Laporan menghitung "17 Des · 1 transaksi" 
 dan transaksi salah dari hari lalu tidak bisa dibatalkan. Cacat desain (angka tak bisa ditelusuri).
 - [x] **Lolos build #31** (screenshot Nuril 19.43): 17 Des dibuka dari Laporan, dibatalkan → baris dicoret
       "dibatalkan", Laporan Total Rp36.000 → Rp24.000, untung 5.100 → 3.400.
-- [ ] Kecil (usulan, menunggu persetujuan teks): kepala tabel "0 transaksi" padahal 1 baris (batal) terlihat →
+- [ ] Disetujui Nuril + tambahan "beri tahu juga yang dibatalkan" → dibuat (build #32): ringkasan harian kini
+      menyimpan `voided` (rules + uji 61 lolos). Penjualan & Laporan: "0 transaksi · 1 dibatalkan"; hari tanpa
+      transaksi sah: angka abu-abu. Data lama (batal sebelum #32) tidak punya penghitung → Pulihkan lalu Batalkan lagi.
+      Usulan awal: kepala tabel "0 transaksi" padahal 1 baris (batal) terlihat →
       "0 transaksi · 1 dibatalkan"; Laporan "untung 0" hijau → abu-abu (ringkasan harian tidak menyimpan jumlah batal, jadi "0 transaksi" tetap).
 - Perbaikan: Penjualan `‹ Jumat, 18 Des ›` (› mati di hari ini, "Kembali ke hari ini"); baris hari di
       Laporan bisa diketuk → Penjualan hari itu; detail transaksi menyebut tanggal + jam.

@@ -4,7 +4,7 @@ import { Card, Divider } from '../components/Card';
 import { Screen } from '../components/Screen';
 import { SyncBadge } from '../components/SyncBadge';
 import { formatNumber, formatRupiah } from '../lib/format';
-import { methodKey, paymentLabel, summarize, type PaymentAccount, type Sale } from '../lib/ledger';
+import { countText, methodKey, paymentLabel, summarize, type PaymentAccount, type Sale } from '../lib/ledger';
 import { formatDay, formatShortDay, useDailySummaries, windowStart } from '../lib/reports';
 import { dayKey } from '../lib/sales';
 import type { SyncStatus } from '../lib/sync';
@@ -39,8 +39,11 @@ export function ReportsScreen({ bizId, todaySales, accounts, sync, onOpenDay }: 
 
   const past = (days ?? []).filter((d) => d.day !== today);
   // Hari ini ikut jadi baris (dari data lokal), supaya Total = jumlah semua baris yang terlihat.
+  const todayVoided = sales.filter((s) => s.voided).length;
   const rows = [
-    ...(sum.count ? [{ day: today, total: sum.revenue, count: sum.count, profit: sum.profit }] : []),
+    ...(sum.count || todayVoided
+      ? [{ day: today, total: sum.revenue, count: sum.count, profit: sum.profit, voided: todayVoided }]
+      : []),
     ...past,
   ];
   // Rentang mulai dari data pertama bila usaha baru mulai mencatat (jangan sebut tanggal sebelum ada data).
@@ -118,11 +121,16 @@ export function ReportsScreen({ bizId, todaySales, accounts, sync, onOpenDay }: 
                 >
                   <View style={styles.flex}>
                     <Text style={font(600, 15)}>{d.day === today ? `Hari ini, ${formatDay(d.day)}` : formatDay(d.day)}</Text>
-                    <Text style={type.tiny}>{d.count} transaksi</Text>
+                    <Text style={type.tiny}>{countText(d.count, d.voided)}</Text>
                   </View>
+                  {/* Hari tanpa transaksi sah: angka 0 abu-abu, bukan hijau "kabar baik". */}
                   <View style={styles.right}>
-                    <Text style={font(600, 15)}>{formatRupiah(d.total)}</Text>
-                    <Text style={font(600, 12, d.profit < 0 ? colors.loss : colors.profit)}>untung {formatNumber(d.profit)}</Text>
+                    <Text style={font(600, 15, d.count ? colors.ink : colors.muted)}>{formatRupiah(d.total)}</Text>
+                    <Text
+                      style={font(600, 12, !d.count ? colors.muted : d.profit < 0 ? colors.loss : colors.profit)}
+                    >
+                      untung {formatNumber(d.profit)}
+                    </Text>
                   </View>
                   <Ionicons name="chevron-forward" size={18} color={colors.muted} />
                 </Pressable>

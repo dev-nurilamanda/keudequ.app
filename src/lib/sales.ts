@@ -152,6 +152,7 @@ export function setSaleVoided(
       count: increment(sign),
       profit: increment(sign * sale.profit),
       byMethod: { [methodKey(sale)]: increment(sign * sale.total) },
+      voided: increment(-sign), // jejak: jumlah transaksi batal hari itu
     },
     { merge: true },
   );

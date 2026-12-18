@@ -227,11 +227,21 @@ describe('Desain baru: akun pembayaran, utang, batal transaksi (ADR-008)', () =>
     b.update(doc(f, `${BIZ}/products/kopi`), { stock: increment(1), sold: increment(-1) });
     b.set(
       doc(f, `${BIZ}/dailySummary/2026-12-17`),
-      { total: increment(-5000), count: increment(-1), profit: increment(0), byMethod: { cash: increment(-5000) } },
+      {
+        total: increment(-5000),
+        count: increment(-1),
+        profit: increment(0),
+        byMethod: { cash: increment(-5000) },
+        voided: increment(1),
+      },
       { merge: true },
     );
     await assertSucceeds(b.commit());
   });
+  it('ringkasan baru boleh berisi penghitung batal (voided)', () =>
+    assertSucceeds(
+      setDoc(doc(db(CASHIER), `${BIZ}/dailySummary/2026-12-19`), { total: 0, count: 0, profit: 0, byMethod: {}, voided: 1 }),
+    ));
   it('bisa memulihkan transaksi yang batal', async () => {
     await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), `${BIZ}/sales/s1`), { voided: true }));
     await assertSucceeds(updateDoc(doc(db(CASHIER), `${BIZ}/sales/s1`), { voided: false, voidedAt: serverTimestamp(), voidedBy: CASHIER }));

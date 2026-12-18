@@ -8,7 +8,13 @@
  */
 import { methodKey, type Sale } from './ledger.ts';
 
-export type DayTotals = { total: number; count: number; profit: number; byMethod: Record<string, number> };
+export type DayTotals = {
+  total: number;
+  count: number;
+  profit: number;
+  byMethod: Record<string, number>;
+  voided: number;
+};
 
 export type RecountSale = Pick<Sale, 'items' | 'total' | 'profit' | 'paymentMethod' | 'accountId' | 'voided' | 'day'>;
 export type RecountProduct = { id: string; name: string; sold?: number };
@@ -17,14 +23,17 @@ export type ProductFix = { id: string; name: string; from: number; to: number };
 export type DayFix = { day: string; from: DayTotals | null; to: DayTotals };
 export type RecountPlan = { products: ProductFix[]; days: DayFix[]; sales: number };
 
-const zero = (): DayTotals => ({ total: 0, count: 0, profit: 0, byMethod: {} });
+const zero = (): DayTotals => ({ total: 0, count: 0, profit: 0, byMethod: {}, voided: 0 });
 
 /** Total dari penjualan Sah: jumlah terjual per produk & ringkasan per hari. */
 export function recount(sales: RecountSale[]) {
   const sold: Record<string, number> = {};
   const days: Record<string, DayTotals> = {};
   for (const s of sales) {
-    if (s.voided) continue;
+    if (s.voided) {
+      (days[s.day] ??= zero()).voided += 1;
+      continue;
+    }
     for (const it of s.items) sold[it.productId] = (sold[it.productId] ?? 0) + it.qty;
     const d = (days[s.day] ??= zero());
     d.total += s.total;
@@ -45,7 +54,13 @@ function sameMethods(a: Record<string, number>, b: Record<string, number>) {
 
 export function sameDay(a: DayTotals | null, b: DayTotals) {
   const x = a ?? zero();
-  return x.total === b.total && x.count === b.count && x.profit === b.profit && sameMethods(x.byMethod, b.byMethod);
+  return (
+    x.total === b.total &&
+    x.count === b.count &&
+    x.profit === b.profit &&
+    (x.voided ?? 0) === b.voided &&
+    sameMethods(x.byMethod, b.byMethod)
+  );
 }
 
 /**

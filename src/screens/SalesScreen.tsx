@@ -6,7 +6,7 @@ import { COLS, SaleRow } from '../components/SaleRow';
 import { Screen } from '../components/Screen';
 import { SyncBadge } from '../components/SyncBadge';
 import { formatNumber, formatRupiah } from '../lib/format';
-import { summarize, type Sale } from '../lib/ledger';
+import { countText, summarize, type Sale } from '../lib/ledger';
 import { formatDay } from '../lib/reports';
 import { fromDayKey, shiftDay } from '../lib/sales';
 import type { SyncStatus } from '../lib/sync';
@@ -75,7 +75,7 @@ export function SalesScreen({ day, today, onChangeDay, sales, error, sync, cartC
       )}
 
       <View style={styles.tableHead}>
-        <Text style={[type.tiny, styles.headName]}>{sum.count} transaksi</Text>
+        <Text style={[type.tiny, styles.headName]}>{countText(sum.count, list.length - sum.count)}</Text>
         <Text style={[styles.headCell, { width: COLS.modal }]}>Modal</Text>
         <Text style={[styles.headCell, { width: COLS.jual }]}>Jual</Text>
         <Text style={[styles.headCell, { width: COLS.untung }]}>Untung</Text>

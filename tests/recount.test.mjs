@@ -18,7 +18,7 @@ const products = [
   { id: 'p1', name: 'Pulsa Telkomsel 10.000', sold: 2 },
   { id: 'p2', name: 'Contoh', sold: 0 },
 ];
-const day = (total, count, profit, byMethod) => ({ total, count, profit, byMethod });
+const day = (total, count, profit, byMethod, voided = 0) => ({ total, count, profit, byMethod, voided });
 
 test('Given ekspor Nuril, Then Terjual Pulsa dibetulkan 2 → 3, produk lain tidak disentuh', () => {
   const plan = recountPlan(nuril, products, {
@@ -40,7 +40,7 @@ test('Given ringkasan hari hilang, Then dibuat dari penjualan', () => {
 test('Given transaksi dibatalkan, Then tidak dihitung di Terjual maupun ringkasan', () => {
   const { sold, days } = recount([pulsa('2026-12-18'), pulsa('2026-12-18', { voided: true })]);
   assert.equal(sold.p1, 1);
-  assert.deepEqual(days['2026-12-18'], day(12000, 1, 1700, { cash: 12000 }));
+  assert.deepEqual(days['2026-12-18'], day(12000, 1, 1700, { cash: 12000 }, 1));
 });
 
 test('Given ringkasan tanpa penjualan Sah, Then dinolkan', () => {

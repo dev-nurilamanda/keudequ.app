@@ -93,6 +93,11 @@ export function summarize(sales: SaleLike[]) {
   };
 }
 
+/** "2 transaksi" / "0 transaksi · 1 dibatalkan" — transaksi batal tetap disebut sebagai jejak. */
+export function countText(count: number, voided: number) {
+  return `${count} transaksi${voided > 0 ? ` · ${voided} dibatalkan` : ''}`;
+}
+
 /** Produk paling laku (berdasarkan jumlah terjual sepanjang waktu). */
 export function topSellers<T extends { sold?: number }>(products: T[], n = 5): T[] {
   return products

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { cartCost, cartCount, cartProfit, cartReducer, cartTotal, changeDue, quickCash, validateLine } from '../src/lib/cart.ts';
-import { methodKey, paymentLabel, saleTitle, summarize, topSellers, validatePayment } from '../src/lib/ledger.ts';
+import { countText, methodKey, paymentLabel, saleTitle, summarize, topSellers, validatePayment } from '../src/lib/ledger.ts';
 import { filterProducts, usedCategories } from '../src/lib/search.ts';
 
 const line = (id, price, cost, qty = 1, type = 'digital') => ({ productId: id, name: id, type, price, cost, qty });
@@ -107,4 +107,9 @@ test('kategori terpakai mengikuti urutan bawaan, lalu abjad', () => {
   const order = ['Aksesoris', 'HP', 'Pulsa & Kuota', 'Servis'];
   const items = [{ name: 'a', category: 'Servis' }, { name: 'b', category: 'Charger' }, { name: 'c', category: 'Aksesoris' }];
   assert.deepEqual(usedCategories(items, order), ['Aksesoris', 'Servis', 'Charger']);
+});
+
+test('countText: transaksi batal tetap disebut sebagai jejak', () => {
+  assert.equal(countText(2, 0), '2 transaksi');
+  assert.equal(countText(0, 1), '0 transaksi · 1 dibatalkan');
 });

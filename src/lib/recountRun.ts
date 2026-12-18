@@ -22,6 +22,7 @@ export async function loadRecountPlan(bizId: string): Promise<RecountPlan> {
       count: Number(x.count ?? 0),
       profit: Number(x.profit ?? 0),
       byMethod: (x.byMethod as Record<string, number>) ?? {},
+      voided: Number(x.voided ?? 0),
     };
   }
   return recountPlan(

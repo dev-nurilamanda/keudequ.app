@@ -17,6 +17,8 @@ export type DailySummary = {
   profit: number;
   /** cash, debt, acc_<id>, (lama: transfer, qris) */
   byMethod: Record<string, number>;
+  /** Jumlah transaksi dibatalkan hari itu (sejak build #32; data lama = 0). */
+  voided: number;
 };
 
 /** Kunci hari pertama jendela `days` hari terakhir (hari ini ikut dihitung). */
@@ -54,6 +56,7 @@ export function useDailySummaries(bizId: string, days = 30) {
                 count: Number(x.count ?? 0),
                 profit: Number(x.profit ?? 0),
                 byMethod: (x.byMethod as DailySummary['byMethod']) ?? {},
+                voided: Number(x.voided ?? 0),
               };
             }),
           );
