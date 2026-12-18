@@ -1,0 +1,370 @@
+import { Ionicons } from '@expo/vector-icons';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Card, Divider } from '../components/Card';
+import { PillButton } from '../components/PillButton';
+import { RoundButton } from '../components/RoundButton';
+import { Screen } from '../components/Screen';
+import { SyncBadge } from '../components/SyncBadge';
+import { formatNumber, formatRupiah } from '../lib/format';
+import { formatDay } from '../lib/reports';
+import { dayKey } from '../lib/sales';
+import type { SyncStatus } from '../lib/sync';
+import { useWalletJournal } from '../lib/walletStore';
+import { KIND_HINT, describe, isLow, totalBalance, walletRows, type Wallet } from '../lib/wallets';
+import { colors, font, radius, type } from '../theme';
+import { KIND_ICON, MoveSheet, OpeningSheet, WalletFormSheet } from './WalletSheets';
+
+type Props = {
+  bizId: string;
+  uid: string;
+  isOwner: boolean;
+  wallets: Wallet[] | null;
+  error: string | null;
+  sync: SyncStatus;
+};
+
+type SheetState =
+  | { kind: 'add' }
+  | { kind: 'edit'; wallet: Wallet }
+  | { kind: 'opening'; wallet: Wallet }
+  | { kind: 'move'; from?: string }
+  | null;
+
+/** Tab Dompet (docs/design/dompet): total uang, daftar dompet, mutasi per dompet, pindah saldo. */
+export function WalletsScreen({ bizId, uid, isOwner, wallets, error, sync }: Props) {
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<SheetState>(null);
+  const [toast, setToast] = useState('');
+  const list = wallets ?? [];
+  const open = list.find((w) => w.id === openId) ?? null;
+
+  // Tombol kembali HP: tutup mutasi dulu, bukan keluar aplikasi.
+  useEffect(() => {
+    if (!openId) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setOpenId(null);
+      return true;
+    });
+    return () => sub.remove();
+  }, [openId]);
+
+  const sheets = (
+    <>
+      <WalletFormSheet
+        visible={sheet?.kind === 'add' || sheet?.kind === 'edit'}
+        bizId={bizId}
+        uid={uid}
+        wallet={sheet?.kind === 'edit' ? sheet.wallet : null}
+        wallets={list}
+        onClose={() => setSheet(null)}
+      />
+      <OpeningSheet
+        visible={sheet?.kind === 'opening'}
+        bizId={bizId}
+        uid={uid}
+        wallet={sheet?.kind === 'opening' ? sheet.wallet : null}
+        onClose={() => setSheet(null)}
+      />
+      <MoveSheet
+        visible={sheet?.kind === 'move'}
+        bizId={bizId}
+        uid={uid}
+        wallets={list}
+        initialFrom={sheet?.kind === 'move' ? sheet.from : undefined}
+        onClose={() => setSheet(null)}
+        onDone={(msg) => {
+          setSheet(null);
+          setToast(msg);
+          setTimeout(() => setToast(''), 4000);
+        }}
+      />
+    </>
+  );
+
+  if (open) {
+    return (
+      <>
+        <WalletDetail
+          bizId={bizId}
+          wallet={open}
+          isOwner={isOwner}
+          toast={toast}
+          onBack={() => setOpenId(null)}
+          onEdit={() => setSheet({ kind: 'edit', wallet: open })}
+          onOpening={() => setSheet({ kind: 'opening', wallet: open })}
+          onMove={() => setSheet({ kind: 'move', from: open.id })}
+        />
+        {sheets}
+      </>
+    );
+  }
+
+  const active = list.filter((w) => w.active);
+  const inactive = list.filter((w) => !w.active);
+
+  return (
+    <Screen title="Dompet" aside={<SyncBadge status={sync} />}>
+      <ScrollView contentContainerStyle={styles.content}>
+        {error ? (
+          <Text style={[font(600, 14, colors.loss), styles.pad]}>Dompet gagal dimuat: {error}</Text>
+        ) : !wallets ? (
+          <ActivityIndicator style={{ marginTop: 32 }} color={colors.ink} />
+        ) : (
+          <>
+            <View style={styles.hero}>
+              <View style={styles.heroTop}>
+                <Text style={font(500, 14, '#FFFFFF')}>Total uang di semua dompet</Text>
+                <Text style={font(500, 12.5, colors.heroMuted)}>{active.length} dompet</Text>
+              </View>
+              <Text style={[font(800, 28, '#FFFFFF'), styles.tight]} numberOfLines={1} adjustsFontSizeToFit>
+                {formatRupiah(totalBalance(list))}
+              </Text>
+              <Text style={font(500, 12.5, colors.heroMuted)}>Laci tunai + rekening + saldo server</Text>
+            </View>
+
+            {active.some((w) => !w.opened) && isOwner ? (
+              <Text style={[font(500, 13, colors.debt), styles.pad]}>
+                Ada dompet yang saldo awalnya belum diisi. Ketuk dompetnya, lalu isi saldo awal supaya totalnya benar.
+              </Text>
+            ) : null}
+
+            <View style={styles.sectionRow}>
+              <Text style={type.section}>Dompet</Text>
+              <Text style={font(500, 12.5, colors.muted)}>ketuk untuk lihat mutasi</Text>
+            </View>
+            {active.length ? (
+              <Card>
+                {active.map((w, i) => (
+                  <View key={w.id}>
+                    {i ? <Divider /> : null}
+                    <WalletRow wallet={w} onPress={() => setOpenId(w.id)} />
+                  </View>
+                ))}
+              </Card>
+            ) : (
+              <Text style={[type.caption, styles.pad]}>Belum ada dompet.</Text>
+            )}
+
+            {inactive.length ? (
+              <>
+                <Text style={[type.section, styles.sectionTitle, { color: colors.muted }]}>Tidak aktif</Text>
+                <Card>
+                  {inactive.map((w, i) => (
+                    <View key={w.id}>
+                      {i ? <Divider /> : null}
+                      <WalletRow wallet={w} dim onPress={() => setOpenId(w.id)} />
+                    </View>
+                  ))}
+                </Card>
+              </>
+            ) : null}
+
+            {toast ? <Text style={[font(600, 13, colors.profit), styles.center]}>{toast}</Text> : null}
+
+            {isOwner ? (
+              <View style={styles.buttons}>
+                <ActionButton icon="swap-horizontal" title="Pindah saldo" dark onPress={() => setSheet({ kind: 'move' })} />
+                <ActionButton icon="add" title="Tambah dompet" onPress={() => setSheet({ kind: 'add' })} />
+              </View>
+            ) : (
+              <Text style={[type.caption, styles.center]}>Hanya pemilik yang bisa mengatur dompet.</Text>
+            )}
+          </>
+        )}
+      </ScrollView>
+      {sheets}
+    </Screen>
+  );
+}
+
+function WalletRow({ wallet: w, onPress, dim }: { wallet: Wallet; onPress: () => void; dim?: boolean }) {
+  const low = isLow(w);
+  const sub = !w.opened ? 'Saldo awal belum diisi' : low ? 'Saldo menipis' : KIND_HINT[w.kind];
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${w.name}, saldo ${formatNumber(w.balance)}, ${sub}`}
+      style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.field }, dim && { opacity: 0.55 }]}
+    >
+      <View style={styles.icon}>
+        <Ionicons name={KIND_ICON[w.kind]} size={19} color={colors.ink} />
+      </View>
+      <View style={styles.flex}>
+        <Text style={font(600, 14.5)} numberOfLines={1}>{w.name}</Text>
+        <Text style={font(500, 12, low ? colors.loss : !w.opened ? colors.debt : colors.muted)} numberOfLines={1}>{sub}</Text>
+      </View>
+      <Text style={font(700, 15)} numberOfLines={1}>{formatRupiah(w.balance)}</Text>
+      <Ionicons name="chevron-forward" size={17} color={colors.muted} />
+    </Pressable>
+  );
+}
+
+function ActionButton({ icon, title, dark, onPress }: { icon: keyof typeof Ionicons.glyphMap; title: string; dark?: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.action, dark && styles.actionDark, pressed && { opacity: 0.8 }]}
+    >
+      <Ionicons name={icon} size={18} color={dark ? '#FFFFFF' : colors.ink} />
+      <Text style={font(700, 14.5, dark ? '#FFFFFF' : colors.ink)}>{title}</Text>
+    </Pressable>
+  );
+}
+
+const TIME = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit' });
+
+/** Mutasi satu dompet (docs/design/dompet/2-mutasi.png), dikelompokkan per hari, saldo sesudah tiap mutasi. */
+function WalletDetail({
+  bizId,
+  wallet: w,
+  isOwner,
+  toast,
+  onBack,
+  onEdit,
+  onOpening,
+  onMove,
+}: {
+  bizId: string;
+  wallet: Wallet;
+  isOwner: boolean;
+  toast: string;
+  onBack: () => void;
+  onEdit: () => void;
+  onOpening: () => void;
+  onMove: () => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const { journals, error } = useWalletJournal(bizId, w.id);
+  const rows = journals ? walletRows(journals, w.id, w.balance) : null;
+  const today = dayKey();
+  const groups: { day: string; rows: NonNullable<typeof rows> }[] = [];
+  for (const r of rows ?? []) {
+    const g = groups[groups.length - 1];
+    if (g && g.day === r.j.day) g.rows.push(r);
+    else groups.push({ day: r.j.day, rows: [r] });
+  }
+
+  return (
+    <View style={[styles.root, { paddingTop: insets.top }]}>
+      <View style={styles.detailHead}>
+        <RoundButton name="chevron-back" label="Kembali" onPress={onBack} />
+        <Text style={[type.navTitle, styles.detailTitle]} numberOfLines={1} accessibilityRole="header">{w.name}</Text>
+        {isOwner ? <RoundButton name="create-outline" label="Ubah dompet" onPress={onEdit} /> : <View style={{ width: 44 }} />}
+      </View>
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.hero}>
+          <Text style={font(500, 14, '#FFFFFF')}>Saldo saat ini</Text>
+          <Text style={[font(800, 28, '#FFFFFF'), styles.tight]} numberOfLines={1} adjustsFontSizeToFit>
+            {formatRupiah(w.balance)}
+          </Text>
+          <Text style={font(500, 12.5, colors.heroMuted)}>
+            {KIND_HINT[w.kind]}
+            {w.payable || w.kind === 'cash' ? ' · bisa untuk bayar pelanggan' : ''}
+            {w.lowAt ? ` · ingatkan di bawah ${formatNumber(w.lowAt)}` : ''}
+          </Text>
+        </View>
+
+        {!w.opened && isOwner ? (
+          <Card style={styles.openCard}>
+            <Text style={font(600, 15)}>Saldo awal belum diisi</Text>
+            <Text style={font(500, 13, colors.muted)}>
+              Hitung uang di {w.name} sekarang lalu isi sekali. Tanpa ini, saldo hanya berisi mutasi sejak Dompet dipakai.
+            </Text>
+            <PillButton title="Isi saldo awal" variant="dark" onPress={onOpening} />
+          </Card>
+        ) : null}
+
+        {toast ? <Text style={[font(600, 13, colors.profit), styles.center]}>{toast}</Text> : null}
+
+        {error ? (
+          <Text style={[font(600, 14, colors.loss), styles.pad]}>Mutasi gagal dimuat: {error}</Text>
+        ) : !rows ? (
+          <ActivityIndicator style={{ marginTop: 24 }} color={colors.ink} />
+        ) : rows.length === 0 ? (
+          <Text style={[type.caption, styles.center]}>Belum ada mutasi 60 hari terakhir.</Text>
+        ) : (
+          groups.map((g) => (
+            <View key={g.day} style={styles.group}>
+              <Text style={[type.section, styles.sectionTitle]}>
+                {g.day === today ? `Hari ini, ${formatDay(g.day)}` : formatDay(g.day)}
+              </Text>
+              <Card>
+                {g.rows.map((r, i) => {
+                  const { title, sub } = describe(r.j, w.id, r.amount);
+                  const inn = r.amount > 0;
+                  const c = inn ? colors.profit : colors.loss;
+                  return (
+                    <View key={r.j.id}>
+                      {i ? <Divider /> : null}
+                      <View style={styles.mut}>
+                        <View style={[styles.mutIcon, { backgroundColor: inn ? '#E3F6EC' : '#FDECEA' }]}>
+                          <Ionicons name={inn ? 'arrow-down' : 'arrow-up'} size={16} color={c} />
+                        </View>
+                        <View style={styles.flex}>
+                          <Text style={font(600, 14)} numberOfLines={1}>{title}</Text>
+                          <Text style={font(500, 12, colors.muted)} numberOfLines={2}>
+                            {TIME.format(new Date(r.j.at))}
+                            {sub ? ` · ${sub}` : ''}
+                            {r.j.pending ? ' · belum terkirim' : ''}
+                          </Text>
+                        </View>
+                        <View style={styles.right}>
+                          <Text style={font(700, 14.5, c)}>{(inn ? '+' : '−') + formatNumber(Math.abs(r.amount))}</Text>
+                          <Text style={font(500, 12, colors.muted)}>saldo {formatNumber(r.after)}</Text>
+                        </View>
+                      </View>
+                    </View>
+                  );
+                })}
+              </Card>
+            </View>
+          ))
+        )}
+
+        {isOwner && w.active ? (
+          <View style={styles.buttons}>
+            <ActionButton icon="swap-horizontal" title="Pindah saldo" dark onPress={onMove} />
+          </View>
+        ) : null}
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.background },
+  flex: { flex: 1, gap: 2 },
+  content: { paddingHorizontal: 16, paddingBottom: 24, gap: 8 },
+  pad: { paddingHorizontal: 8, paddingVertical: 4 },
+  center: { textAlign: 'center', marginTop: 8 },
+  hero: { borderRadius: radius.card, backgroundColor: colors.ink, paddingVertical: 18, paddingHorizontal: 20, gap: 4 },
+  heroTop: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
+  tight: { letterSpacing: -0.5 },
+  sectionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingHorizontal: 16, paddingTop: 12 },
+  sectionTitle: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 6 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
+  icon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.field, alignItems: 'center', justifyContent: 'center' },
+  buttons: { flexDirection: 'row', gap: 10, marginTop: 6 },
+  action: {
+    flex: 1,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: colors.card,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  actionDark: { backgroundColor: colors.ink },
+  detailHead: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12 },
+  detailTitle: { flex: 1, textAlign: 'center' },
+  openCard: { padding: 18, gap: 8 },
+  group: { gap: 0 },
+  mut: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
+  mutIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  right: { alignItems: 'flex-end' },
+});

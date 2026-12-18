@@ -1,0 +1,228 @@
+import {
+  collection,
+  doc,
+  documentId,
+  getFirestore,
+  increment,
+  onSnapshot,
+  orderBy,
+  query,
+  serverTimestamp,
+  where,
+  writeBatch,
+} from '@react-native-firebase/firestore';
+import { useEffect, useState } from 'react';
+import type { PaymentAccount } from './ledger';
+import {
+  CASH_WALLET,
+  isBalanced,
+  journalId,
+  moveLines,
+  openingLines,
+  walletDeltas,
+  type Journal,
+  type JournalKind,
+  type Line,
+  type Wallet,
+  type WalletKind,
+} from './wallets';
+
+/**
+ * Dompet & jurnal di Firestore. Sama seperti penjualan: aman offline (ID dibuat di HP,
+ * saldo pakai increment(), UI tidak menunggu commit()).
+ */
+
+type Batch = ReturnType<typeof writeBatch>;
+
+const rand = () => Math.random().toString(36).slice(2, 8);
+const dayOf = (ms: number) => {
+  const d = new Date(ms);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+};
+
+function toWallet(id: string, d: Record<string, unknown>, pending: boolean): Wallet {
+  return {
+    id,
+    name: String(d.name ?? ''),
+    kind: (d.kind as WalletKind) ?? 'bank',
+    payable: d.payable === true,
+    lowAt: typeof d.lowAt === 'number' ? d.lowAt : undefined,
+    balance: Number(d.balance ?? 0),
+    opened: d.opened === true,
+    active: d.active !== false,
+    order: Number(d.order ?? 0),
+    pending,
+  };
+}
+
+/** Semua dompet, urut `order`. `empty` = server memastikan belum ada satu pun (boleh dibuatkan bawaan). */
+export function useWallets(bizId: string) {
+  const [wallets, setWallets] = useState<Wallet[] | null>(null);
+  const [empty, setEmpty] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(
+    () =>
+      onSnapshot(
+        collection(getFirestore(), `businesses/${bizId}/wallets`),
+        { includeMetadataChanges: true },
+        (snap) => {
+          setError(null);
+          setEmpty(snap.empty && !snap.metadata.fromCache);
+          setWallets(
+            snap.docs
+              .map((d) => toWallet(d.id, d.data(), d.metadata.hasPendingWrites))
+              .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name)),
+          );
+        },
+        (e) => {
+          setWallets(null);
+          setError(e.message);
+        },
+      ),
+    [bizId],
+  );
+  return { wallets, empty, error };
+}
+
+/** Tulis satu jurnal + ubah saldo dompet yang tersentuh, di batch yang sama. */
+export function addJournal(
+  batch: Batch,
+  bizId: string,
+  uid: string,
+  j: { kind: JournalKind; note: string; lines: Line[]; ref?: string; meta?: Journal['meta']; at?: number },
+  /** Dompet yang saldonya sudah diisi langsung di batch ini (dompet baru) — jangan di-increment lagi. */
+  skip: string[] = [],
+) {
+  if (!isBalanced(j.lines)) throw new Error('Jurnal tidak seimbang: debit harus sama dengan kredit.');
+  const db = getFirestore();
+  const at = j.at ?? Date.now();
+  const deltas = walletDeltas(j.lines);
+  const data: Record<string, unknown> = {
+    day: dayOf(at),
+    at,
+    kind: j.kind,
+    note: j.note.slice(0, 200),
+    lines: j.lines,
+    wallets: Object.keys(deltas),
+    by: uid,
+    createdAt: serverTimestamp(),
+  };
+  if (j.ref) data.ref = j.ref;
+  if (j.meta) data.meta = j.meta;
+  batch.set(doc(db, `businesses/${bizId}/journal/${journalId(at, rand())}`), data);
+  for (const [w, amt] of Object.entries(deltas)) {
+    if (skip.includes(w)) continue;
+    batch.update(doc(db, `businesses/${bizId}/wallets/${w}`), { balance: increment(amt) });
+  }
+}
+
+/**
+ * Pertama kali: buat "Laci tunai" + satu dompet untuk tiap akun pembayaran lama (ID sama, jadi
+ * ringkasan harian acc_<id> & penjualan lama tetap cocok). Saldo awal diisi pemilik kemudian.
+ */
+export function createDefaultWallets(bizId: string, accounts: PaymentAccount[]) {
+  const db = getFirestore();
+  const batch = writeBatch(db);
+  const base = { payable: true, balance: 0, opened: false, active: true, createdAt: serverTimestamp() };
+  batch.set(doc(db, `businesses/${bizId}/wallets/${CASH_WALLET}`), { ...base, name: 'Laci tunai', kind: 'cash', order: 0 });
+  accounts.forEach((a, i) =>
+    batch.set(doc(db, `businesses/${bizId}/wallets/${a.id}`), { ...base, name: a.name.trim().slice(0, 40), kind: 'bank', order: i + 1 }),
+  );
+  return batch.commit();
+}
+
+export type WalletInput = { name: string; kind: WalletKind; payable: boolean; lowAt?: number };
+
+const clean = (w: WalletInput) => {
+  const out: Record<string, unknown> = { name: w.name.trim(), kind: w.kind, payable: w.payable };
+  if (w.lowAt && w.lowAt > 0) out.lowAt = w.lowAt;
+  return out;
+};
+
+/** Dompet baru + jurnal saldo awal (Dompet D / Modal pemilik K) dalam satu batch. */
+export function addWallet(bizId: string, uid: string, w: WalletInput, opening: number, order: number) {
+  const db = getFirestore();
+  const ref = doc(collection(db, `businesses/${bizId}/wallets`));
+  const batch = writeBatch(db);
+  // Saldo langsung = saldo awal (satu dokumen ditulis sekali dalam batch), jurnalnya menyusul.
+  batch.set(ref, { ...clean(w), balance: opening, opened: true, active: true, order, createdAt: serverTimestamp() });
+  if (opening > 0)
+    addJournal(batch, bizId, uid, { kind: 'opening', note: 'Saldo awal', lines: openingLines(ref.id, opening) }, [ref.id]);
+  return batch.commit();
+}
+
+export function updateWallet(bizId: string, wallet: Wallet, w: WalletInput & { active?: boolean }) {
+  const db = getFirestore();
+  const batch = writeBatch(db);
+  const data = clean(w);
+  batch.update(doc(db, `businesses/${bizId}/wallets/${wallet.id}`), {
+    ...data,
+    active: w.active ?? wallet.active,
+    // lowAt dikosongkan = hapus field
+    ...(data.lowAt === undefined && wallet.lowAt !== undefined ? { lowAt: 0 } : {}),
+  });
+  return batch.commit();
+}
+
+/** Isi saldo awal dompet bawaan (sekali). */
+export function setOpening(bizId: string, uid: string, wallet: Wallet, amount: number) {
+  const db = getFirestore();
+  const batch = writeBatch(db);
+  batch.update(doc(db, `businesses/${bizId}/wallets/${wallet.id}`), { opened: true });
+  if (amount > 0) addJournal(batch, bizId, uid, { kind: 'opening', note: 'Saldo awal', lines: openingLines(wallet.id, amount) });
+  return batch.commit();
+}
+
+export function moveBalance(bizId: string, uid: string, from: Wallet, to: Wallet, amount: number, fee: number) {
+  const batch = writeBatch(getFirestore());
+  addJournal(batch, bizId, uid, {
+    kind: 'move',
+    note: fee ? `Biaya admin ${fee}` : '',
+    lines: moveLines(from.id, to.id, amount, fee),
+    meta: { from: from.name, to: to.name },
+  });
+  return batch.commit();
+}
+
+function toJournal(id: string, d: Record<string, unknown>, pending: boolean): Journal {
+  return {
+    id,
+    day: String(d.day ?? ''),
+    at: Number(d.at ?? 0),
+    kind: (d.kind as JournalKind) ?? 'sale',
+    note: String(d.note ?? ''),
+    ref: d.ref as string | undefined,
+    lines: (d.lines as Line[]) ?? [],
+    wallets: (d.wallets as string[]) ?? [],
+    meta: d.meta as Journal['meta'],
+    pending,
+  };
+}
+
+/**
+ * Jurnal yang menyentuh satu dompet, `days` hari terakhir. Filter array-contains + rentang/urutan ID
+ * (ID = waktu) dilayani indeks bawaan — tanpa indeks komposit.
+ */
+export function useWalletJournal(bizId: string, walletId: string | null, days = 60) {
+  const [rows, setRows] = useState<Journal[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    setRows(null);
+    setError(null);
+    if (!walletId) return;
+    const start = journalId(Date.now() - days * 86400000, '');
+    return onSnapshot(
+      query(
+        collection(getFirestore(), `businesses/${bizId}/journal`),
+        where('wallets', 'array-contains', walletId),
+        where(documentId(), '>=', start),
+        orderBy(documentId()),
+      ),
+      { includeMetadataChanges: true },
+      (snap) => setRows(snap.docs.map((d) => toJournal(d.id, d.data(), d.metadata.hasPendingWrites)).reverse()),
+      (e) => setError(e.message),
+    );
+  }, [bizId, walletId, days]);
+  return { journals: rows, error };
+}

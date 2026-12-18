@@ -13,7 +13,9 @@ import {
 } from '@react-native-firebase/firestore';
 import { useEffect, useState } from 'react';
 import { cartProfit, cartTotal, type Cart } from './cart';
-import { methodKey, type Payment, type PaymentMethod, type Sale, type SaleItem } from './ledger';
+import { methodKey, saleTitle, type Payment, type PaymentMethod, type Sale, type SaleItem } from './ledger';
+import { addJournal } from './walletStore';
+import { reverseLines, saleLines, type Wallet } from './wallets';
 
 export type { Payment, PaymentMethod, Sale, SaleItem } from './ledger';
 
@@ -46,10 +48,12 @@ export type RecordSaleInput = {
   stockOf: (productId: string) => number | undefined;
   /** Produk yang dihapus tidak boleh di-update: satu update gagal = seluruh batch gagal. */
   productExists: (productId: string) => boolean;
+  /** Dompet saat ini; null = belum dimuat → penjualan tidak dijurnal (Dompet tidak tersentuh). */
+  wallets: Wallet[] | null;
 };
 
 export function recordSale(input: RecordSaleInput) {
-  const { businessId, cashierUid, cart, payment, paid, note, stockOf, productExists } = input;
+  const { businessId, cashierUid, cart, payment, paid, note, stockOf, productExists, wallets } = input;
   if (cart.length === 0) throw new Error('Keranjang kosong');
   const db = getFirestore();
   const biz = `businesses/${businessId}`;
@@ -100,6 +104,19 @@ export function recordSale(input: RecordSaleInput) {
   if (note.trim()) sale.note = note.trim().slice(0, 200);
 
   const batch = writeBatch(db);
+  const lines = wallets
+    ? saleLines({ total, paymentMethod: payment.kind, accountId: payment.kind === 'account' ? payment.account.id : undefined, items: cart }, wallets)
+    : null;
+  if (lines && lines.length >= 2) {
+    sale.journal = lines;
+    addJournal(batch, businessId, cashierUid, {
+      kind: 'sale',
+      note: saleTitle(cart),
+      lines,
+      ref: saleRef.id,
+      at: sale.clientCreatedAt as number,
+    });
+  }
   batch.set(saleRef, sale);
   for (const l of cart) {
     if (!productExists(l.productId)) continue;
@@ -156,6 +173,15 @@ export function setSaleVoided(
     },
     { merge: true },
   );
+  // Penjualan yang dijurnal: saldo dompet ikut dibalik lewat jurnal kebalikan (jurnal lama tidak diubah).
+  if (sale.journal && sale.journal.length >= 2) {
+    addJournal(batch, businessId, uid, {
+      kind: voided ? 'void' : 'unvoid',
+      note: saleTitle(sale.items),
+      lines: voided ? reverseLines(sale.journal) : sale.journal,
+      ref: sale.id,
+    });
+  }
   return batch.commit();
 }
 
@@ -177,6 +203,7 @@ export function toSale(id: string, d: Record<string, unknown>, pending: boolean)
     day: (d.day as string) ?? dayKey(new Date(created)),
     negativeStock: (d.negativeStock as string[]) ?? [],
     voided: d.voided === true,
+    journal: Array.isArray(d.journal) ? (d.journal as Sale['journal']) : undefined,
     pending,
   };
 }

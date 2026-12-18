@@ -32,7 +32,9 @@ export function TabBar<T extends string>({ tabs, active, onChange, onWhite }: Pr
               style={[styles.tab, on && styles.tabOn]}
             >
               <Ionicons name={on ? t.iconOn : t.icon} size={20} color={on ? '#FFFFFF' : colors.muted} />
-              <Text style={font(600, 11, on ? '#FFFFFF' : colors.muted)}>{t.label}</Text>
+              <Text style={font(600, tabs.length > 4 ? 10.5 : 11, on ? '#FFFFFF' : colors.muted)} numberOfLines={1}>
+                {t.label}
+              </Text>
             </Pressable>
           );
         })}

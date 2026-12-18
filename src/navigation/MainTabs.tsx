@@ -1,22 +1,24 @@
 import type { User } from '@react-native-firebase/auth';
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { TabBar } from '../components/TabBar';
 import type { Business } from '../lib/business';
 import { cartCount, cartReducer } from '../lib/cart';
-import type { Sale } from '../lib/ledger';
+import type { PaymentAccount, Sale } from '../lib/ledger';
 import { useProducts } from '../lib/products';
 import { dayKey, useDaySales } from '../lib/sales';
 import { useSyncStatus } from '../lib/sync';
+import { createDefaultWallets, useWallets } from '../lib/walletStore';
 import { PickProductScreen } from '../screens/PickProductScreen';
 import { ProductsScreen } from '../screens/ProductsScreen';
 import { ReportsScreen } from '../screens/ReportsScreen';
 import { SaleDetailSheet } from '../screens/SaleDetailSheet';
 import { SalesScreen } from '../screens/SalesScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
+import { WalletsScreen } from '../screens/WalletsScreen';
 import { colors } from '../theme';
 
-type Tab = 'sales' | 'products' | 'reports' | 'settings';
+type Tab = 'sales' | 'products' | 'wallets' | 'reports' | 'settings';
 
 /**
  * Data yang dipakai banyak layar (produk, penjualan hari ini, keranjang, status sinkron)
@@ -40,6 +42,32 @@ export function MainTabs({ user, business, buildLabel }: { user: User; business:
   const pastData = useDaySales(business.id, viewingToday ? null : day);
   const shown = viewingToday ? todayData : pastData;
   const sync = useSyncStatus(business.id);
+  const { wallets, empty: noWallets, error: walletError } = useWallets(business.id);
+  const isOwner = business.members[user.uid] === 'owner';
+
+  // Pertama kali: Laci tunai + akun pembayaran lama menjadi dompet (hanya pemilik, sekali).
+  const seeded = useRef(false);
+  useEffect(() => {
+    if (!noWallets || !isOwner || seeded.current) return;
+    seeded.current = true;
+    createDefaultWallets(business.id, business.paymentAccounts).catch(() => {
+      seeded.current = false;
+    });
+  }, [noWallets, isOwner, business.id, business.paymentAccounts]);
+
+  // Cara bayar saat menjual = dompet "Bisa untuk bayar pelanggan" (satu daftar, diatur di tab Dompet).
+  const payAccounts: PaymentAccount[] = useMemo(
+    () =>
+      wallets && wallets.length
+        ? wallets.filter((w) => w.active && w.payable && w.kind !== 'cash').map((w) => ({ id: w.id, name: w.name }))
+        : business.paymentAccounts,
+    [wallets, business.paymentAccounts],
+  );
+  // Label Laporan: semua dompet non-tunai (termasuk yang nonaktif) + akun lama.
+  const reportAccounts: PaymentAccount[] = useMemo(() => {
+    const ws = (wallets ?? []).filter((w) => w.kind !== 'cash').map((w) => ({ id: w.id, name: w.name }));
+    return [...ws, ...business.paymentAccounts.filter((a) => !ws.some((w) => w.id === a.id))];
+  }, [wallets, business.paymentAccounts]);
 
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const say = useCallback((msg: string) => {
@@ -60,7 +88,8 @@ export function MainTabs({ user, business, buildLabel }: { user: User; business:
         bizId={business.id}
         uid={user.uid}
         products={products}
-        accounts={business.paymentAccounts}
+        accounts={payAccounts}
+        wallets={wallets}
         cart={cart}
         dispatch={dispatch}
         onBack={closePick}
@@ -98,12 +127,26 @@ export function MainTabs({ user, business, buildLabel }: { user: User; business:
             onOpenSale={(s) => setDetailId(s.id)}
           />
         ) : tab === 'products' ? (
-          <ProductsScreen bizId={business.id} products={products} error={error} />
+          <ProductsScreen
+            bizId={business.id}
+            products={products}
+            error={error}
+            walletNames={(wallets ?? []).filter((w) => w.active && w.kind !== 'cash').map((w) => w.name)}
+          />
+        ) : tab === 'wallets' ? (
+          <WalletsScreen
+            bizId={business.id}
+            uid={user.uid}
+            isOwner={isOwner}
+            wallets={wallets}
+            error={walletError}
+            sync={sync}
+          />
         ) : tab === 'reports' ? (
           <ReportsScreen
             bizId={business.id}
             todaySales={todayData.sales}
-            accounts={business.paymentAccounts}
+            accounts={reportAccounts}
             sync={sync}
             onOpenDay={(d) => {
               setDay(d);
@@ -118,6 +161,7 @@ export function MainTabs({ user, business, buildLabel }: { user: User; business:
         tabs={[
           { key: 'sales', label: 'Penjualan', icon: 'receipt-outline', iconOn: 'receipt' },
           { key: 'products', label: 'Produk', icon: 'cube-outline', iconOn: 'cube' },
+          { key: 'wallets', label: 'Dompet', icon: 'wallet-outline', iconOn: 'wallet' },
           { key: 'reports', label: 'Laporan', icon: 'bar-chart-outline', iconOn: 'bar-chart' },
           { key: 'settings', label: 'Pengaturan', icon: 'settings-outline', iconOn: 'settings' },
         ]}

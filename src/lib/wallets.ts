@@ -1,0 +1,222 @@
+/**
+ * Dompet & jurnal double entry — hitungan murni (tanpa Firebase), mudah diuji.
+ *
+ * Setiap uang bergerak = satu JURNAL berisi baris { acc, amt }: amt positif = DEBIT, negatif = KREDIT.
+ * Jurnal sah hanya bila jumlah semua baris = 0 (debit = kredit); server menolak yang tidak seimbang.
+ * Saldo dompet = jumlah baris akunnya ("w:<id>") — angka `balance` di dokumen dompet hanya ringkasan
+ * yang ikut di-increment dalam batch yang sama, seperti dailySummary.
+ *
+ * Akun: w:<walletId> (dompet), revenue (pendapatan), cogs (modal/HPP), stock (persediaan / modal di luar
+ * dompet), receivable (piutang/utang pelanggan), equity (modal pemilik: saldo awal), fee (beban admin bank).
+ */
+
+export type WalletKind = 'cash' | 'bank' | 'ewallet' | 'server';
+
+export type Wallet = {
+  id: string;
+  name: string;
+  kind: WalletKind;
+  /** Muncul sebagai cara bayar saat menjual. */
+  payable: boolean;
+  /** Ingatkan "Saldo menipis" bila saldo di bawah angka ini. */
+  lowAt?: number;
+  balance: number;
+  /** Saldo awal sudah diisi. */
+  opened: boolean;
+  active: boolean;
+  order: number;
+  pending?: boolean;
+};
+
+export type JournalKind = 'opening' | 'sale' | 'void' | 'unvoid' | 'move';
+export type Line = { acc: string; amt: number };
+
+export type Journal = {
+  id: string;
+  day: string;
+  at: number;
+  kind: JournalKind;
+  note: string;
+  ref?: string;
+  lines: Line[];
+  wallets: string[];
+  /** Nama dompet asal/tujuan saat pindah saldo (nama boleh diganti kemudian, jurnal tidak). */
+  meta?: { from?: string; to?: string };
+  pending?: boolean;
+};
+
+export const CASH_WALLET = 'cash';
+export const MAX_LINES = 6;
+
+export const KIND_LABEL: Record<WalletKind, string> = {
+  cash: 'Tunai',
+  bank: 'Bank',
+  ewallet: 'E-wallet',
+  server: 'Server',
+};
+
+export const KIND_HINT: Record<WalletKind, string> = {
+  cash: 'Uang fisik di konter',
+  bank: 'Rekening bank',
+  ewallet: 'E-wallet',
+  server: 'Saldo server pulsa',
+};
+
+export const wacc = (walletId: string) => `w:${walletId}`;
+export const walletOf = (acc: string) => (acc.startsWith('w:') ? acc.slice(2) : null);
+
+/** Gabungkan baris berakun sama; buang yang nol. */
+export function mergeLines(lines: Line[]): Line[] {
+  const m = new Map<string, number>();
+  for (const l of lines) m.set(l.acc, (m.get(l.acc) ?? 0) + l.amt);
+  return [...m].filter(([, amt]) => amt !== 0).map(([acc, amt]) => ({ acc, amt }));
+}
+
+export const isBalanced = (lines: Line[]) =>
+  lines.length >= 2 &&
+  lines.length <= MAX_LINES &&
+  lines.every((l) => Number.isInteger(l.amt)) &&
+  lines.reduce((s, l) => s + l.amt, 0) === 0;
+
+/** Perubahan saldo per dompet dari satu jurnal. */
+export function walletDeltas(lines: Line[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const l of lines) {
+    const w = walletOf(l.acc);
+    if (w) out[w] = (out[w] ?? 0) + l.amt;
+  }
+  return out;
+}
+
+export const reverseLines = (lines: Line[]): Line[] => lines.map((l) => ({ acc: l.acc, amt: -l.amt }));
+
+/** Saldo awal: Dompet (D) / Modal pemilik (K). Bukan pendapatan. */
+export const openingLines = (walletId: string, amount: number): Line[] =>
+  amount > 0 ? [{ acc: wacc(walletId), amt: amount }, { acc: 'equity', amt: -amount }] : [];
+
+/**
+ * Pindah saldo (setor laci → bank, top-up server, dll):
+ * Tujuan (D) jumlah; Biaya admin (D) biaya; Asal (K) jumlah + biaya.
+ */
+export function moveLines(from: string, to: string, amount: number, fee = 0): Line[] {
+  return mergeLines([
+    { acc: wacc(to), amt: amount },
+    { acc: 'fee', amt: fee },
+    { acc: wacc(from), amt: -(amount + fee) },
+  ]);
+}
+
+type SaleForJournal = {
+  total: number;
+  paymentMethod: string;
+  accountId?: string;
+  items: { cost?: number; qty: number; source?: string }[];
+};
+
+/** Dompet tempat uang penjualan masuk; null = utang (piutang) atau dompet belum ada. */
+export function payAccount(sale: Pick<SaleForJournal, 'paymentMethod' | 'accountId'>, wallets: Wallet[]): string | null {
+  if (sale.paymentMethod === 'debt') return 'receivable';
+  const id = sale.paymentMethod === 'cash' ? CASH_WALLET : sale.paymentMethod === 'account' ? sale.accountId : undefined;
+  return id && wallets.some((w) => w.id === id) ? wacc(id) : null;
+}
+
+/**
+ * Jurnal penjualan:
+ *   Dompet bayar / Piutang (D) total  ·  Pendapatan (K) total
+ *   Modal/HPP (D) modal  ·  Dompet sumber modal (K) — mis. jual pulsa Digipos mengurangi saldo Digipos —
+ *   atau Persediaan (K) bila sumbernya bukan dompet (barang, grosir).
+ * null = tidak dijurnal (dompet bayar belum ada).
+ */
+export function saleLines(sale: SaleForJournal, wallets: Wallet[]): Line[] | null {
+  const pay = payAccount(sale, wallets);
+  if (!pay) return null;
+  const byName = new Map(
+    wallets.filter((w) => w.active && w.kind !== 'cash').map((w) => [w.name.trim().toLowerCase(), w.id]),
+  );
+  const credits = new Map<string, number>();
+  let cost = 0;
+  for (const it of sale.items) {
+    if (it.cost === undefined) continue;
+    const c = it.cost * it.qty;
+    if (!c) continue;
+    cost += c;
+    const w = it.source ? byName.get(it.source.trim().toLowerCase()) : undefined;
+    const acc = w ? wacc(w) : 'stock';
+    credits.set(acc, (credits.get(acc) ?? 0) + c);
+  }
+  // Paling banyak 3 sumber modal (batas baris jurnal); sisanya digabung ke Persediaan.
+  const sorted = [...credits].sort((a, b) => b[1] - a[1]);
+  const keep = sorted.slice(0, 3);
+  const rest = sorted.slice(3).reduce((s, [, v]) => s + v, 0);
+  if (rest) {
+    const i = keep.findIndex(([a]) => a === 'stock');
+    if (i >= 0) keep[i] = ['stock', keep[i][1] + rest];
+    else keep[keep.length - 1] = ['stock', keep[keep.length - 1][1] + rest];
+  }
+  return mergeLines([
+    { acc: pay, amt: sale.total },
+    { acc: 'revenue', amt: -sale.total },
+    { acc: 'cogs', amt: cost },
+    ...keep.map(([acc, v]) => ({ acc, amt: -v })),
+  ]);
+}
+
+/** Total uang di semua dompet aktif. */
+export const totalBalance = (wallets: Wallet[]) => wallets.filter((w) => w.active).reduce((s, w) => s + w.balance, 0);
+
+export const isLow = (w: Wallet) => w.lowAt !== undefined && w.lowAt > 0 && w.balance < w.lowAt;
+
+/**
+ * Mutasi satu dompet, terbaru dulu, dengan saldo SESUDAH tiap mutasi —
+ * dihitung mundur dari saldo sekarang.
+ */
+export function walletRows(journals: Journal[], walletId: string, balance: number) {
+  const acc = wacc(walletId);
+  const sorted = [...journals].sort((a, b) => b.at - a.at || (b.id < a.id ? -1 : 1));
+  let after = balance;
+  return sorted
+    .map((j) => ({ j, amount: j.lines.filter((l) => l.acc === acc).reduce((s, l) => s + l.amt, 0) }))
+    .filter((r) => r.amount !== 0)
+    .map((r) => {
+      const row = { ...r, after };
+      after -= r.amount;
+      return row;
+    });
+}
+
+/** Judul & keterangan mutasi dari sudut satu dompet. */
+export function describe(j: Journal, walletId: string, amount: number): { title: string; sub: string } {
+  switch (j.kind) {
+    case 'opening':
+      return { title: 'Saldo awal', sub: 'Modal masuk, bukan pendapatan' };
+    case 'move':
+      return amount > 0
+        ? { title: `Dari ${j.meta?.from ?? 'dompet lain'}`, sub: 'Pindah saldo' }
+        : { title: `Ke ${j.meta?.to ?? 'dompet lain'}`, sub: j.lines.some((l) => l.acc === 'fee') ? 'Pindah saldo + biaya admin' : 'Pindah saldo' };
+    case 'void':
+      return { title: 'Penjualan dibatalkan', sub: j.note };
+    case 'unvoid':
+      return { title: 'Penjualan dipulihkan', sub: j.note };
+    default:
+      return { title: amount > 0 ? 'Penjualan' : 'Modal terjual', sub: j.note };
+  }
+}
+
+/** ID jurnal yang terurut waktu: urutan dokumen = urutan kejadian (query tanpa indeks komposit). */
+export const journalId = (ms: number, rand: string) => `${String(ms).padStart(13, '0')}_${rand}`;
+
+export function validateWallet(w: { name: string; lowAt?: number }, others: Wallet[], selfId?: string): string | null {
+  const n = w.name.trim();
+  if (!n) return 'Nama dompet wajib diisi.';
+  if (n.length > 40) return 'Nama dompet maksimal 40 karakter.';
+  if (others.some((o) => o.id !== selfId && o.name.trim().toLowerCase() === n.toLowerCase())) return `Dompet "${n}" sudah ada.`;
+  return null;
+}
+
+export function validateMove(from: Wallet | undefined, to: Wallet | undefined, amount: number, fee: number): string | null {
+  if (!from || !to) return 'Pilih dompet asal dan tujuan.';
+  if (from.id === to.id) return 'Dompet asal dan tujuan tidak boleh sama.';
+  if (!(amount > 0)) return 'Isi jumlah yang dipindah.';
+  if (amount + fee > from.balance) return `Saldo ${from.name} tidak cukup.`;
+  return null;
+}

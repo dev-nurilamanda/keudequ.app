@@ -101,7 +101,7 @@ export function CheckoutPanel({ cart, accounts, onEditLine, onSave, onClose }: P
       />
       {accounts.length === 0 ? (
         <Text style={[font(500, 12, colors.muted), styles.hint]}>
-          Terima lewat bank atau e-wallet? Tambahkan akunnya di Pengaturan → Akun pembayaran.
+          Terima lewat bank atau e-wallet? Tambahkan dompetnya di tab Dompet, lalu nyalakan "Bisa untuk bayar pelanggan".
         </Text>
       ) : null}
 

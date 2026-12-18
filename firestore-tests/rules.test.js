@@ -253,3 +253,58 @@ describe('Desain baru: akun pembayaran, utang, batal transaksi (ADR-008)', () =>
   it('orang lain TIDAK bisa membatalkan transaksi', () =>
     assertFails(updateDoc(doc(db(STRANGER), `${BIZ}/sales/s1`), { voided: true, voidedBy: STRANGER })));
 });
+
+describe('Dompet & jurnal double entry', () => {
+  const wal = (extra = {}) => ({ name: 'DANA', kind: 'ewallet', payable: true, balance: 250000, opened: true, active: true, order: 1, ...extra });
+  const jr = (uid, lines, extra = {}) => ({ day: '2026-12-18', at: 1766000000000, kind: 'sale', note: 'Pulsa', lines, wallets: ['cash'], by: uid, ...extra });
+  const seed = () =>
+    env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), `${BIZ}/wallets/cash`), wal({ name: 'Laci tunai', kind: 'cash', balance: 100000 }));
+    });
+
+  it('pemilik bisa menambah dompet + jurnal saldo awal dalam satu batch', async () => {
+    const f = db(OWNER);
+    const b = writeBatch(f);
+    b.set(doc(f, `${BIZ}/wallets/dana`), wal());
+    b.set(doc(f, `${BIZ}/journal/0001766000000000_a`), jr(OWNER, [{ acc: 'w:dana', amt: 250000 }, { acc: 'equity', amt: -250000 }], { kind: 'opening', wallets: ['dana'] }));
+    await assertSucceeds(b.commit());
+  });
+  it('kasir TIDAK bisa menambah dompet', () => assertFails(setDoc(doc(db(CASHIER), `${BIZ}/wallets/x`), wal())));
+  it('TIDAK bisa jenis dompet tak dikenal / saldo pecahan', async () => {
+    await assertFails(setDoc(doc(db(OWNER), `${BIZ}/wallets/x`), wal({ kind: 'emas' })));
+    await assertFails(setDoc(doc(db(OWNER), `${BIZ}/wallets/y`), wal({ balance: 1.5 })));
+  });
+  it('kasir hanya bisa mengubah saldo, bukan nama', async () => {
+    await seed();
+    await assertSucceeds(updateDoc(doc(db(CASHIER), `${BIZ}/wallets/cash`), { balance: increment(12000) }));
+    await assertFails(updateDoc(doc(db(CASHIER), `${BIZ}/wallets/cash`), { name: 'Laci saya' }));
+  });
+  it('TIDAK bisa menghapus dompet', async () => {
+    await seed();
+    await assertFails(deleteDoc(doc(db(OWNER), `${BIZ}/wallets/cash`)));
+  });
+  it('kasir bisa mencatat jurnal penjualan yang seimbang', () =>
+    assertSucceeds(setDoc(doc(db(CASHIER), `${BIZ}/journal/j1`), jr(CASHIER, [
+      { acc: 'w:cash', amt: 12000 }, { acc: 'revenue', amt: -12000 }, { acc: 'cogs', amt: 10300 }, { acc: 'w:dgp', amt: -10300 },
+    ]))));
+  it('TIDAK bisa jurnal tidak seimbang (debit 305.000 ≠ kredit 300.000)', () =>
+    assertFails(setDoc(doc(db(OWNER), `${BIZ}/journal/j2`), jr(OWNER, [
+      { acc: 'w:bsi', amt: 300000 }, { acc: 'fee', amt: 5000 }, { acc: 'w:cash', amt: -300000 },
+    ]))));
+  it('TIDAK bisa jurnal satu baris / lebih dari 6 baris / angka pecahan', async () => {
+    await assertFails(setDoc(doc(db(OWNER), `${BIZ}/journal/j3`), jr(OWNER, [{ acc: 'w:cash', amt: 0 }])));
+    const seven = [1, 1, 1, 1, 1, 1, -6].map((amt, i) => ({ acc: `a${i}`, amt }));
+    await assertFails(setDoc(doc(db(OWNER), `${BIZ}/journal/j4`), jr(OWNER, seven)));
+    await assertFails(setDoc(doc(db(OWNER), `${BIZ}/journal/j5`), jr(OWNER, [{ acc: 'w:a', amt: 0.5 }, { acc: 'w:b', amt: -0.5 }])));
+  });
+  it('TIDAK bisa jurnal atas nama orang lain', () =>
+    assertFails(setDoc(doc(db(CASHIER), `${BIZ}/journal/j6`), jr(OWNER, [{ acc: 'w:cash', amt: 1 }, { acc: 'revenue', amt: -1 }]))));
+  it('kasir TIDAK bisa pindah saldo / saldo awal (hanya pemilik)', () =>
+    assertFails(setDoc(doc(db(CASHIER), `${BIZ}/journal/j7`), jr(CASHIER, [{ acc: 'w:bsi', amt: 1 }, { acc: 'w:cash', amt: -1 }], { kind: 'move' }))));
+  it('jurnal permanen: TIDAK bisa diubah atau dihapus', async () => {
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), `${BIZ}/journal/j8`), jr(OWNER, [{ acc: 'w:cash', amt: 1 }, { acc: 'revenue', amt: -1 }])));
+    await assertFails(updateDoc(doc(db(OWNER), `${BIZ}/journal/j8`), { note: 'ubah' }));
+    await assertFails(deleteDoc(doc(db(OWNER), `${BIZ}/journal/j8`)));
+  });
+  it('orang lain TIDAK bisa membaca jurnal', () => assertFails(getDoc(doc(db(STRANGER), `${BIZ}/journal/j1`))));
+});

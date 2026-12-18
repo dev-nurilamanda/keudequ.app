@@ -39,6 +39,8 @@ type Props = {
   product: Product | null;
   /** Semua produk, untuk daftar kategori, provider & sumber yang pernah dipakai. */
   allProducts: Product[];
+  /** Nama dompet (bukan tunai): sumber modal yang cocok dengan dompet ikut mengurangi saldonya saat terjual. */
+  walletNames?: string[];
   onClose: () => void;
 };
 
@@ -68,7 +70,7 @@ const warnIfRejected = (p: Promise<unknown>) =>
   p.catch((e: Error) => Alert.alert('Server menolak perubahan', e.message));
 
 /** Tambah / ubah produk (desain Nuril): kartu pilihan, kartu harga, untung/rugi, "Masih dijual". */
-export function ProductFormModal({ bizId, visible, product, allProducts, onClose }: Props) {
+export function ProductFormModal({ bizId, visible, product, allProducts, walletNames = [], onClose }: Props) {
   const [kind, setKind] = useState<ProductType>('goods');
   const [name, setName] = useState('');
   const [category, setCategory] = useState('');
@@ -88,9 +90,9 @@ export function ProductFormModal({ bizId, visible, product, allProducts, onClose
     () => ({
       category: mergeCategories([...allProducts.map((p) => p.category), ...added.category]),
       provider: mergeOptions(DEFAULT_PROVIDERS, [...allProducts.map((p) => p.provider), ...added.provider]),
-      source: mergeOptions(DEFAULT_SOURCES, [...allProducts.map((p) => p.source), ...added.source]),
+      source: mergeOptions([...walletNames, ...DEFAULT_SOURCES], [...allProducts.map((p) => p.source), ...added.source]),
     }),
-    [allProducts, added],
+    [allProducts, added, walletNames],
   );
 
   useEffect(() => {

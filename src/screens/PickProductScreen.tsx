@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import type { Wallet } from '../lib/wallets';
 import { Alert, BackHandler, SectionList, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SheetModal } from '../components/BottomSheet';
@@ -22,6 +23,8 @@ type Props = {
   uid: string;
   products: Product[] | null;
   accounts: PaymentAccount[];
+  /** Dompet untuk jurnal penjualan; null = belum dimuat. */
+  wallets: Wallet[] | null;
   cart: Cart;
   dispatch: (a: CartAction) => void;
   onBack: () => void;
@@ -33,7 +36,7 @@ type SheetState = { kind: 'item'; productId: string } | { kind: 'checkout' } | n
 
 /** "Pilih produk": cari, paling sering laku, lalu isi jumlah/modal/harga di lembar bawah. */
 export function PickProductScreen(props: Props) {
-  const { bizId, uid, products, accounts, cart, dispatch, onBack, onSaved, onGoToProducts } = props;
+  const { bizId, uid, products, accounts, wallets, cart, dispatch, onBack, onSaved, onGoToProducts } = props;
   const insets = useSafeAreaInsets();
   const [q, setQ] = useState('');
   const [sheet, setSheet] = useState<SheetState>(null);
@@ -79,6 +82,7 @@ export function PickProductScreen(props: Props) {
       note,
       stockOf: (id) => byId(id)?.stock,
       productExists: (id) => !!byId(id),
+      wallets,
     });
     res.synced.catch((e: Error) => Alert.alert('Server menolak penjualan', e.message));
     setSheet(null);

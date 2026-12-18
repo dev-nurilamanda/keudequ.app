@@ -40,6 +40,8 @@ export type Sale = {
   day: string;
   negativeStock: string[];
   voided: boolean;
+  /** Baris jurnal double entry penjualan ini (sejak Dompet); batal = jurnal kebalikannya. */
+  journal?: { acc: string; amt: number }[];
   /** true = belum diterima server. */
   pending: boolean;
 };

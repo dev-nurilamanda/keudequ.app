@@ -9,6 +9,9 @@ rules_version = '2';
 //                                 paid, change, cashierUid, createdAt, clientCreatedAt, day, negativeStock,
 //                                 voided?, voidedAt?, voidedBy? }
 //   dailySummary/{yyyy-mm-dd}   { total, count, profit, byMethod: { cash, debt, acc_<id>, … }, voided? }
+//   wallets/{walletId}          { name, kind, payable, lowAt?, balance, opened, active, order, createdAt }
+//   journal/{ms_rand}           { day, at, kind, note, ref?, lines: [{ acc, amt }], wallets, meta?, by, createdAt }
+//                               double entry: amt + = debit, − = kredit; jumlah semua baris WAJIB 0.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -122,6 +125,54 @@ service cloud.firestore {
             || (s.paymentMethod == 'debt'
                 && s.debtor is string && s.debtor.size() > 0 && s.debtor.size() <= 60);
         }
+      }
+
+      // Dompet (laci tunai, bank, e-wallet, saldo server). Saldo = ringkasan jurnal (increment di batch yang sama).
+      match /wallets/{walletId} {
+        function validWallet(w) {
+          return w.keys().hasOnly(['name', 'kind', 'payable', 'lowAt', 'balance', 'opened', 'active', 'order', 'createdAt'])
+            && w.name is string && w.name.size() > 0 && w.name.size() <= 40
+            && w.kind in ['cash', 'bank', 'ewallet', 'server']
+            && w.payable is bool && w.opened is bool && w.active is bool
+            && w.balance is int
+            && (!('lowAt' in w) || (w.lowAt is int && w.lowAt >= 0))
+            && (!('order' in w) || w.order is number);
+        }
+        allow read: if isMember(bizId);
+        allow create: if isOwner(bizId) && validWallet(request.resource.data);
+        // Pemilik mengatur dompet; kasir hanya ikut mengubah saldo lewat penjualan/batal.
+        allow update: if (isOwner(bizId) && validWallet(request.resource.data))
+          || (isMember(bizId) && onlyChanges(['balance']) && request.resource.data.balance is int);
+        allow delete: if false; // dompet tidak dihapus (mutasinya jejak), cukup dinonaktifkan
+      }
+
+      // Jurnal double entry: permanen (tidak bisa diubah/dihapus), dan WAJIB seimbang.
+      match /journal/{entryId} {
+        function line(l, i) {
+          return l.size() <= i || (l[i].keys().hasOnly(['acc', 'amt']) && l[i].acc is string
+            && l[i].acc.size() > 0 && l[i].acc.size() <= 60 && l[i].amt is int);
+        }
+        function amt(l, i) {
+          return l.size() > i ? l[i].amt : 0;
+        }
+        function balanced(l) {
+          return l is list && l.size() >= 2 && l.size() <= 6
+            && line(l, 0) && line(l, 1) && line(l, 2) && line(l, 3) && line(l, 4) && line(l, 5)
+            && amt(l, 0) + amt(l, 1) + amt(l, 2) + amt(l, 3) + amt(l, 4) + amt(l, 5) == 0;
+        }
+        allow read: if isMember(bizId);
+        allow create: if isMember(bizId)
+          && request.resource.data.keys().hasOnly(['day', 'at', 'kind', 'note', 'ref', 'lines', 'wallets', 'meta', 'by', 'createdAt'])
+          && request.resource.data.by == request.auth.uid
+          && request.resource.data.kind in ['opening', 'sale', 'void', 'unvoid', 'move']
+          && request.resource.data.at is int
+          && request.resource.data.day is string
+          && request.resource.data.note is string && request.resource.data.note.size() <= 200
+          && request.resource.data.wallets is list && request.resource.data.wallets.size() <= 6
+          // saldo awal & pindah saldo hanya oleh pemilik
+          && (request.resource.data.kind in ['sale', 'void', 'unvoid'] || isOwner(bizId))
+          && balanced(request.resource.data.lines);
+        allow update, delete: if false;
       }
 
       match /dailySummary/{day} {

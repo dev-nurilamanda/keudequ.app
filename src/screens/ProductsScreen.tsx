@@ -12,10 +12,10 @@ import { filterProducts, usedCategories } from '../lib/search';
 import { colors, font, radius, type } from '../theme';
 import { ProductFormModal } from './ProductFormModal';
 
-type Props = { bizId: string; products: Product[] | null; error: string | null };
+type Props = { bizId: string; products: Product[] | null; error: string | null; walletNames?: string[] };
 
 /** Daftar produk (desain Nuril "pill"): nama + harga jual, dikelompokkan per kategori. */
-export function ProductsScreen({ bizId, products, error }: Props) {
+export function ProductsScreen({ bizId, products, error, walletNames = [] }: Props) {
   const [q, setQ] = useState('');
   const [category, setCategory] = useState<string | null>(null);
   const [editing, setEditing] = useState<Product | null>(null);
@@ -82,6 +82,7 @@ export function ProductsScreen({ bizId, products, error }: Props) {
         visible={formOpen}
         product={editing}
         allProducts={list}
+        walletNames={walletNames}
         onClose={() => setFormOpen(false)}
       />
     </Screen>

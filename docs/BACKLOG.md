@@ -131,6 +131,25 @@ Draf: `docs/design/form-produk/1-form.png`, `2-kategori.png`, `3-sumber.png`.
 - Baris Satuan, pesan untung/rugi, Masih dijual, Hapus tetap seperti sekarang (tidak digambar di draf).
 - Menggantikan PickerMenu/placement.ts (bisa dihapus bila tidak dipakai lagi).
 
+## Uji Android build #35 — Dompet (tab ke-5)
+Model: `wallets/{id}` (saldo = ringkasan jurnal) + `journal/{waktu_acak}` double entry, server menolak jurnal
+tidak seimbang & melarang ubah/hapus jurnal. Akun pembayaran lama → dompet ber-ID sama (Pengaturan → Akun
+pembayaran dihapus; cara bayar saat menjual = dompet "Bisa untuk bayar pelanggan"). Penjualan sebelum Dompet
+tidak dijurnal (dibatalkan pun tidak mengubah saldo).
+- [ ] Buka tab Dompet pertama kali (pemilik): muncul "Laci tunai" + BSI, keterangan "Saldo awal belum diisi".
+- [ ] Ketuk Laci tunai → Isi saldo awal 100.000 → saldo 100.000, mutasi "Saldo awal +100.000", total naik.
+- [ ] Tambah dompet "Digipos", jenis Server, saldo awal 200.000, ingatkan di bawah 250.000 → "Saldo menipis" merah.
+- [ ] Given produk sumber modal "Digipos" modal 10.300 jual 12.000, When dijual tunai, Then Laci +12.000,
+      Digipos −10.300, total dompet naik 1.700 (= untung). Mutasi Laci: "Penjualan +12.000".
+- [ ] When transaksi itu dibatalkan, Then Laci −12.000 & Digipos +10.300 ("Penjualan dibatalkan"); dipulihkan → kembali.
+- [ ] Pindah saldo Laci → BSI 50.000 → Laci −50.000, BSI +50.000, total tetap. Biaya admin 2.500 → asal −52.500.
+- [ ] Pindah melebihi saldo / ke dompet yang sama → ditolak dengan pesan.
+- [ ] Ubah dompet: ganti nama, matikan "Bisa untuk bayar" → hilang dari pilihan bayar saat menjual; nonaktif → pindah
+      ke "Tidak aktif". Laci tunai tidak bisa diganti jenis/dinonaktifkan.
+- [ ] Sumber modal di form produk menampilkan nama dompet.
+- [ ] Offline: pindah saldo → "belum terkirim" di mutasi, terkirim saat online.
+- [ ] Tombol kembali HP di halaman mutasi → kembali ke daftar, bukan keluar aplikasi.
+
 ## Uji Android build #34 (ukuran huruf, Produk pill, form produk, Rp0 abu-abu)
 - [ ] Semua tab: judul 24, teks daftar lebih kecil & tipis; angka kartu hitam tetap besar.
 - [ ] Given hari tanpa transaksi sah (mis. Kam, 17 Des), When dibuka di Penjualan, Then "Rp0" abu-abu.
@@ -165,7 +184,7 @@ Draf: `docs/design/laporan-periode/laporan-periode.png` (ukuran huruf baru).
 ## Peta jalan fitur (dicatat atas instruksi Nuril, 18 Des) — urutan = ketergantungan
 Prinsip: **satu angka satu sumber**. Setiap uang bergerak dicatat sebagai jurnal double entry; aplikasi MENOLAK
 jurnal tidak seimbang (debit = kredit). Saldo dompet = jumlah mutasinya, tidak pernah diketik terpisah.
-1. [ ] **Dompet** (gabungan "Dompet & saldo modal" + "Mutasi saldo", keputusan Nuril): daftar dompet (Laci tunai,
+1. [~] **Dompet** (DIKERJAKAN build #35, draf `docs/design/dompet/`; gabungan "Dompet & saldo modal" + "Mutasi saldo", keputusan Nuril): daftar dompet (Laci tunai,
        BSI, DANA, Saldo server …) + total; ketuk → mutasi (masuk hijau, keluar merah) + saldo berjalan;
        tombol "Pindah saldo" (setor laci → BSI dll). "Sumber modal" produk = dompet.
    [ ] **Pengaturan → Data referensi**: daftar LABEL saja (Kategori, Satuan …) untuk dropdown.

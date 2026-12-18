@@ -65,8 +65,14 @@ export function showProvider(category: string, provider: string | undefined) {
 
 /** Bawaan dulu (urutannya tetap), lalu yang pernah dipakai, tanpa duplikat (huruf besar/kecil diabaikan). */
 export function mergeOptions(defaults: readonly string[], used: (string | undefined)[]) {
-  const out = [...defaults];
-  const seen = new Set(defaults.map((d) => d.toLocaleLowerCase('id')));
+  const seen = new Set<string>();
+  // Bawaan juga bisa berisi nama yang sama (mis. dompet "Digipos" + sumber bawaan "Digipos").
+  const out = defaults.filter((d) => {
+    const k = d.toLocaleLowerCase('id');
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
   const extra = used
     .map((u) => u?.trim())
     .filter((u): u is string => !!u)
