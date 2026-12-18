@@ -99,12 +99,14 @@ garis saat digulir; tiap transaksi = baris jam | cara bayar + kartu #F1F3F4 (nam
 Keputusan Nuril: tab bar putih/pil abu hanya di Penjualan; ‹ › tetap di kepala + ketuk tanggal = kalender;
 "belum terkirim" di keterangan kanan; kosong hari lalu = "Tidak ada penjualan pada Kam, 17 Des".
 Uji Android:
-- [ ] 0, 1, 30 transaksi tampil benar; kartu ringkasan utuh saat daftar digulir sampai bawah.
-- [ ] Kartu terakhir tidak tertutup tombol.
+- [~] 0 & 1 transaksi lolos (video Nuril build #33: 16 Des kosong, 17 Des 1 batal); 4 transaksi digulir, ringkasan
+      utuh. 30 transaksi belum diuji.
+- [ ] Kartu terakhir tidak tertutup tombol (belum terlihat sampai ujung daftar di video).
 - [ ] "Paket Data Telkomsel Combo Sakti 30 GB 28 Hari" turun ke baris 2 tanpa menggeser angka.
 - [ ] 1.250.000 dengan font HP terbesar: nominal mengecil, tidak terpotong/turun baris.
-- [ ] Batal: dicoret abu-abu, kanan "Dibatalkan"; Utang: kapsul "Utang" tanpa nama.
-- [ ] Ketuk tanggal di kepala → kalender; tanggal sesudah hari ini tidak bisa dipilih.
+- [~] Batal lolos (17 Des). Utang & Rugi belum diuji.
+- [x] Kalender lolos: 15/16/17 Des dipilih, 19 Des ke atas abu-abu.
+- [ ] Kecil: saat memuat, judul panel sempat "Jumat, 18 Des · 0" & kartu Rp0 (frame pertama video) → tampilkan "…".
 
 ## Fitur berikutnya (urutan diskusi 18 Des)
 - [~] **Hitung ulang dari transaksi** — DISEMBUNYIKAN (keputusan 18 Des): tidak berguna setelah Nuril mulai
