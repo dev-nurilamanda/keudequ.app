@@ -35,7 +35,12 @@ export function ReportsScreen({ bizId, todaySales, accounts, sync }: Props) {
     ...(sum.count ? [{ day: today, total: sum.revenue, count: sum.count, profit: sum.profit }] : []),
     ...past,
   ];
-  const range = `${formatShortDay(windowStart(30))} – ${formatShortDay(today)}`;
+  // Rentang mulai dari data pertama bila usaha baru mulai mencatat (jangan sebut tanggal sebelum ada data).
+  const from = windowStart(30);
+  const oldest = rows.length ? rows[rows.length - 1].day : today;
+  const fresh = oldest > from;
+  const span = (a: string) => (a === today ? formatShortDay(today) : `${formatShortDay(a)} – ${formatShortDay(today)}`);
+  const title = fresh ? `Sejak mulai mencatat · ${span(oldest)}` : `30 hari terakhir · ${span(from)}`;
   const sum30 = past.reduce((a, d) => a + d.total, sum.revenue);
   const profit30 = past.reduce((a, d) => a + d.profit, sum.profit);
 
@@ -63,7 +68,7 @@ export function ReportsScreen({ bizId, todaySales, accounts, sync }: Props) {
           ))}
         </Card>
 
-        <Text style={[type.section, styles.sectionTitle]}>30 hari terakhir · {range}</Text>
+        <Text style={[type.section, styles.sectionTitle]}>{title}</Text>
         <Card>
           <View style={styles.row}>
             <Text style={[font(700, 15), styles.flex]}>Total</Text>

@@ -71,7 +71,9 @@ Penjualan `wQaBYN2Z` (17 Des 23.57 WIB = 16.57 UTC) ada di file ekspor, tapi tid
 ## Temuan Laporan build #27 (Nuril, 18 Des)
 - [ ] "30 hari terakhir" membingungkan: Total Rp36.000 tapi baris yang terlihat hanya 17 Des Rp12.000
       (hari ini tidak ikut jadi baris), dan rentang tanggalnya tidak disebut.
-      Perbaikan: judul "30 hari terakhir · 19 Nov – 18 Des"; baris "Hari ini, Jum 18 Des" ikut tampil.
+      Perbaikan: baris "Hari ini, Jum 18 Des" ikut tampil; judul menyebut rentang. Koreksi Nuril: jangan sebut
+      tanggal sebelum ada data ("19 Nov" padahal mulai mencatat 17 Des) → judul "Sejak mulai mencatat ·
+      17 Des – 18 Des" selama data < 30 hari, baru "30 hari terakhir · 19 Nov – 18 Des" bila sudah penuh.
       Given 3 penjualan (17 & 18 Des), Then baris Hari ini Rp24.000 + 17 Des Rp12.000 = Total Rp36.000.
 
 ## Fitur berikutnya (urutan diskusi 18 Des)
