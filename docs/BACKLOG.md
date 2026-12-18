@@ -93,6 +93,19 @@ dan transaksi salah dari hari lalu tidak bisa dibatalkan. Cacat desain (angka ta
       When ‹ dari hari ini, Then sama; When ›, Then kembali ke hari ini (2 trx, Rp24.000).
       When transaksi 17 Des dibatalkan, Then Laporan Total Rp24.000; Pulihkan → Rp36.000.
 
+## Redesain daftar transaksi Penjualan (spesifikasi Nuril, 18 Des) — build #33
+Panel putih radius 36 (FlatList bergulir sendiri), judul "Transaksi" + "Jumat, 18 Des · N" (N = tidak batal),
+garis saat digulir; tiap transaksi = baris jam | cara bayar + kartu #F1F3F4 (nama, Modal/Jual/Untung).
+Keputusan Nuril: tab bar putih/pil abu hanya di Penjualan; ‹ › tetap di kepala + ketuk tanggal = kalender;
+"belum terkirim" di keterangan kanan; kosong hari lalu = "Tidak ada penjualan pada Kam, 17 Des".
+Uji Android:
+- [ ] 0, 1, 30 transaksi tampil benar; kartu ringkasan utuh saat daftar digulir sampai bawah.
+- [ ] Kartu terakhir tidak tertutup tombol.
+- [ ] "Paket Data Telkomsel Combo Sakti 30 GB 28 Hari" turun ke baris 2 tanpa menggeser angka.
+- [ ] 1.250.000 dengan font HP terbesar: nominal mengecil, tidak terpotong/turun baris.
+- [ ] Batal: dicoret abu-abu, kanan "Dibatalkan"; Utang: kapsul "Utang" tanpa nama.
+- [ ] Ketuk tanggal di kepala → kalender; tanggal sesudah hari ini tidak bisa dipilih.
+
 ## Fitur berikutnya (urutan diskusi 18 Des)
 - [~] **Hitung ulang dari transaksi** — DISEMBUNYIKAN (keputusan 18 Des): tidak berguna setelah Nuril mulai
       dengan data bersih. Kode `src/lib/recount*.ts` + `RecountSheet.tsx` disimpan sebagai cadangan.

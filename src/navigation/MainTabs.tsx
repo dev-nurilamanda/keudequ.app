@@ -123,6 +123,7 @@ export function MainTabs({ user, business, buildLabel }: { user: User; business:
         ]}
         active={tab}
         onChange={setTab}
+        onWhite={tab === 'sales'}
       />
       <SaleDetailSheet
         bizId={business.id}

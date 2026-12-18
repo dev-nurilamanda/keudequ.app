@@ -1,0 +1,93 @@
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { formatNumber } from '../lib/format';
+import { paymentLabel, saleCost, saleTitle, type Sale } from '../lib/ledger';
+import { formatTime } from '../lib/reports';
+import { colors, font } from '../theme';
+
+const CARD = '#F1F3F4';
+const PRESSED = '#E7EBED';
+const RULE = 'rgba(16,20,24,0.10)';
+
+/**
+ * Satu transaksi = baris keterangan (jam | cara bayar) + kartu (nama, lalu Modal/Jual/Untung).
+ * Ketuk kartu → detail. Nama orang berutang hanya tampil di detail.
+ */
+export function SaleCard({ sale, onPress }: { sale: Sale; onPress: () => void }) {
+  const off = sale.voided;
+  const debt = sale.paymentMethod === 'debt' && !off;
+  const loss = sale.profit < 0;
+  const title = saleTitle(sale.items);
+  const cost = saleCost(sale);
+  const pending = sale.pending ? ' · belum terkirim' : '';
+  const strike = off ? styles.strike : null;
+  const ink = off ? colors.faint : colors.ink;
+  const profitColor = off ? colors.faint : loss ? colors.loss : colors.profit;
+  const method = off ? 'Dibatalkan' : paymentLabel({ ...sale, debtor: undefined });
+
+  return (
+    <View style={styles.item}>
+      <View style={styles.meta}>
+        <Text style={styles.metaText}>{formatTime(sale.clientCreatedAt)}</Text>
+        <View style={styles.metaRight}>
+          {debt ? (
+            <View style={styles.debt}>
+              <Text style={font(700, 12, '#7A4100')}>Utang</Text>
+            </View>
+          ) : (
+            <Text style={styles.metaText}>{method}</Text>
+          )}
+          {pending ? <Text style={styles.metaText}>{debt ? pending.slice(3) : pending}</Text> : null}
+        </View>
+      </View>
+
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`${title}, ${formatTime(sale.clientCreatedAt)}, ${debt ? 'Utang' : method}${pending}, jual ${formatNumber(sale.total)}, ${loss ? 'rugi' : 'untung'} ${formatNumber(Math.abs(sale.profit))}`}
+        style={({ pressed }) => [styles.card, pressed && { backgroundColor: PRESSED }]}
+      >
+        <Text style={[font(700, 16, ink), strike]} numberOfLines={2}>
+          {title}
+        </Text>
+        <View style={styles.rule} />
+        <View style={styles.cols}>
+          <Col label="Modal" value={cost} color={ink} strike={off} />
+          <Col label="Jual" value={sale.total} color={ink} strike={off} />
+          <Col label={loss ? 'Rugi' : 'Untung'} value={sale.profit} color={profitColor} strike={off} />
+        </View>
+      </Pressable>
+    </View>
+  );
+}
+
+function Col({ label, value, color, strike }: { label: string; value: number; color: string; strike: boolean }) {
+  return (
+    <View style={styles.col}>
+      <Text style={font(500, 12.5, colors.muted)} numberOfLines={1}>
+        {label}
+      </Text>
+      {/* Angka besar (1.250.000) di font HP terbesar: mengecil, tidak terpotong / turun baris. */}
+      <Text
+        style={[font(700, 16, color), strike && styles.strike]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.5}
+      >
+        {formatNumber(value)}
+      </Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  item: { marginHorizontal: 16, marginTop: 12 },
+  meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, marginBottom: 7, gap: 12 },
+  metaRight: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
+  metaText: font(500, 13, colors.muted),
+  debt: { backgroundColor: '#FFEBC7', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 2, marginRight: 4 },
+  card: { backgroundColor: CARD, borderRadius: 26, paddingTop: 15, paddingHorizontal: 18, paddingBottom: 14 },
+  rule: { height: 1, backgroundColor: RULE, marginTop: 12, marginBottom: 11 },
+  cols: { flexDirection: 'row', gap: 10 },
+  col: { flex: 1, alignItems: 'flex-start' },
+  strike: { textDecorationLine: 'line-through' },
+});

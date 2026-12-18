@@ -51,7 +51,8 @@
           "imageWidth": 180
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      "@react-native-community/datetimepicker"
     ],
     "scheme": "keudequ"
   }

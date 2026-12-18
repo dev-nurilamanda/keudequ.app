@@ -1,14 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
+import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Card } from '../components/Card';
 import { PillButton } from '../components/PillButton';
-import { COLS, SaleRow } from '../components/SaleRow';
+import { SaleCard } from '../components/SaleCard';
 import { Screen } from '../components/Screen';
 import { SyncBadge } from '../components/SyncBadge';
 import { formatNumber, formatRupiah } from '../lib/format';
-import { countText, summarize, type Sale } from '../lib/ledger';
+import { summarize, type Sale } from '../lib/ledger';
 import { formatDay } from '../lib/reports';
-import { fromDayKey, shiftDay } from '../lib/sales';
+import { dayKey, fromDayKey, shiftDay } from '../lib/sales';
 import type { SyncStatus } from '../lib/sync';
 import { colors, font, radius, type } from '../theme';
 
@@ -29,7 +30,8 @@ type Props = {
 };
 
 /**
- * Layar utama: untung per hari + tabel penjualan + tombol "Catat penjualan".
+ * Layar utama: kartu untung + panel putih berisi kartu transaksi + tombol "Catat penjualan".
+ * Judul, kartu ringkasan, dan tombol diam; hanya daftar di dalam panel yang bergulir.
  * ‹ › di kepala membuka hari lain (riwayat); penjualan baru selalu tercatat hari ini.
  */
 export function SalesScreen({ day, today, onChangeDay, sales, error, sync, cartCount, toast, onStart, onOpenSale }: Props) {
@@ -37,6 +39,9 @@ export function SalesScreen({ day, today, onChangeDay, sales, error, sync, cartC
   const sum = summarize(list);
   const isToday = day === today;
   const dayLabel = formatDay(day);
+  const [scrolled, setScrolled] = useState(false);
+  const [barHeight, setBarHeight] = useState(0);
+  useEffect(() => setScrolled(false), [day]); // daftar hari baru mulai dari atas
 
   return (
     <Screen
@@ -68,81 +73,98 @@ export function SalesScreen({ day, today, onChangeDay, sales, error, sync, cartC
         </View>
       </View>
 
-      {!isToday && (
-        <Pressable onPress={() => onChangeDay(today)} hitSlop={8} style={styles.backToday} accessibilityRole="button">
-          <Text style={font(600, 14, colors.profit)}>Kembali ke hari ini</Text>
-        </Pressable>
-      )}
-
-      <View style={styles.tableHead}>
-        <Text style={[type.tiny, styles.headName]}>{countText(sum.count, list.length - sum.count)}</Text>
-        <Text style={[styles.headCell, { width: COLS.modal }]}>Modal</Text>
-        <Text style={[styles.headCell, { width: COLS.jual }]}>Jual</Text>
-        <Text style={[styles.headCell, { width: COLS.untung }]}>Untung</Text>
-      </View>
-
-      {error ? (
-        <Card style={[styles.empty, styles.mx]}>
-          <Text style={font(700, 16, colors.loss)}>Penjualan gagal dimuat</Text>
-          <Text style={type.caption}>{error}</Text>
-        </Card>
-      ) : !sales ? (
-        <ActivityIndicator style={{ marginTop: 24 }} color={colors.ink} />
-      ) : (
-        <FlatList
-          data={list}
-          keyExtractor={(s) => s.id}
-          style={styles.flex}
-          contentContainerStyle={styles.list}
-          renderItem={({ item, index }) => (
-            <View
-              style={[
-                index === 0 && styles.top,
-                index === list.length - 1 && styles.bottom,
-                { overflow: 'hidden' },
-              ]}
-            >
-              <SaleRow sale={item} first={index === 0} onPress={() => onOpenSale(item)} />
-            </View>
+      {/* Panel putih selebar layar: hanya daftar di dalamnya yang bergulir. */}
+      <View style={styles.panel}>
+        <View style={[styles.panelHead, scrolled && styles.panelHeadLine]}>
+          <View style={styles.panelTitleRow}>
+            <Text style={font(700, 18)}>Transaksi</Text>
+            <Text style={font(500, 13.5, colors.muted)} numberOfLines={1}>
+              {DATE_FMT.format(fromDayKey(day))} · {sum.count}
+            </Text>
+          </View>
+          {!isToday && (
+            <Pressable onPress={() => onChangeDay(today)} hitSlop={8} style={styles.backToday} accessibilityRole="button">
+              <Text style={font(600, 14, colors.profit)}>Kembali ke hari ini</Text>
+            </Pressable>
           )}
-          ListEmptyComponent={
-            <Card style={styles.empty}>
-              <Text style={font(700, 16)}>{isToday ? 'Belum ada penjualan hari ini' : `Tidak ada penjualan pada ${dayLabel}`}</Text>
-              <Text style={type.caption}>
-                {isToday
-                  ? 'Ketuk "Catat penjualan", pilih produk, isi modal & harga jual, lalu simpan.'
-                  : 'Ketuk ‹ atau › di atas untuk melihat hari lain.'}
-              </Text>
-            </Card>
-          }
-        />
-      )}
+        </View>
 
-      <View style={styles.bottomBar}>
-        {toast ? (
-          <Text style={[font(600, 14, colors.profit), styles.center]} accessibilityLiveRegion="polite">
-            {toast}
-          </Text>
-        ) : null}
-        <PillButton
-          title={cartCount ? `Lanjutkan penjualan (${cartCount} barang)` : 'Catat penjualan'}
-          onPress={onStart}
-        />
+        {error ? (
+          <View style={styles.center}>
+            <Text style={[font(700, 16, colors.loss), styles.centerText]}>Penjualan gagal dimuat</Text>
+            <Text style={[type.caption, styles.centerText]}>{error}</Text>
+          </View>
+        ) : !sales ? (
+          <ActivityIndicator style={{ marginTop: 24 }} color={colors.ink} />
+        ) : (
+          <FlatList
+            key={day}
+            data={list}
+            keyExtractor={(s) => s.id}
+            style={styles.flex}
+            contentContainerStyle={[styles.list, { paddingBottom: barHeight + 18 }]}
+            onScroll={(e) => {
+              const y = e.nativeEvent.contentOffset.y > 0;
+              if (y !== scrolled) setScrolled(y);
+            }}
+            scrollEventThrottle={16}
+            renderItem={({ item }) => <SaleCard sale={item} onPress={() => onOpenSale(item)} />}
+            ListEmptyComponent={
+              <View style={styles.empty}>
+                <Text style={[font(500, 16, colors.muted), styles.centerText]}>
+                  {isToday ? 'Belum ada penjualan hari ini' : `Tidak ada penjualan pada ${dayLabel}`}
+                </Text>
+              </View>
+            }
+          />
+        )}
+
+        {/* Tombol di depan panel, berlatar putih supaya kartu tidak terlihat di selanya. */}
+        <View style={styles.bottomBar} onLayout={(e) => setBarHeight(e.nativeEvent.layout.height)}>
+          {toast ? (
+            <Text style={[font(600, 14, colors.profit), styles.centerText]} accessibilityLiveRegion="polite">
+              {toast}
+            </Text>
+          ) : null}
+          <PillButton
+            title={cartCount ? `Lanjutkan penjualan (${cartCount} barang)` : 'Catat penjualan'}
+            onPress={onStart}
+          />
+        </View>
       </View>
     </Screen>
   );
 }
 
-/** ‹ Jumat, 18 Des ›  — › mati di hari ini (tidak ada penjualan masa depan). */
+/**
+ * ‹ Jumat, 18 Des ›  — › mati di hari ini (tidak ada penjualan masa depan).
+ * Ketuk tanggal → kalender Android untuk melompat ke tanggal mana pun (paling akhir hari ini).
+ */
 function DayNav({ day, isToday, onChange }: { day: string; isToday: boolean; onChange: (d: string) => void }) {
   return (
     <View style={styles.dayNav}>
       <Pressable onPress={() => onChange(shiftDay(day, -1))} hitSlop={10} accessibilityLabel="Hari sebelumnya">
         <Ionicons name="chevron-back" size={20} color={colors.ink} />
       </Pressable>
-      <Text style={font(500, 14, colors.muted)} accessibilityLiveRegion="polite">
-        {DATE_FMT.format(fromDayKey(day))}
-      </Text>
+      <Pressable
+        onPress={() =>
+          DateTimePickerAndroid.open({
+            value: fromDayKey(day),
+            mode: 'date',
+            maximumDate: new Date(),
+            onChange: (e, d) => {
+              if (e.type === 'set' && d) onChange(dayKey(d));
+            },
+          })
+        }
+        hitSlop={6}
+        accessibilityRole="button"
+        accessibilityLabel={`${DATE_FMT.format(fromDayKey(day))}, ketuk untuk memilih tanggal`}
+      >
+        <Text style={[font(500, 14, colors.muted), styles.dateLink]} accessibilityLiveRegion="polite">
+          {DATE_FMT.format(fromDayKey(day))}
+        </Text>
+      </Pressable>
       <Pressable
         onPress={() => onChange(shiftDay(day, 1))}
         disabled={isToday}
@@ -172,16 +194,32 @@ const styles = StyleSheet.create({
   heroTop: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
   tight: { letterSpacing: -0.5, flexShrink: 1 },
   heroGrid: { flexDirection: 'row', gap: 12 },
-  tableHead: { flexDirection: 'row', gap: COLS.gap, paddingHorizontal: 32, paddingBottom: 8 },
-  headName: { flex: 1, fontFamily: 'PlusJakartaSans_600SemiBold' },
-  headCell: { ...font(600, 12, colors.muted), textAlign: 'right' },
-  list: { paddingHorizontal: 16, paddingBottom: 12 },
-  top: { borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card },
-  bottom: { borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card },
-  empty: { padding: 20, gap: 6 },
-  bottomBar: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8, gap: 10 },
-  center: { textAlign: 'center' },
-  mx: { marginHorizontal: 16 },
+  panel: {
+    flex: 1,
+    backgroundColor: colors.card,
+    borderTopLeftRadius: 36,
+    borderTopRightRadius: 36,
+    overflow: 'hidden',
+  },
+  panelHead: { paddingTop: 20, paddingHorizontal: 22, paddingBottom: 12, gap: 8, borderBottomWidth: 1, borderBottomColor: 'transparent' },
+  panelHeadLine: { borderBottomColor: 'rgba(16,20,24,0.10)' },
+  panelTitleRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
+  list: { flexGrow: 1 },
+  center: { padding: 24, gap: 6 },
+  centerText: { textAlign: 'center' },
+  empty: { flex: 1, justifyContent: 'center', paddingHorizontal: 24 },
+  bottomBar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: colors.card,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 8,
+    gap: 10,
+  },
+  dateLink: { textDecorationLine: 'underline', textDecorationColor: colors.line },
   dayNav: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  backToday: { alignSelf: 'flex-start', paddingHorizontal: 32, paddingBottom: 10 },
+  backToday: { alignSelf: 'flex-start' },
 });
