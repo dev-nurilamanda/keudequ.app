@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Keyboard, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Card, Divider } from '../components/Card';
 import { FormRow, MoneyInput } from '../components/FormRow';
-import { PickerMenu, PickerRow, menuHeight, type Anchor, type ViewHandle } from '../components/Picker';
+import { PickerMenu, PickerRow, type ViewHandle } from '../components/Picker';
 import { PillButton } from '../components/PillButton';
 import { Sheet } from '../components/Sheet';
 import {
@@ -18,6 +18,7 @@ import {
   showProvider,
 } from '../lib/categories';
 import { formatRupiah, parseQty } from '../lib/format';
+import { placeMenu } from '../lib/placement';
 import {
   addProduct,
   removeProduct,
@@ -67,7 +68,9 @@ export function ProductFormModal({ bizId, visible, product, allProducts, onClose
   const [active, setActive] = useState(true);
   // Pilihan yang baru diketik di menu ikut tampil walau belum dipakai produk mana pun.
   const [added, setAdded] = useState<Record<Field, string[]>>({ type: [], category: [], provider: [], source: [] });
-  const [menu, setMenu] = useState<{ field: Field; anchor: Anchor } | null>(null);
+  // Posisi baris yang diketuk (relatif ke wadah); posisi menu dihitung dari sini setiap render.
+  const [menu, setMenu] = useState<{ field: Field; rowTop: number; rowBottom: number } | null>(null);
+  const [boxH, setBoxH] = useState(0);
 
   const options: Record<Field, string[]> = useMemo(
     () => ({
@@ -127,13 +130,9 @@ export function ProductFormModal({ bizId, visible, product, allProducts, onClose
     const row = rows[field].current;
     const wrap = box.current;
     if (!row || !wrap) return;
-    wrap.measureInWindow((_wx, wy, _ww, wh) => {
-      row.measureInWindow((_x, y, _w, h) => {
-        const need = menuHeight(options[field].length, field !== 'type');
-        const below = y - wy + h + 6;
-        // Tidak muat di bawah → buka ke atas baris.
-        setMenu({ field, anchor: below + need <= wh - 8 ? { top: below } : { bottom: wy + wh - y + 6 } });
-      });
+    Keyboard.dismiss(); // menu dibuka dengan ruang penuh; bila keyboard muncul lagi, posisinya dihitung ulang
+    wrap.measureInWindow((_wx, wy) => {
+      row.measureInWindow((_x, y, _w, h) => setMenu({ field, rowTop: y - wy, rowBottom: y - wy + h }));
     });
   };
   const setters: Record<Field, (v: string) => void> = {
@@ -195,7 +194,7 @@ export function ProductFormModal({ bizId, visible, product, allProducts, onClose
       onClose={onClose}
       footer={<PillButton title={loss ? 'Simpan meski rugi' : product ? 'Simpan perubahan' : 'Simpan produk'} onPress={save} />}
     >
-      <View ref={box} style={styles.flex} collapsable={false}>
+      <View ref={box} style={styles.flex} collapsable={false} onLayout={(e) => setBoxH(e.nativeEvent.layout.height)}>
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" onScrollBeginDrag={() => setMenu(null)}>
           <Card>
             <View style={styles.nameRow}>
@@ -319,7 +318,7 @@ export function ProductFormModal({ bizId, visible, product, allProducts, onClose
         {menu && field ? (
           <PickerMenu
             key={field}
-            anchor={menu.anchor}
+            placement={placeMenu(menu.rowTop, menu.rowBottom, boxH, options[field].length, field !== 'type')}
             options={options[field]}
             value={{ type: kind, category, provider, source }[field]}
             labelOf={field === 'type' ? (v) => TYPE_LABEL[v as ProductType] : undefined}
