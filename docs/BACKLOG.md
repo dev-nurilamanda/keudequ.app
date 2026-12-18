@@ -107,6 +107,7 @@ Uji Android:
 - [~] Batal lolos (17 Des). Utang & Rugi belum diuji.
 - [x] Kalender lolos: 15/16/17 Des dipilih, 19 Des ke atas abu-abu.
 - [ ] Kecil: saat memuat, judul panel sempat "Jumat, 18 Des · 0" & kartu Rp0 (frame pertama video) → tampilkan "…".
+- [ ] KEPUTUSAN Nuril: hari tanpa transaksi sah → "Rp0" di kartu hitam ABU-ABU, bukan hijau (belum dikerjakan).
 
 ## Desain Produk "pill" — DISETUJUI Nuril, BELUM dikerjakan (tunggu instruksi)
 Masalah: nama produk panjang terpotong ("Paket data Telkomsel 7GB …") karena berbagi baris dengan 3 kolom angka.
@@ -129,6 +130,25 @@ Draf: `docs/design/form-produk/1-form.png`, `2-kategori.png`, `3-sumber.png`.
   "Sumber baru" + tombol + hitam; keterangan kecil. Pilihan baru langsung terpilih. Lembar naik bersama keyboard.
 - Baris Satuan, pesan untung/rugi, Masih dijual, Hapus tetap seperti sekarang (tidak digambar di draf).
 - Menggantikan PickerMenu/placement.ts (bisa dihapus bila tidak dipakai lagi).
+
+## Ukuran huruf baru (semua halaman) — DISETUJUI Nuril, BELUM dikerjakan (tunggu instruksi)
+Masalah: huruf terasa kebesaran walau setelan HP Nuril di ukuran TERKECIL (fontScale ≈ 1, layar 393 dp) → sebab di aplikasi.
+Draf (lebar 393, ukuran diambil dari kode): `docs/design/ukuran-huruf/banding-laporan.png`, `banding-penjualan.png`.
+- Judul halaman 28 → 24 (`type.title`).
+- Teks/angka daftar 15–16 → 14–15; ketebalan turun (label 500, nilai 600; nama produk di kartu 700 → 600 15).
+- Label kecil (Modal/Jual, jam, cara bayar, label stat) turun 0,5–1 (12–12,5); judul seksi 14 → 13; tab 700 → 600.
+- TETAP: angka kartu hitam (Laporan 22, Untung Penjualan 28) — angka terpenting, sengaja paling menonjol.
+- Tetap mengikuti setelan font HP (jangan matikan allowFontScaling); angka panjang pakai adjustsFontSizeToFit.
+
+## Desain Laporan per periode — DISUKAI Nuril, DITUNDA sampai Dompet/Transfer/Biaya ada
+Masalah: halaman menjawab "hari ini?" dan "sebulan?" sekaligus → Pendapatan/Untung muncul 3×, 3 judul, 4 kotak setara.
+Draf: `docs/design/laporan-periode/laporan-periode.png` (ukuran huruf baru).
+- Pilihan periode di atas: Hari ini | 7 hari | 30 hari (pil, aktif hitam). Satu kartu hitam untuk periode itu;
+  kartu "Total" dihapus. Uang masuk ikut periode (dari `byMethod` dailySummary, tanpa ubah data).
+- Hari ini: jalan pintas "Lihat N transaksi hari ini" → Penjualan. 7/30 hari: daftar Per hari (bisa diketuk).
+- Catatan Nuril: bawah tab "Hari ini" terasa kurang → kelak diisi posisi uang per dompet ("uangku ada di mana?").
+- Rumus wajib saat Transfer/Tarik tunai ada: pendapatan = admin saja, nominal titipan masuk mutasi Dompet,
+  bukan Pendapatan (jurnal harus seimbang; perubahan total semua dompet = untung).
 
 ## Fitur berikutnya (urutan diskusi 18 Des)
 - [~] **Hitung ulang dari transaksi** — DISEMBUNYIKAN (keputusan 18 Des): tidak berguna setelah Nuril mulai
