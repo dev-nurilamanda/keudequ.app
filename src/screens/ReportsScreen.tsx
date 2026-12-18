@@ -40,7 +40,11 @@ export function ReportsScreen({ bizId, todaySales, accounts, sync }: Props) {
   const oldest = rows.length ? rows[rows.length - 1].day : today;
   const fresh = oldest > from;
   const span = (a: string) => (a === today ? formatShortDay(today) : `${formatShortDay(a)} – ${formatShortDay(today)}`);
-  const title = fresh ? `Sejak mulai mencatat · ${span(oldest)}` : `30 hari terakhir · ${span(from)}`;
+  const title = !rows.length
+    ? 'Riwayat penjualan'
+    : fresh
+      ? `Sejak mulai mencatat · ${span(oldest)}`
+      : `30 hari terakhir · ${span(from)}`;
   const sum30 = past.reduce((a, d) => a + d.total, sum.revenue);
   const profit30 = past.reduce((a, d) => a + d.profit, sum.profit);
 
@@ -92,7 +96,7 @@ export function ReportsScreen({ bizId, todaySales, accounts, sync }: Props) {
           ) : rows.length === 0 ? (
             <>
               <Divider />
-              <Text style={[type.caption, styles.row]}>Belum ada penjualan dalam 30 hari ini.</Text>
+              <Text style={[type.caption, styles.row]}>Belum ada penjualan. Setiap hari berjualan akan muncul di sini.</Text>
             </>
           ) : (
             rows.map((d) => (
