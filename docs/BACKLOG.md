@@ -66,6 +66,17 @@ Penjualan `wQaBYN2Z` (17 Des 23.57 WIB = 16.57 UTC) ada di file ekspor, tapi tid
 - [ ] Pertimbangkan alat "Hitung ulang dari transaksi" (pemilik): bangun ulang Terjual & ringkasan
       harian dari catatan penjualan, untuk data lama yang dicatat versi sebelumnya.
 
+## Fitur berikutnya (urutan diskusi 18 Des)
+- [ ] **Hitung ulang dari transaksi** (Pengaturan → Data, hanya pemilik): susun ulang Terjual & ringkasan
+      harian dari penjualan Sah, tampilkan pratinjau, tulis setelah "Setuju". Diuji dengan data uji
+      (harapan: Pulsa Telkomsel 10.000 Terjual 3; 17 Des Rp12.000).
+- [ ] **Undang karyawan** (desain, belum dikerjakan):
+      - Kode undangan dipakai **SEKALI, hanya saat karyawan pertama kali bergabung**. Bukan tiket harian.
+        Setelah bergabung, karyawan langsung bisa mencatat setiap hari tanpa kode dan tanpa HP pemilik.
+      - Pemilik: Pengaturan → Karyawan → Undang kasir → kode 6 huruf, berlaku 7 hari, sekali pakai → kirim WA.
+      - Karyawan: login akun Google sendiri → "Gabung ke usaha" → masukkan kode → pemilik tekan **Terima**.
+      - Akses berhenti hanya bila pemilik mengeluarkannya. Hak kasir ditegakkan di rules.
+
 ## Ditunda (diputuskan Nuril)
 
 - [ ] P3 Pelunasan utang — uang masuk, BUKAN penjualan baru (pendapatan tidak dihitung dua kali)
