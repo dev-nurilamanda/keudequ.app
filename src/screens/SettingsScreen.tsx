@@ -46,7 +46,7 @@ export function SettingsScreen({ user, business, buildLabel, sync }: Props) {
         <Card style={styles.profile}>
           <Avatar name={user.displayName} photoURL={user.photoURL} />
           <View style={styles.flex}>
-            <Text style={font(700, 17)} numberOfLines={1}>{user.displayName ?? 'Tanpa nama'}</Text>
+            <Text style={font(700, 16)} numberOfLines={1}>{user.displayName ?? 'Tanpa nama'}</Text>
             <Text style={type.caption} numberOfLines={1}>{user.email}</Text>
           </View>
         </Card>

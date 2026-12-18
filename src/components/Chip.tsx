@@ -10,7 +10,7 @@ export function Chip({ label, selected, onPress, onCard }: { label: string; sele
       onPress={onPress}
       style={[styles.chip, onCard && { backgroundColor: colors.field }, selected && styles.chipOn]}
     >
-      <Text style={font(600, 14, selected ? '#FFFFFF' : colors.ink)}>{label}</Text>
+      <Text style={font(600, 13, selected ? '#FFFFFF' : colors.ink)}>{label}</Text>
     </Pressable>
   );
 }

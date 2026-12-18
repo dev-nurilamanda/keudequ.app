@@ -101,7 +101,7 @@ export function PickProductScreen(props: Props) {
       {list.length === 0 ? (
         <View style={styles.pad}>
           <Card style={styles.empty}>
-            <Text style={font(700, 16)}>Belum ada produk</Text>
+            <Text style={font(700, 15)}>Belum ada produk</Text>
             <Text style={type.caption}>Tambahkan dulu pulsa, aksesoris, atau jasa servis yang kamu jual.</Text>
             <PillButton title="Ke halaman Produk" variant="dark" onPress={onGoToProducts} />
           </Card>
@@ -133,7 +133,7 @@ export function PickProductScreen(props: Props) {
           )}
           ListEmptyComponent={
             <View style={styles.notFound}>
-              <Text style={font(700, 16)}>Produk tidak ditemukan</Text>
+              <Text style={font(700, 15)}>Produk tidak ditemukan</Text>
               <Text style={[type.caption, { textAlign: 'center' }]}>
                 Periksa ejaannya, atau tambahkan dulu di halaman Produk.
               </Text>

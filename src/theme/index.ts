@@ -49,13 +49,13 @@ export const font = (weight: keyof typeof fonts, size: number, color: string = c
 });
 
 export const type = {
-  title: font(800, 28),
+  title: font(800, 24),
   sheetTitle: font(800, 21),
   navTitle: font(700, 18),
-  section: font(700, 14, colors.profit),
-  body: font(500, 16),
-  bodyStrong: font(600, 16),
-  small: font(500, 14),
-  caption: font(500, 13, colors.muted),
+  section: font(700, 13, colors.profit),
+  body: font(500, 15),
+  bodyStrong: font(600, 15),
+  small: font(500, 13),
+  caption: font(500, 12.5, colors.muted),
   tiny: font(500, 12, colors.muted),
 } as const;

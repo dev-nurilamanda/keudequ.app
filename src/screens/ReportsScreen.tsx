@@ -63,10 +63,10 @@ export function ReportsScreen({ bizId, todaySales, accounts, sync, onOpenDay }: 
     <Screen title="Laporan" aside={<SyncBadge status={sync} />}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.hero}>
-          <Text style={font(500, 15, '#FFFFFF')}>Hari ini · {sum.count} transaksi</Text>
+          <Text style={font(500, 14, '#FFFFFF')}>Hari ini · {sum.count} transaksi</Text>
           <View style={styles.heroRow}>
             <Hero label="Pendapatan" value={sum.revenue} />
-            <Hero label="Untung" value={sum.profit} accent />
+            <Hero label="Untung" value={sum.profit} accent={sum.count > 0} />
           </View>
         </View>
 
@@ -76,8 +76,8 @@ export function ReportsScreen({ bizId, todaySales, accounts, sync, onOpenDay }: 
             <View key={k}>
               {i ? <Divider /> : null}
               <View style={styles.row}>
-                <Text style={[font(500, 15), styles.flex]}>{v.label}</Text>
-                <Text style={font(700, 15, k === 'debt' && v.total ? colors.debt : colors.ink)}>{formatRupiah(v.total)}</Text>
+                <Text style={[font(500, 14), styles.flex]}>{v.label}</Text>
+                <Text style={font(600, 14, k === 'debt' && v.total ? colors.debt : colors.ink)}>{formatRupiah(v.total)}</Text>
               </View>
             </View>
           ))}
@@ -86,13 +86,13 @@ export function ReportsScreen({ bizId, todaySales, accounts, sync, onOpenDay }: 
         <Text style={[type.section, styles.sectionTitle]}>{title}</Text>
         <Card>
           <View style={styles.row}>
-            <Text style={[font(700, 15), styles.flex]}>Total</Text>
+            <Text style={[font(600, 14), styles.flex]}>Total</Text>
             {/* Riwayat gagal dimuat → jangan tampilkan total yang hanya berisi hari ini. */}
             {error ? (
-              <Text style={font(700, 15, colors.muted)}>—</Text>
+              <Text style={font(700, 14, colors.muted)}>—</Text>
             ) : (
               <View style={styles.right}>
-                <Text style={font(700, 15)}>{formatRupiah(sum30)}</Text>
+                <Text style={font(600, 14)}>{formatRupiah(sum30)}</Text>
                 <Text style={font(600, 12, colors.profit)}>untung {formatNumber(profit30)}</Text>
               </View>
             )}
@@ -100,7 +100,7 @@ export function ReportsScreen({ bizId, todaySales, accounts, sync, onOpenDay }: 
           {error ? (
             <>
               <Divider />
-              <Text style={[font(600, 14, colors.loss), styles.row]}>Riwayat gagal dimuat: {error}</Text>
+              <Text style={[font(600, 13, colors.loss), styles.row]}>Riwayat gagal dimuat: {error}</Text>
             </>
           ) : !days ? (
             <ActivityIndicator style={{ padding: 16 }} color={colors.ink} />
@@ -120,12 +120,12 @@ export function ReportsScreen({ bizId, todaySales, accounts, sync, onOpenDay }: 
                   accessibilityHint="Buka daftar transaksi hari itu"
                 >
                   <View style={styles.flex}>
-                    <Text style={font(600, 15)}>{d.day === today ? `Hari ini, ${formatDay(d.day)}` : formatDay(d.day)}</Text>
+                    <Text style={font(500, 14)}>{d.day === today ? `Hari ini, ${formatDay(d.day)}` : formatDay(d.day)}</Text>
                     <Text style={type.tiny}>{countText(d.count, d.voided)}</Text>
                   </View>
                   {/* Hari tanpa transaksi sah: angka 0 abu-abu, bukan hijau "kabar baik". */}
                   <View style={styles.right}>
-                    <Text style={font(600, 15, d.count ? colors.ink : colors.muted)}>{formatRupiah(d.total)}</Text>
+                    <Text style={font(600, 14, d.count ? colors.ink : colors.muted)}>{formatRupiah(d.total)}</Text>
                     <Text
                       style={font(600, 12, !d.count ? colors.muted : d.profit < 0 ? colors.loss : colors.profit)}
                     >
@@ -147,8 +147,8 @@ export function ReportsScreen({ bizId, todaySales, accounts, sync, onOpenDay }: 
 function Hero({ label, value, accent }: { label: string; value: number; accent?: boolean }) {
   return (
     <View style={styles.flex}>
-      <Text style={font(500, 13, colors.heroMuted)}>{label}</Text>
-      <Text style={font(800, 22, accent ? colors.mint : '#FFFFFF')} numberOfLines={1} adjustsFontSizeToFit>
+      <Text style={font(500, 12.5, colors.heroMuted)}>{label}</Text>
+      <Text style={font(800, 22, accent ? colors.mint : accent === false ? colors.heroMuted : '#FFFFFF')} numberOfLines={1} adjustsFontSizeToFit>
         {formatRupiah(value)}
       </Text>
     </View>

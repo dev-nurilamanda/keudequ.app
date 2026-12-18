@@ -19,7 +19,7 @@ export function EmptyProducts({ onAdd }: { onAdd: () => void }) {
           </Canvas>
         ) : null}
         <Text style={[font(800, 22), styles.text]} accessibilityRole="header">Belum ada produk</Text>
-        <Text style={[font(500, 15, colors.muted), styles.text, styles.lead]}>
+        <Text style={[font(500, 14, colors.muted), styles.text, styles.lead]}>
           Masukkan yang kamu jual, dari pulsa sampai casing, lengkap dengan modal dan harga jualnya. Untungnya dihitung
           otomatis setiap kali terjual.
         </Text>

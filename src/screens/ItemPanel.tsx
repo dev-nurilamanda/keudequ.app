@@ -58,7 +58,7 @@ export function ItemPanel({ product, line, otherTotal, onAdd, onPayNow, onRemove
       onClose={onClose}
       footer={
         <>
-          {tried && err ? <Text style={[font(600, 14, colors.loss), styles.center]}>{err}</Text> : null}
+          {tried && err ? <Text style={[font(600, 13, colors.loss), styles.center]}>{err}</Text> : null}
           <PillButton
             title={`${otherTotal ? 'Bayar semua' : 'Bayar'} ${formatRupiah(total + otherTotal)}`}
             onPress={() => {
@@ -99,13 +99,13 @@ export function ItemPanel({ product, line, otherTotal, onAdd, onPayNow, onRemove
       </Card>
 
       {short ? (
-        <Text style={[font(600, 13, colors.debt), styles.note]}>
+        <Text style={[font(600, 12.5, colors.debt), styles.note]}>
           Stok tidak cukup. Penjualan tetap dicatat, stok jadi minus — cek lagi barangmu.
         </Text>
       ) : null}
 
       <Card style={styles.result}>
-        <Text style={font(700, 16)}>{unitProfit < 0 ? 'Rugi' : 'Untung'}</Text>
+        <Text style={font(700, 15)}>{unitProfit < 0 ? 'Rugi' : 'Untung'}</Text>
         <Text style={font(800, 20, unitProfit < 0 ? colors.loss : colors.profit)}>
           {formatRupiah(Math.abs(unitProfit * qty))}
         </Text>

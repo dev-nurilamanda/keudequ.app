@@ -24,7 +24,7 @@ export function SegmentedControl<T extends string>({ options, value, onChange }:
             onPress={() => onChange(o.value)}
             style={[styles.item, options.length > 3 && styles.itemWrap, on && styles.itemOn]}
           >
-            <Text style={font(700, 15, on ? '#FFFFFF' : colors.ink)} numberOfLines={1}>{o.label}</Text>
+            <Text style={font(700, 14, on ? '#FFFFFF' : colors.ink)} numberOfLines={1}>{o.label}</Text>
           </Pressable>
         );
       })}

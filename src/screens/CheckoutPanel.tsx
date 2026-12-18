@@ -60,7 +60,7 @@ export function CheckoutPanel({ cart, accounts, onEditLine, onSave, onClose }: P
       onClose={onClose}
       footer={
         <>
-          {tried && err ? <Text style={[font(600, 14, colors.loss), styles.center]}>{err}</Text> : null}
+          {tried && err ? <Text style={[font(600, 13, colors.loss), styles.center]}>{err}</Text> : null}
           <PillButton title={`Simpan ${formatRupiah(total)}`} onPress={save} />
         </>
       }
@@ -76,7 +76,7 @@ export function CheckoutPanel({ cart, accounts, onEditLine, onSave, onClose }: P
               style={({ pressed }) => [styles.line, pressed && { backgroundColor: colors.field }]}
             >
               <View style={styles.flex}>
-                <Text style={font(600, 15)} numberOfLines={1}>
+                <Text style={font(600, 14)} numberOfLines={1}>
                   {l.name}
                   {l.qty > 1 ? ` ×${l.qty}` : ''}
                 </Text>
@@ -84,7 +84,7 @@ export function CheckoutPanel({ cart, accounts, onEditLine, onSave, onClose }: P
                   modal {formatNumber(l.cost)} · jual {formatNumber(l.price)} · ketuk untuk ubah
                 </Text>
               </View>
-              <Text style={font(700, 15)}>{formatNumber(l.price * l.qty)}</Text>
+              <Text style={font(700, 14)}>{formatNumber(l.price * l.qty)}</Text>
             </Pressable>
           </View>
         ))}
@@ -119,7 +119,7 @@ export function CheckoutPanel({ cart, accounts, onEditLine, onSave, onClose }: P
             <>
               <Divider />
               <View style={styles.result}>
-                <Text style={font(600, 15)}>{change === null ? 'Uang kurang' : 'Kembalian'}</Text>
+                <Text style={font(600, 14)}>{change === null ? 'Uang kurang' : 'Kembalian'}</Text>
                 <Text style={font(800, 18, change === null ? colors.loss : colors.ink)}>
                   {formatRupiah(change === null ? total - paidNum : change)}
                 </Text>
@@ -143,7 +143,7 @@ export function CheckoutPanel({ cart, accounts, onEditLine, onSave, onClose }: P
       <TextField label="Catatan" placeholder="Boleh kosong" value={note} onChangeText={setNote} maxLength={200} />
 
       <Card style={styles.result}>
-        <Text style={font(700, 16)}>{profit < 0 ? 'Rugi' : 'Untung'}</Text>
+        <Text style={font(700, 15)}>{profit < 0 ? 'Rugi' : 'Untung'}</Text>
         <Text style={font(800, 20, profit < 0 ? colors.loss : colors.profit)}>{formatRupiah(Math.abs(profit))}</Text>
       </Card>
     </SheetPanel>

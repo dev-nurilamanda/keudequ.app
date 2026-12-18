@@ -107,9 +107,9 @@ Uji Android:
 - [~] Batal lolos (17 Des). Utang & Rugi belum diuji.
 - [x] Kalender lolos: 15/16/17 Des dipilih, 19 Des ke atas abu-abu.
 - [ ] Kecil: saat memuat, judul panel sempat "Jumat, 18 Des · 0" & kartu Rp0 (frame pertama video) → tampilkan "…".
-- [ ] KEPUTUSAN Nuril: hari tanpa transaksi sah → "Rp0" di kartu hitam ABU-ABU, bukan hijau (belum dikerjakan).
+- [x] KEPUTUSAN Nuril: hari tanpa transaksi sah → "Rp0" di kartu hitam ABU-ABU (build #34; Laporan ikut).
 
-## Desain Produk "pill" — DISETUJUI Nuril, BELUM dikerjakan (tunggu instruksi)
+## Desain Produk "pill" — DIKERJAKAN build #34 (pill harga hitam sesuai draf)
 Masalah: nama produk panjang terpotong ("Paket data Telkomsel 7GB …") karena berbagi baris dengan 3 kolom angka.
 Draf: `docs/design/produk-pill/produk-pill-atas.png`, `produk-pill-bawah.png`.
 - Informasi dikurangi: nama + harga jual saja (modal/untung di form Ubah produk).
@@ -119,7 +119,7 @@ Draf: `docs/design/produk-pill/produk-pill-atas.png`, `produk-pill-bawah.png`.
 - Judul kolom "Nama | Modal | Jual | Untung" dihapus.
 - Terbuka: pill harga hitam (draf) atau abu-abu; sekalian rapikan spasi ganda di nama produk saat disimpan.
 
-## Desain form Tambah/Ubah produk — DISETUJUI Nuril, BELUM dikerjakan (tunggu instruksi)
+## Desain form Tambah/Ubah produk — DIKERJAKAN build #34 (PickerMenu & placement.ts dihapus)
 Masalah: dropdown melayang sempit (64% lebar, maks 5 baris, menutupi form, input "baru" berdesakan).
 Draf: `docs/design/form-produk/1-form.png`, `2-kategori.png`, `3-sumber.png`.
 - Jenis: bukan dropdown → tombol pilih langsung Barang | Digital | Jasa (ikon cube/flash/construct),
@@ -131,7 +131,19 @@ Draf: `docs/design/form-produk/1-form.png`, `2-kategori.png`, `3-sumber.png`.
 - Baris Satuan, pesan untung/rugi, Masih dijual, Hapus tetap seperti sekarang (tidak digambar di draf).
 - Menggantikan PickerMenu/placement.ts (bisa dihapus bila tidak dipakai lagi).
 
-## Ukuran huruf baru (semua halaman) — DISETUJUI Nuril, BELUM dikerjakan (tunggu instruksi)
+## Uji Android build #34 (ukuran huruf, Produk pill, form produk, Rp0 abu-abu)
+- [ ] Semua tab: judul 24, teks daftar lebih kecil & tipis; angka kartu hitam tetap besar.
+- [ ] Given hari tanpa transaksi sah (mis. Kam, 17 Des), When dibuka di Penjualan, Then "Rp0" abu-abu.
+      Given Laporan hari ini belum ada penjualan, Then Untung Rp0 abu-abu.
+- [ ] Produk: nama panjang ("Paket Data Telkomsel Combo Sakti 30 GB 28 Hari") turun baris utuh, tidak terpotong;
+      pill harga hitam kanan bawah; pill sumber & stok kiri; jual < modal → pill merah "Rugi 500".
+- [ ] Simpan produk bernama "Pulsa  Telkomsel" (2 spasi) → tersimpan "Pulsa Telkomsel".
+- [ ] Form: Jenis = 3 tombol (Barang/Digital/Jasa); ganti jenis → kategori bawaan ikut berganti.
+- [ ] Ketuk Kategori/Provider/Sumber modal → lembar dari bawah, semua pilihan terlihat sebagai pill;
+      pilih → lembar tertutup & nilai berubah; ketuk area gelap / ✕ / tombol kembali HP → hanya lembar tertutup.
+- [ ] Ketik "Kategori baru" → keyboard muncul, lembar ikut naik (isian tidak tertutup); + → langsung terpilih.
+
+## Ukuran huruf baru (semua halaman) — DIKERJAKAN build #34 (Login tidak diubah)
 Masalah: huruf terasa kebesaran walau setelan HP Nuril di ukuran TERKECIL (fontScale ≈ 1, layar 393 dp) → sebab di aplikasi.
 Draf (lebar 393, ukuran diambil dari kode): `docs/design/ukuran-huruf/banding-laporan.png`, `banding-penjualan.png`.
 - Judul halaman 28 → 24 (`type.title`).

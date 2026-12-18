@@ -35,7 +35,7 @@ export function PillButton({ title, onPress, variant = 'primary', disabled, styl
         style,
       ]}
     >
-      <Text style={[font(700, 16, look.fg)]} numberOfLines={1}>{title}</Text>
+      <Text style={[font(700, 15, look.fg)]} numberOfLines={1}>{title}</Text>
     </Pressable>
   );
 }

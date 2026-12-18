@@ -31,11 +31,11 @@ export function ProductRow({
       style={({ pressed }) => [styles.row, !first && styles.border, pressed && { backgroundColor: colors.field }]}
     >
       <View style={styles.flex}>
-        <Text style={font(600, 16)} numberOfLines={1}>{product.name}</Text>
-        <Text style={font(500, 13, warn ? colors.loss : colors.muted)} numberOfLines={1}>{meta}</Text>
+        <Text style={font(600, 15)} numberOfLines={1}>{product.name}</Text>
+        <Text style={font(500, 12.5, warn ? colors.loss : colors.muted)} numberOfLines={1}>{meta}</Text>
       </View>
       <View style={styles.right}>
-        <Text style={font(700, 16)}>{formatRupiah(product.price)}</Text>
+        <Text style={font(700, 15)}>{formatRupiah(product.price)}</Text>
         {inCart ? (
           <View style={styles.badge}>
             <Text style={font(700, 12, colors.ink)}>×{inCart}</Text>

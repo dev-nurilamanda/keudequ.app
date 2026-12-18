@@ -47,5 +47,5 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     backgroundColor: colors.card,
   },
-  input: { flex: 1, ...font(500, 16), paddingVertical: 0 },
+  input: { flex: 1, ...font(500, 15), paddingVertical: 0 },
 });

@@ -46,7 +46,7 @@ export function SaleCard({ sale, onPress }: { sale: Sale; onPress: () => void })
         accessibilityLabel={`${title}, ${formatTime(sale.clientCreatedAt)}, ${debt ? 'Utang' : method}${pending}, jual ${formatNumber(sale.total)}, ${loss ? 'rugi' : 'untung'} ${formatNumber(Math.abs(sale.profit))}`}
         style={({ pressed }) => [styles.card, pressed && { backgroundColor: PRESSED }]}
       >
-        <Text style={[font(700, 16, ink), strike]} numberOfLines={2}>
+        <Text style={[font(600, 15, ink), strike]} numberOfLines={2}>
           {title}
         </Text>
         <View style={styles.rule} />
@@ -63,12 +63,12 @@ export function SaleCard({ sale, onPress }: { sale: Sale; onPress: () => void })
 function Col({ label, value, color, strike }: { label: string; value: number; color: string; strike: boolean }) {
   return (
     <View style={styles.col}>
-      <Text style={font(500, 12.5, colors.muted)} numberOfLines={1}>
+      <Text style={font(500, 12, colors.muted)} numberOfLines={1}>
         {label}
       </Text>
       {/* Angka besar (1.250.000) di font HP terbesar: mengecil, tidak terpotong / turun baris. */}
       <Text
-        style={[font(700, 16, color), strike && styles.strike]}
+        style={[font(600, 15, color), strike && styles.strike]}
         numberOfLines={1}
         adjustsFontSizeToFit
         minimumFontScale={0.5}
@@ -83,7 +83,7 @@ const styles = StyleSheet.create({
   item: { marginHorizontal: 16, marginTop: 12 },
   meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, marginBottom: 7, gap: 12 },
   metaRight: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
-  metaText: font(500, 13, colors.muted),
+  metaText: font(500, 12.5, colors.muted),
   debt: { backgroundColor: '#FFEBC7', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 2, marginRight: 4 },
   card: { backgroundColor: CARD, borderRadius: 26, paddingTop: 15, paddingHorizontal: 18, paddingBottom: 14 },
   rule: { height: 1, backgroundColor: RULE, marginTop: 12, marginBottom: 11 },

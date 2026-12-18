@@ -11,6 +11,8 @@ type Props = {
   children: ReactNode;
   /** Area tetap di bawah (mis. tombol simpan), di atas inset navigasi. */
   footer?: ReactNode;
+  /** Lapisan di atas seluruh lembar (mis. lembar pilih), ikut naik bersama keyboard. */
+  overlay?: ReactNode;
 };
 
 /**
@@ -34,7 +36,7 @@ export function Sheet(props: Props) {
   );
 }
 
-function SheetBody({ title, onClose, children, footer }: Props) {
+function SheetBody({ title, onClose, children, footer, overlay }: Props) {
   const insets = useSafeAreaInsets();
   return (
     <KeyboardAvoidingView style={[styles.root, { paddingTop: insets.top }]} behavior="padding">
@@ -49,6 +51,7 @@ function SheetBody({ title, onClose, children, footer }: Props) {
       ) : (
         <View style={{ height: insets.bottom }} />
       )}
+      {overlay}
     </KeyboardAvoidingView>
   );
 }

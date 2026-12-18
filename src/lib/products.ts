@@ -95,7 +95,7 @@ export function validateProduct(p: ProductInput): string | null {
 /** Bentuk dokumen yang dikirim; aturan server memvalidasi ulang. */
 function toDoc(p: ProductInput) {
   const out: Record<string, unknown> = {
-    name: p.name.trim(),
+    name: p.name.replace(/\s+/g, ' ').trim(), // spasi ganda dirapikan
     type: p.type,
     category: p.category.trim(),
     price: Math.max(0, Math.round(p.price)),

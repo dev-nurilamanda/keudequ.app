@@ -80,7 +80,7 @@ export function RecountSheet({
       </Text>
 
       {!synced && (
-        <Text style={[font(600, 13, colors.loss), styles.indent]}>
+        <Text style={[font(600, 12.5, colors.loss), styles.indent]}>
           Masih ada data yang belum terkirim. Tunggu sampai status "Semua tersimpan di server", lalu coba lagi.
         </Text>
       )}
@@ -90,7 +90,7 @@ export function RecountSheet({
           <Text style={[type.tiny, styles.indent]}>Diperiksa dari {plan.sales} transaksi di server.</Text>
           {fixes === 0 ? (
             <Card style={styles.card}>
-              <Text style={font(700, 15, colors.profit)}>Semua angka sudah cocok</Text>
+              <Text style={font(700, 14, colors.profit)}>Semua angka sudah cocok</Text>
               <Text style={type.caption}>Tidak ada yang perlu dibetulkan.</Text>
             </Card>
           ) : (
@@ -123,7 +123,7 @@ export function RecountSheet({
                         <View style={styles.dayRow}>
                           <Text style={type.bodyStrong}>{formatDay(d.day)}</Text>
                           <Text style={type.caption}>Sekarang: {dayText(d.from)}</Text>
-                          <Text style={font(600, 14, colors.profit)}>
+                          <Text style={font(600, 13, colors.profit)}>
                             Menjadi: {dayText(d.to)} · untung {formatNumber(d.to.profit)}
                           </Text>
                         </View>

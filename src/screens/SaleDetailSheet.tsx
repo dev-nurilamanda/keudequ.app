@@ -74,10 +74,10 @@ export function SaleDetailSheet({ bizId, uid, sale, productExists, onClose, onDo
             <View key={`${it.productId}-${i}`}>
               {i ? <Divider /> : null}
               <View style={styles.row}>
-                <Text style={[font(600, 15), styles.flex]} numberOfLines={2}>
+                <Text style={[font(600, 14), styles.flex]} numberOfLines={2}>
                   {it.name} ×{it.qty}
                 </Text>
-                <Text style={font(600, 15)}>{formatRupiah(it.price * it.qty)}</Text>
+                <Text style={font(600, 14)}>{formatRupiah(it.price * it.qty)}</Text>
               </View>
             </View>
           ))}
@@ -89,10 +89,10 @@ export function SaleDetailSheet({ bizId, uid, sale, productExists, onClose, onDo
           <View key={k}>
             {i ? <Divider /> : null}
             <View style={styles.row}>
-              <Text style={font(500, 15, colors.muted)}>{k}</Text>
+              <Text style={font(500, 14, colors.muted)}>{k}</Text>
               <Text
                 style={[
-                  font(700, 15, k === 'Untung' ? colors.profit : k === 'Rugi' ? colors.loss : colors.ink),
+                  font(700, 14, k === 'Untung' ? colors.profit : k === 'Rugi' ? colors.loss : colors.ink),
                   styles.value,
                 ]}
               >
@@ -103,7 +103,7 @@ export function SaleDetailSheet({ bizId, uid, sale, productExists, onClose, onDo
         ))}
       </Card>
 
-      <Text style={[font(500, 13, colors.muted), styles.note]}>
+      <Text style={[font(500, 12.5, colors.muted), styles.note]}>
         {sale.voided
           ? 'Transaksi ini dibatalkan dan tidak ikut dihitung.'
           : 'Salah catat? Batalkan, lalu catat ulang yang benar. Catatan yang batal tetap terlihat di daftar.'}

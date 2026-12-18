@@ -8,7 +8,7 @@ export function FormRow({ label, hint, children }: { label: string; hint?: strin
   return (
     <View style={styles.row}>
       <View style={styles.flex}>
-        <Text style={font(600, 16)}>{label}</Text>
+        <Text style={font(600, 15)}>{label}</Text>
         {hint ? <Text style={font(500, 12, colors.muted)}>{hint}</Text> : null}
       </View>
       {children}
@@ -21,7 +21,7 @@ export function MoneyInput({ value, onChangeText, ...rest }: { value: string; on
   const shown = value ? formatNumber(Number(value)) : '';
   return (
     <View style={styles.money}>
-      <Text style={font(600, 14, colors.muted)}>Rp</Text>
+      <Text style={font(600, 13, colors.muted)}>Rp</Text>
       <TextInput
         value={shown}
         onChangeText={(t) => onChangeText(t.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 9))}

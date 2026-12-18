@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Ionicons } from '@expo/vector-icons';
+import { useEffect, useMemo, useState } from 'react';
 import { Alert, Keyboard, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Card, Divider } from '../components/Card';
 import { FormRow, MoneyInput } from '../components/FormRow';
-import { PickerMenu, PickerRow, type ViewHandle } from '../components/Picker';
+import { PickSheet } from '../components/PickSheet';
+import { PickerRow } from '../components/Picker';
 import { PillButton } from '../components/PillButton';
 import { Sheet } from '../components/Sheet';
 import {
@@ -18,7 +20,6 @@ import {
   showProvider,
 } from '../lib/categories';
 import { formatRupiah, parseQty } from '../lib/format';
-import { placeMenu } from '../lib/placement';
 import {
   addProduct,
   removeProduct,
@@ -49,7 +50,19 @@ const PLACEHOLDER: Record<ProductType, string> = {
   service: 'mis. Ganti LCD A15',
 };
 
-type Field = 'type' | 'category' | 'provider' | 'source';
+type Field = 'category' | 'provider' | 'source';
+
+const TYPE_ICON: Record<ProductType, keyof typeof Ionicons.glyphMap> = {
+  goods: 'cube-outline',
+  digital: 'flash-outline',
+  service: 'construct-outline',
+};
+
+const SHEET: Record<Field, { title: string; add: string }> = {
+  category: { title: 'Pilih kategori', add: 'Kategori baru' },
+  provider: { title: 'Pilih provider', add: 'Provider baru' },
+  source: { title: 'Pilih sumber modal', add: 'Sumber baru' },
+};
 
 const warnIfRejected = (p: Promise<unknown>) =>
   p.catch((e: Error) => Alert.alert('Server menolak perubahan', e.message));
@@ -67,14 +80,12 @@ export function ProductFormModal({ bizId, visible, product, allProducts, onClose
   const [unit, setUnit] = useState('');
   const [active, setActive] = useState(true);
   // Pilihan yang baru diketik di menu ikut tampil walau belum dipakai produk mana pun.
-  const [added, setAdded] = useState<Record<Field, string[]>>({ type: [], category: [], provider: [], source: [] });
-  // Posisi baris yang diketuk (relatif ke wadah); posisi menu dihitung dari sini setiap render.
-  const [menu, setMenu] = useState<{ field: Field; rowTop: number; rowBottom: number } | null>(null);
-  const [boxH, setBoxH] = useState(0);
+  const [added, setAdded] = useState<Record<Field, string[]>>({ category: [], provider: [], source: [] });
+  // Lembar pilih yang sedang terbuka.
+  const [menu, setMenu] = useState<Field | null>(null);
 
   const options: Record<Field, string[]> = useMemo(
     () => ({
-      type: TYPES,
       category: mergeCategories([...allProducts.map((p) => p.category), ...added.category]),
       provider: mergeOptions(DEFAULT_PROVIDERS, [...allProducts.map((p) => p.provider), ...added.provider]),
       source: mergeOptions(DEFAULT_SOURCES, [...allProducts.map((p) => p.source), ...added.source]),
@@ -95,7 +106,7 @@ export function ProductFormModal({ bizId, visible, product, allProducts, onClose
     setStock(product?.stock !== undefined ? String(product.stock) : '');
     setUnit(product?.unit ?? '');
     setActive(product?.active !== false);
-    setAdded({ type: [], category: [], provider: [], source: [] });
+    setAdded({ category: [], provider: [], source: [] });
     setMenu(null);
   }, [visible, product]);
 
@@ -118,43 +129,25 @@ export function ProductFormModal({ bizId, visible, product, allProducts, onClose
   const margin = price ? marginOf(input) : null;
   const loss = margin !== null && margin < 0;
 
-  // --- Menu pilihan: posisinya diukur dari baris yang diketuk ---
-  const box = useRef<ViewHandle>(null);
-  const rows = {
-    type: useRef<ViewHandle>(null),
-    category: useRef<ViewHandle>(null),
-    provider: useRef<ViewHandle>(null),
-    source: useRef<ViewHandle>(null),
-  };
   const openMenu = (field: Field) => {
-    const row = rows[field].current;
-    const wrap = box.current;
-    if (!row || !wrap) return;
-    Keyboard.dismiss(); // menu dibuka dengan ruang penuh; bila keyboard muncul lagi, posisinya dihitung ulang
-    wrap.measureInWindow((_wx, wy) => {
-      row.measureInWindow((_x, y, _w, h) => setMenu({ field, rowTop: y - wy, rowBottom: y - wy + h }));
-    });
+    Keyboard.dismiss();
+    setMenu(field);
   };
-  const setters: Record<Field, (v: string) => void> = {
-    type: (v) => {
-      const t = v as ProductType;
-      // Kategori ikut menyesuaikan selama masih kategori bawaan jenis sebelumnya.
-      if (category === DEFAULT_CATEGORY_FOR[kind]) setCategory(DEFAULT_CATEGORY_FOR[t]);
-      setKind(t);
-    },
-    category: setCategory,
-    provider: setProvider,
-    source: setSource,
+  const pickType = (t: ProductType) => {
+    // Kategori ikut menyesuaikan selama masih kategori bawaan jenis sebelumnya.
+    if (category === DEFAULT_CATEGORY_FOR[kind]) setCategory(DEFAULT_CATEGORY_FOR[t]);
+    setKind(t);
   };
+  const setters: Record<Field, (v: string) => void> = { category: setCategory, provider: setProvider, source: setSource };
   const pick = (v: string) => {
-    if (menu) setters[menu.field](v);
+    if (menu) setters[menu](v);
     setMenu(null);
   };
   const add = (typed: string) => {
     if (!menu) return;
-    const v = pickOrAdd(options[menu.field], typed);
+    const v = pickOrAdd(options[menu], typed);
     if (!v) return;
-    const field = menu.field;
+    const field = menu;
     if (!options[field].includes(v)) setAdded((a) => ({ ...a, [field]: [...a[field], v] }));
     pick(v);
   };
@@ -185,20 +178,32 @@ export function ProductFormModal({ bizId, visible, product, allProducts, onClose
     );
   };
 
-  const field = menu?.field;
-
   return (
     <Sheet
       visible={visible}
       title={product ? 'Ubah produk' : 'Tambah produk'}
-      onClose={onClose}
+      onClose={menu ? () => setMenu(null) : onClose}
+      overlay={
+        menu ? (
+          <PickSheet
+            key={menu}
+            title={SHEET[menu].title}
+            options={options[menu]}
+            value={{ category, provider, source }[menu]}
+            onPick={pick}
+            onClose={() => setMenu(null)}
+            addPlaceholder={SHEET[menu].add}
+            onAdd={add}
+          />
+        ) : null
+      }
       footer={<PillButton title={loss ? 'Simpan meski rugi' : product ? 'Simpan perubahan' : 'Simpan produk'} onPress={save} />}
     >
-      <View ref={box} style={styles.flex} collapsable={false} onLayout={(e) => setBoxH(e.nativeEvent.layout.height)}>
-        <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" onScrollBeginDrag={() => setMenu(null)}>
+      <View style={styles.flex}>
+        <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
           <Card>
             <View style={styles.nameRow}>
-              <Text style={font(500, 17)}>Nama</Text>
+              <Text style={font(500, 16)}>Nama</Text>
               <TextInput
                 value={name}
                 onChangeText={setName}
@@ -206,18 +211,37 @@ export function ProductFormModal({ bizId, visible, product, allProducts, onClose
                 placeholderTextColor={colors.muted}
                 maxLength={80}
                 accessibilityLabel="Nama produk"
-                style={[font(700, 17), styles.nameInput]}
+                style={[font(700, 16), styles.nameInput]}
               />
             </View>
             <Divider />
-            <PickerRow ref={rows.type} label="Jenis" value={TYPE_LABEL[kind]} onPress={() => openMenu('type')} />
+            <View style={styles.typeBlock}>
+              <Text style={font(500, 16)}>Jenis</Text>
+              <View style={styles.typeWrap} accessibilityRole="radiogroup">
+                {TYPES.map((t) => {
+                  const on = t === kind;
+                  return (
+                    <Pressable
+                      key={t}
+                      onPress={() => pickType(t)}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: on }}
+                      accessibilityLabel={TYPE_LABEL[t]}
+                      style={[styles.typeItem, on && styles.typeOn]}
+                    >
+                      <Ionicons name={TYPE_ICON[t]} size={20} color={on ? '#FFFFFF' : colors.muted} />
+                      <Text style={font(600, 14, on ? '#FFFFFF' : colors.muted)}>{TYPE_LABEL[t]}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
             <Divider />
-            <PickerRow ref={rows.category} label="Kategori" value={category} onPress={() => openMenu('category')} />
+            <PickerRow label="Kategori" value={category} onPress={() => openMenu('category')} />
             {withProvider ? (
               <>
                 <Divider />
                 <PickerRow
-                  ref={rows.provider}
                   label="Provider"
                   value={provider}
                   placeholder="Pilih"
@@ -227,7 +251,6 @@ export function ProductFormModal({ bizId, visible, product, allProducts, onClose
             ) : null}
             <Divider />
             <PickerRow
-              ref={rows.source}
               label="Sumber modal"
               value={source}
               placeholder="Pilih"
@@ -278,10 +301,10 @@ export function ProductFormModal({ bizId, visible, product, allProducts, onClose
           {margin !== null ? (
             <View style={[styles.margin, loss ? styles.marginLoss : styles.marginProfit]}>
               <View style={styles.marginHead}>
-                <Text style={font(600, 15, loss ? LOSS : colors.profit)}>{loss ? 'Rugi per produk' : 'Untung per produk'}</Text>
+                <Text style={font(600, 14, loss ? LOSS : colors.profit)}>{loss ? 'Rugi per produk' : 'Untung per produk'}</Text>
                 <Text style={font(800, 24, loss ? LOSS : colors.profit)}>{formatRupiah(Math.abs(margin))}</Text>
               </View>
-              <Text style={font(500, 14, loss ? LOSS : colors.profit)}>
+              <Text style={font(500, 13, loss ? LOSS : colors.profit)}>
                 {loss
                   ? 'Harga jual di bawah modal. Tetap bisa disimpan kalau memang disengaja.'
                   : product
@@ -295,8 +318,8 @@ export function ProductFormModal({ bizId, visible, product, allProducts, onClose
             <>
               <Card style={styles.toggle}>
                 <View style={styles.flex}>
-                  <Text style={font(700, 17)}>Masih dijual</Text>
-                  <Text style={font(500, 14, colors.muted)}>
+                  <Text style={font(700, 16)}>Masih dijual</Text>
+                  <Text style={font(500, 13, colors.muted)}>
                     Kalau dimatikan, produk hilang dari pilihan transaksi. Catatan lamanya tetap ada.
                   </Text>
                 </View>
@@ -309,27 +332,12 @@ export function ProductFormModal({ bizId, visible, product, allProducts, onClose
                 />
               </Card>
               <Pressable onPress={remove} accessibilityRole="button" hitSlop={8} style={styles.remove}>
-                <Text style={font(700, 15, colors.loss)}>Hapus produk</Text>
+                <Text style={font(700, 14, colors.loss)}>Hapus produk</Text>
               </Pressable>
             </>
           ) : null}
         </ScrollView>
 
-        {menu && field ? (
-          <PickerMenu
-            key={field}
-            placement={placeMenu(menu.rowTop, menu.rowBottom, boxH, options[field].length, field !== 'type')}
-            options={options[field]}
-            value={{ type: kind, category, provider, source }[field]}
-            labelOf={field === 'type' ? (v) => TYPE_LABEL[v as ProductType] : undefined}
-            onPick={pick}
-            onClose={() => setMenu(null)}
-            addPlaceholder={
-              field === 'type' ? undefined : { category: 'Kategori baru', provider: 'Provider baru', source: 'Sumber baru' }[field]
-            }
-            onAdd={field === 'type' ? undefined : add}
-          />
-        ) : null}
       </View>
     </Sheet>
   );
@@ -340,9 +348,13 @@ const LOSS = '#9B1C1C';
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   body: { padding: 16, gap: 14, paddingBottom: 32 },
+  typeBlock: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 16, gap: 10 },
+  typeWrap: { flexDirection: 'row', backgroundColor: colors.field, borderRadius: 26, padding: 4, gap: 4 },
+  typeItem: { flex: 1, height: 56, borderRadius: 22, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  typeOn: { backgroundColor: colors.ink },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, minHeight: 56 },
   nameInput: { flex: 1, textAlign: 'right', paddingVertical: 12 },
-  hint: { ...font(500, 13, colors.muted), marginLeft: 18, marginTop: -6 },
+  hint: { ...font(500, 12.5, colors.muted), marginLeft: 18, marginTop: -6 },
   smallField: {
     width: 132,
     height: 44,

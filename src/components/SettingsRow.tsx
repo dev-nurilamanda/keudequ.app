@@ -30,9 +30,9 @@ export function SettingsRow({
       <View style={styles.icon}>
         <Ionicons name={icon} size={18} color={colors.ink} />
       </View>
-      <Text style={[font(600, 16), styles.flex]} numberOfLines={1}>{title}</Text>
+      <Text style={[font(600, 15), styles.flex]} numberOfLines={1}>{title}</Text>
       {right}
-      {value ? <Text style={[font(500, 15, colors.muted), styles.value]} numberOfLines={1}>{value}</Text> : null}
+      {value ? <Text style={[font(500, 14, colors.muted), styles.value]} numberOfLines={1}>{value}</Text> : null}
       {onPress ? <Ionicons name="chevron-forward" size={18} color={colors.muted} /> : null}
     </Pressable>
   );

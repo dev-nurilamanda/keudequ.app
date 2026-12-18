@@ -23,7 +23,7 @@ export function TextField({ label, hint, style, tone = 'card', ...rest }: Props)
 
 const styles = StyleSheet.create({
   wrap: { gap: 6 },
-  label: { ...font(600, 14, colors.muted), marginLeft: 16 },
-  input: { ...font(600, 16), height: 48, borderRadius: 24, paddingHorizontal: 18, paddingVertical: 0 },
-  hint: { ...font(500, 13, colors.muted), marginLeft: 16 },
+  label: { ...font(600, 13, colors.muted), marginLeft: 16 },
+  input: { ...font(600, 15), height: 48, borderRadius: 24, paddingHorizontal: 18, paddingVertical: 0 },
+  hint: { ...font(500, 12.5, colors.muted), marginLeft: 16 },
 });

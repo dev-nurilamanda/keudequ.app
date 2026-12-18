@@ -3,7 +3,7 @@ import { ActivityIndicator, SectionList, StyleSheet, Text, View } from 'react-na
 import { ChipRow } from '../components/Chip';
 import { EmptyProducts } from '../components/EmptyProducts';
 import { PillButton } from '../components/PillButton';
-import { ProductTableHeader, ProductTableRow } from '../components/ProductTableRow';
+import { ProductCard } from '../components/ProductCard';
 import { Screen } from '../components/Screen';
 import { SearchField } from '../components/SearchField';
 import { DEFAULT_CATEGORIES, groupProducts } from '../lib/categories';
@@ -14,7 +14,7 @@ import { ProductFormModal } from './ProductFormModal';
 
 type Props = { bizId: string; products: Product[] | null; error: string | null };
 
-/** Daftar produk (desain Nuril): tabel modal · jual · untung, dikelompokkan per kategori. */
+/** Daftar produk (desain Nuril "pill"): nama + harga jual, dikelompokkan per kategori. */
 export function ProductsScreen({ bizId, products, error }: Props) {
   const [q, setQ] = useState('');
   const [category, setCategory] = useState<string | null>(null);
@@ -34,10 +34,10 @@ export function ProductsScreen({ bizId, products, error }: Props) {
   return (
     <Screen
       title="Produk"
-      aside={products && list.length ? <Text style={font(500, 15, colors.muted)}>{selling} dijual</Text> : null}
+      aside={products && list.length ? <Text style={font(500, 14, colors.muted)}>{selling} dijual</Text> : null}
     >
       {error ? (
-        <Text style={[font(600, 15, colors.loss), styles.pad]}>Gagal memuat produk: {error}</Text>
+        <Text style={[font(600, 14, colors.loss), styles.pad]}>Gagal memuat produk: {error}</Text>
       ) : !products ? (
         <ActivityIndicator style={{ marginTop: 32 }} color={colors.ink} />
       ) : list.length === 0 ? (
@@ -48,7 +48,6 @@ export function ProductsScreen({ bizId, products, error }: Props) {
           <View style={styles.chips}>
             <ChipRow items={cats} value={category} onChange={setCategory} />
           </View>
-          <ProductTableHeader />
           <SectionList
             sections={sections}
             keyExtractor={(p) => p.id}
@@ -69,7 +68,7 @@ export function ProductsScreen({ bizId, products, error }: Props) {
                   index === section.data.length - 1 && styles.bottom,
                 ]}
               >
-                <ProductTableRow product={item} first={index === 0} dim={section.inactive} onPress={() => open(item)} />
+                <ProductCard product={item} first={index === 0} dim={section.inactive} onPress={() => open(item)} />
               </View>
             )}
           />

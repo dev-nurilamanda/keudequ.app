@@ -56,9 +56,9 @@ export function SalesScreen({ day, today, onChangeDay, sales, error, sync, cartC
       <View style={styles.pad}>
         <View style={styles.hero}>
           <View style={styles.heroTop}>
-            <Text style={font(500, 15, '#FFFFFF')}>{isToday ? 'Untung hari ini' : `Untung ${dayLabel}`}</Text>
+            <Text style={font(500, 14, '#FFFFFF')}>{isToday ? 'Untung hari ini' : `Untung ${dayLabel}`}</Text>
             <Text
-              style={[font(800, 28, sum.profit < 0 ? '#FF8A80' : colors.mint), styles.tight]}
+              style={[font(800, 28, !sum.count ? colors.heroMuted : sum.profit < 0 ? '#FF8A80' : colors.mint), styles.tight]}
               numberOfLines={1}
               adjustsFontSizeToFit
             >
@@ -77,21 +77,21 @@ export function SalesScreen({ day, today, onChangeDay, sales, error, sync, cartC
       <View style={styles.panel}>
         <View style={[styles.panelHead, scrolled && styles.panelHeadLine]}>
           <View style={styles.panelTitleRow}>
-            <Text style={font(700, 18)}>Transaksi</Text>
-            <Text style={font(500, 13.5, colors.muted)} numberOfLines={1}>
+            <Text style={font(700, 16)}>Transaksi</Text>
+            <Text style={font(500, 13, colors.muted)} numberOfLines={1}>
               {DATE_FMT.format(fromDayKey(day))} · {sum.count}
             </Text>
           </View>
           {!isToday && (
             <Pressable onPress={() => onChangeDay(today)} hitSlop={8} style={styles.backToday} accessibilityRole="button">
-              <Text style={font(600, 14, colors.profit)}>Kembali ke hari ini</Text>
+              <Text style={font(600, 13, colors.profit)}>Kembali ke hari ini</Text>
             </Pressable>
           )}
         </View>
 
         {error ? (
           <View style={styles.center}>
-            <Text style={[font(700, 16, colors.loss), styles.centerText]}>Penjualan gagal dimuat</Text>
+            <Text style={[font(700, 15, colors.loss), styles.centerText]}>Penjualan gagal dimuat</Text>
             <Text style={[type.caption, styles.centerText]}>{error}</Text>
           </View>
         ) : !sales ? (
@@ -111,7 +111,7 @@ export function SalesScreen({ day, today, onChangeDay, sales, error, sync, cartC
             renderItem={({ item }) => <SaleCard sale={item} onPress={() => onOpenSale(item)} />}
             ListEmptyComponent={
               <View style={styles.empty}>
-                <Text style={[font(500, 16, colors.muted), styles.centerText]}>
+                <Text style={[font(500, 15, colors.muted), styles.centerText]}>
                   {isToday ? 'Belum ada penjualan hari ini' : `Tidak ada penjualan pada ${dayLabel}`}
                 </Text>
               </View>
@@ -122,7 +122,7 @@ export function SalesScreen({ day, today, onChangeDay, sales, error, sync, cartC
         {/* Tombol di depan panel, berlatar putih supaya kartu tidak terlihat di selanya. */}
         <View style={styles.bottomBar} onLayout={(e) => setBarHeight(e.nativeEvent.layout.height)}>
           {toast ? (
-            <Text style={[font(600, 14, colors.profit), styles.centerText]} accessibilityLiveRegion="polite">
+            <Text style={[font(600, 13, colors.profit), styles.centerText]} accessibilityLiveRegion="polite">
               {toast}
             </Text>
           ) : null}
@@ -161,7 +161,7 @@ function DayNav({ day, isToday, onChange }: { day: string; isToday: boolean; onC
         accessibilityRole="button"
         accessibilityLabel={`${DATE_FMT.format(fromDayKey(day))}, ketuk untuk memilih tanggal`}
       >
-        <Text style={[font(500, 14, colors.muted), styles.dateLink]} accessibilityLiveRegion="polite">
+        <Text style={[font(500, 13, colors.muted), styles.dateLink]} accessibilityLiveRegion="polite">
           {DATE_FMT.format(fromDayKey(day))}
         </Text>
       </Pressable>
@@ -181,8 +181,8 @@ function DayNav({ day, isToday, onChange }: { day: string; isToday: boolean; onC
 function Stat({ label, value }: { label: string; value: number }) {
   return (
     <View style={styles.flex}>
-      <Text style={font(500, 13, colors.heroMuted)}>{label}</Text>
-      <Text style={font(700, 16, '#FFFFFF')} numberOfLines={1} adjustsFontSizeToFit>{formatNumber(value)}</Text>
+      <Text style={font(500, 12.5, colors.heroMuted)}>{label}</Text>
+      <Text style={font(700, 15, '#FFFFFF')} numberOfLines={1} adjustsFontSizeToFit>{formatNumber(value)}</Text>
     </View>
   );
 }

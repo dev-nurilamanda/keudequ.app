@@ -54,7 +54,7 @@ export function PaymentAccountsSheet({ visible, business, onClose }: { visible: 
               <View key={a.id}>
                 {i ? <Divider /> : null}
                 <View style={styles.row}>
-                  <Text style={[font(600, 16), styles.flex]}>{a.name}</Text>
+                  <Text style={[font(600, 15), styles.flex]}>{a.name}</Text>
                   <Pressable
                     hitSlop={10}
                     accessibilityRole="button"
