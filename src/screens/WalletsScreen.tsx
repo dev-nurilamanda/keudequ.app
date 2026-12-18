@@ -289,7 +289,7 @@ function WalletDetail({
         {error ? (
           <Text style={[font(600, 14, colors.loss), styles.pad]}>Mutasi gagal dimuat: {error}</Text>
         ) : !rows ? (
-          <ActivityIndicator style={{ marginTop: 24 }} color={colors.ink} />
+          <ActivityIndicator style={styles.loading} color={colors.ink} />
         ) : rows.length === 0 ? (
           <Text style={[type.caption, styles.center]}>Belum ada mutasi 60 hari terakhir.</Text>
         ) : (
@@ -330,19 +330,21 @@ function WalletDetail({
             </View>
           ))
         )}
-
-        {isOwner && w.active ? (
-          <View style={styles.buttons}>
-            <ActionButton icon="swap-horizontal" title="Pindah saldo" dark onPress={onMove} />
-          </View>
-        ) : null}
       </ScrollView>
+      {/* Dipaku di bawah, di luar daftar: tidak melompat saat mutasi selesai dimuat (temuan video 42040). */}
+      {isOwner && w.active ? (
+        <View style={[styles.buttons, styles.footer]}>
+          <ActionButton icon="swap-horizontal" title="Pindah saldo" dark onPress={onMove} />
+        </View>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
+  loading: { marginTop: 24 },
+  footer: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 10 },
   flex: { flex: 1, gap: 2 },
   content: { paddingHorizontal: 16, paddingBottom: 24, gap: 8 },
   pad: { paddingHorizontal: 8, paddingVertical: 4 },

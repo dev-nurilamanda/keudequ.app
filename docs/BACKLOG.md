@@ -152,6 +152,14 @@ Draf: `docs/design/form-produk/1-form.png`, `2-kategori.png`, `3-sumber.png`.
       TIDAK muncul. When nyalakan "Bisa jadi sumber modal" di Dana, Then Dana muncul, dan menjual produk
       bersumber Dana memotong saldo Dana sebesar modal. Dompet lama: hanya jenis Server otomatis sumber modal.
 
+## Temuan video 42040: buka dompet terasa "glitch" (Nuril, 19 Des)
+Frame 24 fps: ±80 ms pertama mutasi belum dimuat → tombol Pindah saldo menempel di bawah kartu hitam,
+lalu melompat turun saat mutasi muncul.
+- [ ] Given daftar Dompet, When ketuk Laci tunai, Then tombol Pindah saldo sudah di bawah layar sejak
+      frame pertama dan tidak bergeser (dipaku di luar daftar gulir).
+- [ ] Given Laci tunai pernah dibuka, When kembali lalu buka lagi, Then mutasi langsung tampil tanpa
+      putaran memuat (disimpan sementara per dompet, tetap diperbarui live).
+
 ## Aturan hapus / nonaktif / ganti nama dompet (disetujui Nuril, 19 Des)
 Prinsip: catatan tidak pernah dihapus, hanya dipindah/ditutup. Buku harus sama dengan uang nyata.
 - [ ] Given dompet baru "Dnaa" saldo 0 tanpa mutasi, When Ubah → Hapus dompet → Hapus, Then dompet hilang

@@ -235,7 +235,6 @@ export function setOpening(bizId: string, uid: string, wallet: Wallet, amount: n
   const db = getFirestore();
   const batch = writeBatch(db);
   // Satu tulisan ke dokumen dompet (opened + saldo sekaligus), jurnalnya melewati dompet ini.
-  // Dua update ke dokumen yang sama dalam satu batch ditolak rules di server (permission-denied).
   batch.update(doc(db, `businesses/${bizId}/wallets/${wallet.id}`), {
     opened: true,
     ...(amount > 0 ? { balance: increment(amount) } : {}),
@@ -275,11 +274,15 @@ function toJournal(id: string, d: Record<string, unknown>, pending: boolean): Jo
  * Jurnal yang menyentuh satu dompet, `days` hari terakhir. Filter array-contains + rentang/urutan ID
  * (ID = waktu) dilayani indeks bawaan — tanpa indeks komposit.
  */
+// Mutasi terakhir per dompet: dibuka lagi langsung tampil (tanpa putaran memuat), lalu diperbarui live.
+const journalCache = new Map<string, Journal[]>();
+
 export function useWalletJournal(bizId: string, walletId: string | null, days = 60) {
-  const [rows, setRows] = useState<Journal[] | null>(null);
+  const key = `${bizId}/${walletId}`;
+  const [rows, setRows] = useState<Journal[] | null>(() => journalCache.get(key) ?? null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    setRows(null);
+    setRows(journalCache.get(key) ?? null);
     setError(null);
     if (!walletId) return;
     const start = journalId(Date.now() - days * 86400000, '');
@@ -291,9 +294,13 @@ export function useWalletJournal(bizId: string, walletId: string | null, days = 
         orderBy(documentId()),
       ),
       { includeMetadataChanges: true },
-      (snap) => setRows(snap.docs.map((d) => toJournal(d.id, d.data(), d.metadata.hasPendingWrites)).reverse()),
+      (snap) => {
+        const list = snap.docs.map((d) => toJournal(d.id, d.data(), d.metadata.hasPendingWrites)).reverse();
+        journalCache.set(key, list);
+        setRows(list);
+      },
       (e) => setError(e.message),
     );
-  }, [bizId, walletId, days]);
+  }, [bizId, walletId, days, key]);
   return { journals: rows, error };
 }
