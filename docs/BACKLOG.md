@@ -52,7 +52,9 @@ Penjualan `wQaBYN2Z` (17 Des 23.57 WIB = 16.57 UTC) ada di file ekspor, tapi tid
 
 - [x] "Terjual" kurang 1 → **penjelasan terbukti**: penjualan itu dicatat build ≤ #13; penghitung `sold`
       baru ada sejak build #14 (17.32 UTC). Dua penjualan sesudahnya terhitung benar (Terjual = 2).
-- [ ] Laporan 30 hari tidak memuat 17 Des, padahal build #13 juga menulis ringkasan harian.
+- [x] Laporan 30 hari tidak memuat 17 Des — **lolos build #26**: 17 Des Rp12.000, total Rp36.000, untung 5.100
+      (cocok dengan ekspor).
+- Riwayat diagnosis: Laporan 30 hari tidak memuat 17 Des, padahal build #13 juga menulis ringkasan harian.
       Dugaan A: pembacaan riwayat gagal & disembunyikan kode (`() => setRows([])`) — **diperbaiki:
       error kini tampil di Laporan, total tidak ditampilkan bila riwayat gagal dimuat**.
       Dugaan B: dokumen ringkasan 17 Des memang tidak ada.
@@ -67,15 +69,21 @@ Penjualan `wQaBYN2Z` (17 Des 23.57 WIB = 16.57 UTC) ada di file ekspor, tapi tid
       harian dari catatan penjualan, untuk data lama yang dicatat versi sebelumnya.
 
 ## Fitur berikutnya (urutan diskusi 18 Des)
-- [ ] **Hitung ulang dari transaksi** (Pengaturan → Data, hanya pemilik): susun ulang Terjual & ringkasan
-      harian dari penjualan Sah, tampilkan pratinjau, tulis setelah "Setuju". Diuji dengan data uji
-      (harapan: Pulsa Telkomsel 10.000 Terjual 3; 17 Des Rp12.000).
+- [ ] **Hitung ulang dari transaksi** — dibuat, menunggu uji Nuril (build #27).
+      Pengaturan → Data (baris hanya tampil untuk pemilik). Baca dari SERVER, hanya jalan bila semua data
+      sudah terkirim; pratinjau dulu; tulis setelah "Betulkan". Stok & catatan penjualan tidak diubah.
+      Given data uji Nuril, When Periksa angka, Then pratinjau "Pulsa Telkomsel 10.000: 2 → 3" dan
+      ringkasan harian tidak berubah; When Betulkan, Then Produk menampilkan Terjual 3 dan ekspor produk Terjual 3;
+      When Periksa lagi, Then "Semua angka sudah cocok".
 - [ ] **Undang karyawan** (desain, belum dikerjakan):
       - Kode undangan dipakai **SEKALI, hanya saat karyawan pertama kali bergabung**. Bukan tiket harian.
         Setelah bergabung, karyawan langsung bisa mencatat setiap hari tanpa kode dan tanpa HP pemilik.
       - Pemilik: Pengaturan → Karyawan → Undang kasir → kode 6 huruf, berlaku 7 hari, sekali pakai → kirim WA.
       - Karyawan: login akun Google sendiri → "Gabung ke usaha" → masukkan kode → pemilik tekan **Terima**.
       - Akses berhenti hanya bila pemilik mengeluarkannya. Hak kasir ditegakkan di rules.
+      - **Wajib sebelum ada kasir**: rules saat ini membolehkan SEMUA anggota menulis `sold` & `dailySummary`
+        bebas (perlu untuk increment saat menjual). Kasir nakal bisa mengubah angka. Perketat (mis. hanya
+        increment yang cocok dengan penjualan, atau pindahkan ke Cloud Functions) sebelum kasir pertama.
 
 ## Ditunda (diputuskan Nuril)
 
