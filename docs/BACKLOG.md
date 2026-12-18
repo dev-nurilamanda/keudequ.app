@@ -55,7 +55,13 @@ Penjualan `wQaBYN2Z` (17 Des 23.57 WIB = 16.57 UTC) ada di file ekspor, tapi tid
 - [ ] Laporan 30 hari tidak memuat 17 Des, padahal build #13 juga menulis ringkasan harian.
       Dugaan A: pembacaan riwayat gagal & disembunyikan kode (`() => setRows([])`) — **diperbaiki:
       error kini tampil di Laporan, total tidak ditampilkan bila riwayat gagal dimuat**.
-      Dugaan B: dokumen ringkasan 17 Des memang tidak ada. Build berikutnya membedakan A dan B.
+      Dugaan B: dokumen ringkasan 17 Des memang tidak ada.
+      **Build #25 membuktikan A**: `failed-precondition: The query requires an index` — kueri
+      `orderBy(documentId(), 'desc')` butuh indeks komposit. Riwayat TIDAK PERNAH termuat sejak awal.
+      Perbaikan: rentang `documentId() >= hari pertama jendela` + urutan naik (indeks bawaan), dibalik
+      di HP. Sekalian benar secara makna: "30 hari" = 30 hari kalender, bukan 30 dokumen terakhir.
+      Uji: Laporan 30 hari menampilkan 17 Des; total Rp36.000, untung sama dengan jumlah kolom Untung
+      (Status Sah) di ekspor penjualan.
 - [ ] `useTodaySales` juga menelan error (`() => setSales([])`) → "Hari ini" bisa tampil Rp0 diam-diam.
 - [ ] Pertimbangkan alat "Hitung ulang dari transaksi" (pemilik): bangun ulang Terjual & ringkasan
       harian dari catatan penjualan, untuk data lama yang dicatat versi sebelumnya.

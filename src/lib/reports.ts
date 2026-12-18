@@ -2,12 +2,13 @@ import {
   collection,
   documentId,
   getFirestore,
-  limit,
   onSnapshot,
   orderBy,
   query,
+  where,
 } from '@react-native-firebase/firestore';
 import { useEffect, useState } from 'react';
+import { dayKey } from './sales';
 
 export type DailySummary = {
   day: string; // yyyy-mm-dd
@@ -18,8 +19,17 @@ export type DailySummary = {
   byMethod: Record<string, number>;
 };
 
+/** Kunci hari pertama jendela `days` hari terakhir (hari ini ikut dihitung). */
+function windowStart(days: number) {
+  const d = new Date();
+  d.setDate(d.getDate() - (days - 1));
+  return dayKey(d);
+}
+
 /**
- * Ringkasan harian terbaru (default 30 hari), terbaru dulu.
+ * Ringkasan harian `days` hari terakhir (default 30), terbaru dulu.
+ * Urutan naik + filter rentang ID memakai indeks bawaan Firestore; urutan turun pada ID
+ * butuh indeks komposit (build #25: failed-precondition), jadi dibalik di HP saja.
  * Gagal membaca → `error` diisi (JANGAN dianggap "tidak ada riwayat": total jadi salah tanpa peringatan).
  */
 export function useDailySummaries(bizId: string, days = 30) {
@@ -30,13 +40,13 @@ export function useDailySummaries(bizId: string, days = 30) {
       onSnapshot(
         query(
           collection(getFirestore(), `businesses/${bizId}/dailySummary`),
-          orderBy(documentId(), 'desc'),
-          limit(days),
+          where(documentId(), '>=', windowStart(days)),
+          orderBy(documentId()),
         ),
         (snap) => {
           setError(null);
           setRows(
-            snap.docs.map((d) => {
+            [...snap.docs].reverse().map((d) => {
               const x = d.data();
               return {
                 day: d.id,
