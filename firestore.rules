@@ -129,12 +129,17 @@ service cloud.firestore {
 
       // Dompet (laci tunai, bank, e-wallet, saldo server). Saldo = ringkasan jurnal (increment di batch yang sama).
       match /wallets/{walletId} {
+        // Saldo: angka bulat, boleh tersimpan sebagai desimal. increment() di Android SELALU desimal
+        // (900000000.0), jadi `is int` menolak semua perubahan saldo dari HP. Pecahan (1.5) tetap ditolak.
+        function wholeNumber(n) {
+          return n is number && n == math.floor(n);
+        }
         function validWallet(w) {
           return w.keys().hasOnly(['name', 'kind', 'payable', 'source', 'lowAt', 'balance', 'opened', 'active', 'order', 'createdAt'])
             && w.name is string && w.name.size() > 0 && w.name.size() <= 40
             && w.kind in ['cash', 'bank', 'ewallet', 'server']
             && w.payable is bool && w.opened is bool && w.active is bool
-            && w.balance is int
+            && wholeNumber(w.balance)
             && (!('source' in w) || w.source is bool)
             && (!('lowAt' in w) || (w.lowAt is int && w.lowAt >= 0))
             && (!('order' in w) || w.order is number);
@@ -143,7 +148,7 @@ service cloud.firestore {
         allow create: if isOwner(bizId) && validWallet(request.resource.data);
         // Pemilik mengatur dompet; kasir hanya ikut mengubah saldo lewat penjualan/batal.
         allow update: if (isOwner(bizId) && validWallet(request.resource.data))
-          || (isMember(bizId) && onlyChanges(['balance']) && request.resource.data.balance is int);
+          || (isMember(bizId) && onlyChanges(['balance']) && wholeNumber(request.resource.data.balance));
         allow delete: if false; // dompet tidak dihapus (mutasinya jejak), cukup dinonaktifkan
       }
 

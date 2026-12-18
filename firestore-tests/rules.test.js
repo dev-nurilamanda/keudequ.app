@@ -269,6 +269,14 @@ describe('Dompet & jurnal double entry', () => {
     b.set(doc(f, `${BIZ}/journal/0001766000000000_a`), jr(OWNER, [{ acc: 'w:dana', amt: 250000 }, { acc: 'equity', amt: -250000 }], { kind: 'opening', wallets: ['dana'] }));
     await assertSucceeds(b.commit());
   });
+  it('saldo hasil increment desimal dari Android (900000000.0) DITERIMA, pecahan ditolak', async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), `${BIZ}/wallets/cash`), wal({ name: 'Laci tunai', kind: 'cash', balance: 0.5, opened: false, order: 0 })));
+    // 0.5 + 0.5 = 1.0 tersimpan sebagai double — sama seperti FieldValue.increment(double) di Android
+    await assertSucceeds(updateDoc(doc(db(OWNER), `${BIZ}/wallets/cash`), { opened: true, balance: increment(0.5) }));
+    await assertSucceeds(updateDoc(doc(db(CASHIER), `${BIZ}/wallets/cash`), { balance: increment(12000) }));
+    await assertFails(updateDoc(doc(db(CASHIER), `${BIZ}/wallets/cash`), { balance: increment(0.25) }));
+  });
   it('izin sumber modal harus true/false', async () => {
     await assertSucceeds(setDoc(doc(db(OWNER), `${BIZ}/wallets/s1`), wal({ source: true })));
     await assertFails(setDoc(doc(db(OWNER), `${BIZ}/wallets/s2`), wal({ source: 'ya' })));

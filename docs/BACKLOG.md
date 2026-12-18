@@ -138,10 +138,13 @@ Draf: `docs/design/form-produk/1-form.png`, `2-kategori.png`, `3-sumber.png`.
       langsung tampil penuh (sebelumnya sempat sempit/terpotong lalu melompat).
 
 ## Temuan Nuril di Dompet (screenshot 19 Des) — diperbaiki build berikutnya
-- [ ] Given Laci tunai saldo awal belum diisi, When isi Rp1.000.000 lalu Simpan, Then tersimpan
-      (dulu: `permission-denied`). Penyebab yang dicurigai: dua update ke dokumen dompet yang sama dalam
-      satu batch (opened, lalu saldo). Emulator meloloskannya, server menolak; kini satu update saja,
-      sama seperti "Tambah dompet" yang terbukti jalan. Saldo Laci tunai → Rp1.000.000, mutasi "Saldo awal".
+- [ ] Given Laci tunai saldo awal belum diisi, When isi Rp900.000.000 lalu Simpan, Then tersimpan
+      (dulu: `permission-denied`, juga di build #37). **Penyebab terbukti:** `increment()` di
+      @react-native-firebase Android selalu `FieldValue.increment(double)`, jadi saldo jadi desimal
+      (900000000.0) dan rules `balance is int` menolak. Dugaan pertama (dua update satu batch) salah.
+      Rules kini `wholeNumber` (angka bulat, boleh tersimpan desimal). Uji emulator mereproduksi bug di
+      rules lama. **Dampak:** sejak build #35 setiap penjualan yang menyentuh dompet ikut ditolak
+      server ("Server menolak penjualan") — cek ulang penjualan sejak 18 Des.
 - [ ] Given kolom uang, When mengetik 100.000.000, Then semua digit terlihat (kotak melebar, dulu "L.000.000").
 - [ ] Given form dompet, Then label "Peringatan saldo tipis" + penjelasan; "Bisa untuk bayar pelanggan"
       menjelaskan cara mematikannya.
