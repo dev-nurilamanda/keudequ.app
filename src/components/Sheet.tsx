@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, type } from '../theme';
+import { useKeyboardOpen } from '../lib/useKeyboardOpen';
 import { RoundButton } from './RoundButton';
 
 type Props = {
@@ -38,6 +39,9 @@ export function Sheet(props: Props) {
 
 function SheetBody({ title, onClose, children, footer, overlay }: Props) {
   const insets = useSafeAreaInsets();
+  const kb = useKeyboardOpen();
+  // Keyboard terbuka: keyboard sudah menutupi area navigasi, jadi inset bawah tidak dipakai (tanpa celah).
+  const bottom = kb ? 10 : insets.bottom + 16;
   return (
     <KeyboardAvoidingView style={[styles.root, { paddingTop: insets.top }]} behavior="padding">
       <View style={styles.header}>
@@ -47,9 +51,9 @@ function SheetBody({ title, onClose, children, footer, overlay }: Props) {
       </View>
       <View style={styles.body}>{children}</View>
       {footer ? (
-        <View style={[styles.footer, { paddingBottom: insets.bottom + 16 }]}>{footer}</View>
+        <View style={[styles.footer, { paddingBottom: bottom }]}>{footer}</View>
       ) : (
-        <View style={{ height: insets.bottom }} />
+        <View style={{ height: kb ? 0 : insets.bottom }} />
       )}
       {overlay}
     </KeyboardAvoidingView>

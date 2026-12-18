@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, font, radius, type } from '../theme';
+import { useKeyboardOpen } from '../lib/useKeyboardOpen';
 import { RoundButton } from './RoundButton';
 
 type Props = {
@@ -23,6 +24,7 @@ type Props = {
  */
 export function PickSheet({ title, options, value, onPick, onClose, addPlaceholder, onAdd }: Props) {
   const insets = useSafeAreaInsets();
+  const kb = useKeyboardOpen();
   const [draft, setDraft] = useState('');
   const y = useRef(new Animated.Value(500)).current;
   useEffect(() => {
@@ -40,7 +42,7 @@ export function PickSheet({ title, options, value, onPick, onClose, addPlacehold
     // jadi lembar tetap di atas keyboard apa pun yang dilakukan layar di belakangnya.
     <KeyboardAvoidingView style={styles.root} behavior="padding">
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Tutup pilihan" />
-      <Animated.View style={[styles.panel, { paddingBottom: insets.bottom + 16, transform: [{ translateY: y }] }]}>
+      <Animated.View style={[styles.panel, { paddingBottom: kb ? 10 : insets.bottom + 16, transform: [{ translateY: y }] }]}>
         <View style={styles.header}>
           <Text style={[type.sheetTitle, styles.flex]} accessibilityRole="header">{title}</Text>
           <RoundButton name="close" label="Tutup" onPress={onClose} />

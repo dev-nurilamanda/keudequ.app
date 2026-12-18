@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius, type } from '../theme';
+import { useKeyboardOpen } from '../lib/useKeyboardOpen';
 import { RoundButton } from './RoundButton';
 
 /**
@@ -37,6 +38,7 @@ export function SheetModal({ visible, onClose, children }: { visible: boolean; o
 
 function Container({ onClose, children }: { onClose: () => void; children: ReactNode }) {
   const insets = useSafeAreaInsets();
+  const kb = useKeyboardOpen();
   const y = useRef(new Animated.Value(400)).current;
   useEffect(() => {
     Animated.spring(y, { toValue: 0, useNativeDriver: true, bounciness: 0, speed: 18 }).start();
@@ -46,7 +48,7 @@ function Container({ onClose, children }: { onClose: () => void; children: React
     <KeyboardAvoidingView style={styles.root} behavior="padding">
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Tutup" />
       <Animated.View
-        style={[styles.panel, { paddingBottom: insets.bottom + 16, marginTop: insets.top + 24, transform: [{ translateY: y }] }]}
+        style={[styles.panel, { paddingBottom: kb ? 10 : insets.bottom + 16, marginTop: insets.top + 24, transform: [{ translateY: y }] }]}
       >
         {children}
       </Animated.View>

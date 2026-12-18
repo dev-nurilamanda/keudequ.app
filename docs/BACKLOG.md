@@ -131,6 +131,12 @@ Draf: `docs/design/form-produk/1-form.png`, `2-kategori.png`, `3-sumber.png`.
 - Baris Satuan, pesan untung/rugi, Masih dijual, Hapus tetap seperti sekarang (tidak digambar di draf).
 - Menggantikan PickerMenu/placement.ts (bisa dihapus bila tidak dipakai lagi).
 
+## Temuan video Nuril build #35: form produk & keyboard — diperbaiki build #36
+- [ ] Given form Ubah produk, When ketuk Nama (keyboard naik), Then tombol "Simpan perubahan" menempel di atas
+      keyboard TANPA celah kosong (sebelumnya ada jarak ±inset navigasi + 16). Sama untuk lembar Dompet.
+- [ ] Given keyboard terbuka, When ketuk Kategori/Provider/Sumber modal, Then keyboard turun dulu, lembar pilih
+      langsung tampil penuh (sebelumnya sempat sempit/terpotong lalu melompat).
+
 ## Uji Android build #35 — Dompet (tab ke-5)
 Model: `wallets/{id}` (saldo = ringkasan jurnal) + `journal/{waktu_acak}` double entry, server menolak jurnal
 tidak seimbang & melarang ubah/hapus jurnal. Akun pembayaran lama → dompet ber-ID sama (Pengaturan → Akun

@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Keyboard, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Card, Divider } from '../components/Card';
 import { FormRow, MoneyInput } from '../components/FormRow';
 import { PickSheet } from '../components/PickSheet';
@@ -20,6 +20,7 @@ import {
   showProvider,
 } from '../lib/categories';
 import { formatRupiah, parseQty } from '../lib/format';
+import { afterKeyboardHides } from '../lib/useKeyboardOpen';
 import {
   addProduct,
   removeProduct,
@@ -131,10 +132,8 @@ export function ProductFormModal({ bizId, visible, product, allProducts, walletN
   const margin = price ? marginOf(input) : null;
   const loss = margin !== null && margin < 0;
 
-  const openMenu = (field: Field) => {
-    Keyboard.dismiss();
-    setMenu(field);
-  };
+  // Keyboard ditutup dulu, baru lembar dibuka: kalau bersamaan, lembar sempat sempit lalu melompat (video build #35).
+  const openMenu = (field: Field) => afterKeyboardHides(() => setMenu(field));
   const pickType = (t: ProductType) => {
     // Kategori ikut menyesuaikan selama masih kategori bawaan jenis sebelumnya.
     if (category === DEFAULT_CATEGORY_FOR[kind]) setCategory(DEFAULT_CATEGORY_FOR[t]);
