@@ -45,6 +45,21 @@ Setiap laporan bug menyertakan label build dari tab Pengaturan, mis. `v1.0.0 (bu
     pulsa & data (kata kunci pulsa/data/kuota/paket/perdana/voucher, atau bila sudah terisi); sakelar + Hapus
   - Keadaan kosong: gambar kartu daftar kosong + tombol tambah (bukan gambar toko)
 
+## Investigasi: angka tidak sinkron (ekspor Nuril, 18 Des)
+
+Penjualan `wQaBYN2Z` (17 Des 23.57 WIB = 16.57 UTC) ada di file ekspor, tapi tidak dihitung di
+"Terjual" produk maupun di Laporan 30 hari (Rp24.000 vs seharusnya Rp36.000).
+
+- [x] "Terjual" kurang 1 → **penjelasan terbukti**: penjualan itu dicatat build ≤ #13; penghitung `sold`
+      baru ada sejak build #14 (17.32 UTC). Dua penjualan sesudahnya terhitung benar (Terjual = 2).
+- [ ] Laporan 30 hari tidak memuat 17 Des, padahal build #13 juga menulis ringkasan harian.
+      Dugaan A: pembacaan riwayat gagal & disembunyikan kode (`() => setRows([])`) — **diperbaiki:
+      error kini tampil di Laporan, total tidak ditampilkan bila riwayat gagal dimuat**.
+      Dugaan B: dokumen ringkasan 17 Des memang tidak ada. Build berikutnya membedakan A dan B.
+- [ ] `useTodaySales` juga menelan error (`() => setSales([])`) → "Hari ini" bisa tampil Rp0 diam-diam.
+- [ ] Pertimbangkan alat "Hitung ulang dari transaksi" (pemilik): bangun ulang Terjual & ringkasan
+      harian dari catatan penjualan, untuk data lama yang dicatat versi sebelumnya.
+
 ## Ditunda (diputuskan Nuril)
 
 - [ ] P3 Pelunasan utang — uang masuk, BUKAN penjualan baru (pendapatan tidak dihitung dua kali)

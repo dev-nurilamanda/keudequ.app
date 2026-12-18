@@ -12,7 +12,7 @@ import { colors, font, radius, type } from '../theme';
 type Props = { bizId: string; todaySales: Sale[] | null; accounts: PaymentAccount[]; sync: SyncStatus };
 
 export function ReportsScreen({ bizId, todaySales, accounts, sync }: Props) {
-  const days = useDailySummaries(bizId, 30);
+  const { days, error } = useDailySummaries(bizId, 30);
   const sales = todaySales ?? [];
   const sum = summarize(sales); // hari ini dari data lokal: langsung benar walau offline
   const today = dayKey();
@@ -61,12 +61,22 @@ export function ReportsScreen({ bizId, todaySales, accounts, sync }: Props) {
         <Card>
           <View style={styles.row}>
             <Text style={[font(700, 15), styles.flex]}>Total</Text>
-            <View style={styles.right}>
-              <Text style={font(700, 15)}>{formatRupiah(sum30)}</Text>
-              <Text style={font(600, 12, colors.profit)}>untung {formatNumber(profit30)}</Text>
-            </View>
+            {/* Riwayat gagal dimuat → jangan tampilkan total yang hanya berisi hari ini. */}
+            {error ? (
+              <Text style={font(700, 15, colors.muted)}>—</Text>
+            ) : (
+              <View style={styles.right}>
+                <Text style={font(700, 15)}>{formatRupiah(sum30)}</Text>
+                <Text style={font(600, 12, colors.profit)}>untung {formatNumber(profit30)}</Text>
+              </View>
+            )}
           </View>
-          {!days ? (
+          {error ? (
+            <>
+              <Divider />
+              <Text style={[font(600, 14, colors.loss), styles.row]}>Riwayat gagal dimuat: {error}</Text>
+            </>
+          ) : !days ? (
             <ActivityIndicator style={{ padding: 16 }} color={colors.ink} />
           ) : past.length === 0 ? (
             <>

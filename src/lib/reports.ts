@@ -18,9 +18,13 @@ export type DailySummary = {
   byMethod: Record<string, number>;
 };
 
-/** Ringkasan harian terbaru (default 30 hari), terbaru dulu. */
+/**
+ * Ringkasan harian terbaru (default 30 hari), terbaru dulu.
+ * Gagal membaca → `error` diisi (JANGAN dianggap "tidak ada riwayat": total jadi salah tanpa peringatan).
+ */
 export function useDailySummaries(bizId: string, days = 30) {
   const [rows, setRows] = useState<DailySummary[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
   useEffect(
     () =>
       onSnapshot(
@@ -29,7 +33,8 @@ export function useDailySummaries(bizId: string, days = 30) {
           orderBy(documentId(), 'desc'),
           limit(days),
         ),
-        (snap) =>
+        (snap) => {
+          setError(null);
           setRows(
             snap.docs.map((d) => {
               const x = d.data();
@@ -41,12 +46,16 @@ export function useDailySummaries(bizId: string, days = 30) {
                 byMethod: (x.byMethod as DailySummary['byMethod']) ?? {},
               };
             }),
-          ),
-        () => setRows([]),
+          );
+        },
+        (e) => {
+          setRows(null);
+          setError(e.message);
+        },
       ),
     [bizId, days],
   );
-  return rows;
+  return { days: rows, error };
 }
 
 const DAY_FMT = new Intl.DateTimeFormat('id-ID', { weekday: 'short', day: 'numeric', month: 'short' });
