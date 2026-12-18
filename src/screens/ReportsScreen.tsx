@@ -4,7 +4,7 @@ import { Screen } from '../components/Screen';
 import { SyncBadge } from '../components/SyncBadge';
 import { formatNumber, formatRupiah } from '../lib/format';
 import { methodKey, paymentLabel, summarize, type PaymentAccount, type Sale } from '../lib/ledger';
-import { formatDay, useDailySummaries } from '../lib/reports';
+import { formatDay, formatShortDay, useDailySummaries, windowStart } from '../lib/reports';
 import { dayKey } from '../lib/sales';
 import type { SyncStatus } from '../lib/sync';
 import { colors, font, radius, type } from '../theme';
@@ -30,6 +30,12 @@ export function ReportsScreen({ bizId, todaySales, accounts, sync }: Props) {
   }
 
   const past = (days ?? []).filter((d) => d.day !== today);
+  // Hari ini ikut jadi baris (dari data lokal), supaya Total = jumlah semua baris yang terlihat.
+  const rows = [
+    ...(sum.count ? [{ day: today, total: sum.revenue, count: sum.count, profit: sum.profit }] : []),
+    ...past,
+  ];
+  const range = `${formatShortDay(windowStart(30))} – ${formatShortDay(today)}`;
   const sum30 = past.reduce((a, d) => a + d.total, sum.revenue);
   const profit30 = past.reduce((a, d) => a + d.profit, sum.profit);
 
@@ -57,7 +63,7 @@ export function ReportsScreen({ bizId, todaySales, accounts, sync }: Props) {
           ))}
         </Card>
 
-        <Text style={[type.section, styles.sectionTitle]}>30 hari terakhir</Text>
+        <Text style={[type.section, styles.sectionTitle]}>30 hari terakhir · {range}</Text>
         <Card>
           <View style={styles.row}>
             <Text style={[font(700, 15), styles.flex]}>Total</Text>
@@ -78,18 +84,18 @@ export function ReportsScreen({ bizId, todaySales, accounts, sync }: Props) {
             </>
           ) : !days ? (
             <ActivityIndicator style={{ padding: 16 }} color={colors.ink} />
-          ) : past.length === 0 ? (
+          ) : rows.length === 0 ? (
             <>
               <Divider />
-              <Text style={[type.caption, styles.row]}>Riwayat hari sebelumnya akan muncul di sini.</Text>
+              <Text style={[type.caption, styles.row]}>Belum ada penjualan dalam 30 hari ini.</Text>
             </>
           ) : (
-            past.map((d) => (
+            rows.map((d) => (
               <View key={d.day}>
                 <Divider />
                 <View style={styles.row}>
                   <View style={styles.flex}>
-                    <Text style={font(600, 15)}>{formatDay(d.day)}</Text>
+                    <Text style={font(600, 15)}>{d.day === today ? `Hari ini, ${formatDay(d.day)}` : formatDay(d.day)}</Text>
                     <Text style={type.tiny}>{d.count} transaksi</Text>
                   </View>
                   <View style={styles.right}>

@@ -20,7 +20,7 @@ export type DailySummary = {
 };
 
 /** Kunci hari pertama jendela `days` hari terakhir (hari ini ikut dihitung). */
-function windowStart(days: number) {
+export function windowStart(days: number) {
   const d = new Date();
   d.setDate(d.getDate() - (days - 1));
   return dayKey(d);
@@ -74,6 +74,14 @@ const DAY_FMT = new Intl.DateTimeFormat('id-ID', { weekday: 'short', day: 'numer
 export function formatDay(day: string) {
   const [y, m, d] = day.split('-').map(Number);
   return DAY_FMT.format(new Date(y, m - 1, d));
+}
+
+const SHORT_FMT = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short' });
+
+/** "2026-11-19" → "19 Nov" */
+export function formatShortDay(day: string) {
+  const [y, m, d] = day.split('-').map(Number);
+  return SHORT_FMT.format(new Date(y, m - 1, d));
 }
 
 const TIME_FMT = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit' });

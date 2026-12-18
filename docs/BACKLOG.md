@@ -68,6 +68,12 @@ Penjualan `wQaBYN2Z` (17 Des 23.57 WIB = 16.57 UTC) ada di file ekspor, tapi tid
 - [ ] Pertimbangkan alat "Hitung ulang dari transaksi" (pemilik): bangun ulang Terjual & ringkasan
       harian dari catatan penjualan, untuk data lama yang dicatat versi sebelumnya.
 
+## Temuan Laporan build #27 (Nuril, 18 Des)
+- [ ] "30 hari terakhir" membingungkan: Total Rp36.000 tapi baris yang terlihat hanya 17 Des Rp12.000
+      (hari ini tidak ikut jadi baris), dan rentang tanggalnya tidak disebut.
+      Perbaikan: judul "30 hari terakhir · 19 Nov – 18 Des"; baris "Hari ini, Jum 18 Des" ikut tampil.
+      Given 3 penjualan (17 & 18 Des), Then baris Hari ini Rp24.000 + 17 Des Rp12.000 = Total Rp36.000.
+
 ## Fitur berikutnya (urutan diskusi 18 Des)
 - [ ] **Hitung ulang dari transaksi** — dibuat, menunggu uji Nuril (build #27).
       Pengaturan → Data (baris hanya tampil untuk pemilik). Baca dari SERVER, hanya jalan bila semua data
