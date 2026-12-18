@@ -118,6 +118,18 @@ Draf: `docs/design/produk-pill/produk-pill-atas.png`, `produk-pill-bawah.png`.
 - Judul kolom "Nama | Modal | Jual | Untung" dihapus.
 - Terbuka: pill harga hitam (draf) atau abu-abu; sekalian rapikan spasi ganda di nama produk saat disimpan.
 
+## Desain form Tambah/Ubah produk — DISETUJUI Nuril, BELUM dikerjakan (tunggu instruksi)
+Masalah: dropdown melayang sempit (64% lebar, maks 5 baris, menutupi form, input "baru" berdesakan).
+Draf: `docs/design/form-produk/1-form.png`, `2-kategori.png`, `3-sumber.png`.
+- Jenis: bukan dropdown → tombol pilih langsung Barang | Digital | Jasa (ikon cube/flash/construct),
+  aktif hitam, wadah #F1F3F4, di dalam kartu di bawah label "Jenis".
+- Kategori & Sumber modal: baris tetap (nilai + chevron), ketuk → lembar dari bawah (BottomSheet yang ada:
+  latar #F1F3F4, radius atas 36, judul "Pilih kategori"/"Pilih sumber modal", tombol ✕, area gelap menutup).
+  Isi: kartu putih berisi pill (wrap) semua pilihan, terpilih hitam + ✓; di bawahnya input "Kategori baru"/
+  "Sumber baru" + tombol + hitam; keterangan kecil. Pilihan baru langsung terpilih. Lembar naik bersama keyboard.
+- Baris Satuan, pesan untung/rugi, Masih dijual, Hapus tetap seperti sekarang (tidak digambar di draf).
+- Menggantikan PickerMenu/placement.ts (bisa dihapus bila tidak dipakai lagi).
+
 ## Fitur berikutnya (urutan diskusi 18 Des)
 - [~] **Hitung ulang dari transaksi** — DISEMBUNYIKAN (keputusan 18 Des): tidak berguna setelah Nuril mulai
       dengan data bersih. Kode `src/lib/recount*.ts` + `RecountSheet.tsx` disimpan sebagai cadangan.
