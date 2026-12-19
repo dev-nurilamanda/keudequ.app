@@ -252,6 +252,12 @@ Draf: `docs/design/laporan-periode/laporan-periode.png` (ukuran huruf baru).
 - Rumus wajib saat Transfer/Tarik tunai ada: pendapatan = admin saja, nominal titipan masuk mutasi Dompet,
   bukan Pendapatan (jurnal harus seimbang; perubahan total semua dompet = untung).
 
+## Ditunda: jeda cold start ±1,4 detik (Nuril, 20 Des — dicatat, belum dikerjakan)
+Video 42114 (build #42): ikon ditekan → ±1,4 dtk layar gelap polos → animasi logo. Bukan timer kita: Android
+memuat Hermes/JS, Firebase, font. Arah bila dikejar: ukur dulu (log waktu tiap tahap), tunda modul yang tak
+dipakai layar pertama, periksa ukuran bundle. Splash bawaan berlogo ditolak dulu (Android 12+ memotong jadi
+lingkaran → logo melompat saat Intro mulai).
+
 ## Peta jalan fitur (dicatat atas instruksi Nuril, 18 Des) — urutan = ketergantungan
 Prinsip: **satu angka satu sumber**. Setiap uang bergerak dicatat sebagai jurnal double entry; aplikasi MENOLAK
 jurnal tidak seimbang (debit = kredit). Saldo dompet = jumlah mutasinya, tidak pernah diketik terpisah.
