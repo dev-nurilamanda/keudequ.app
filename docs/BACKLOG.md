@@ -299,6 +299,10 @@ jurnal tidak seimbang (debit = kredit). Saldo dompet = jumlah mutasinya, tidak p
          (bank↔e-wallet) = ingat biaya terakhir untuk pasangan yang sama. Tarif e-wallet TIDAK ditulis di kode.
        - "Tukar saldo" (tanpa tunai, mis. GoPay → DANA kita → BRI pelanggan) TIDAK dibuat: Nuril tidak menerimanya
          (juga melindungi rekening dari dana tak jelas).
+       - Batas kotak uang naik dari 9 ke 10 digit (maks Rp9.999.999.999), keputusan Nuril 19 Des; berlaku untuk
+         SEMUA MoneyInput, dikerjakan bersama build Transfer. Lebar "9.999.999.999" = 58 + 13×11,5 = 207,5 dp (< 220).
+         GWT: Given kotak Nominal kosong, When ketik 99999999999 (11 digit), Then tampil 9.999.999.999 utuh,
+         digit ke-11 diabaikan, tidak terpotong di layar 393 dp.
 5. [ ] **Tutup buku & rekap kas**: uang menurut aplikasi vs uang dihitung di laci/rekening → selisih dicatat.
 6. [ ] **Laporan** terakhir — pakai desain "Laporan per periode" di atas, isi bawah "Hari ini" = posisi dompet.
 
