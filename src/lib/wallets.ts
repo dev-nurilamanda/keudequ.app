@@ -58,10 +58,10 @@ export const KIND_LABEL: Record<WalletKind, string> = {
 };
 
 export const KIND_HINT: Record<WalletKind, string> = {
-  cash: 'Uang fisik di konter',
-  bank: 'Rekening bank',
+  cash: 'Tunai',
+  bank: 'Bank',
   ewallet: 'E-wallet',
-  server: 'Saldo server pulsa',
+  server: 'Server pulsa',
 };
 
 export const wacc = (walletId: string) => `w:${walletId}`;

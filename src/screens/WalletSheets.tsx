@@ -4,6 +4,7 @@ import { Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'rea
 import { BottomSheet } from '../components/BottomSheet';
 import { Card, Divider } from '../components/Card';
 import { FormRow, MoneyInput } from '../components/FormRow';
+import { InfoLabel } from '../components/InfoTip';
 import { PillButton } from '../components/PillButton';
 import { formatNumber, formatRupiah } from '../lib/format';
 import { addWallet, deleteWallet, moveBalance, setOpening, updateWallet } from '../lib/walletStore';
@@ -129,23 +130,19 @@ export function WalletFormSheet({
         {wallet ? null : (
           <>
             <Divider />
-            <FormRow label="Saldo awal" hint="Uang yang ada sekarang">
+            <FormRow label="Saldo awal" info="Uang yang ada di dompet ini sekarang. Dicatat sebagai modal masuk, bukan pendapatan.">
               <MoneyInput value={opening} onChangeText={setOpeningAmt} accessibilityLabel="Saldo awal" />
             </FormRow>
           </>
         )}
         <Divider />
-        <FormRow label="Peringatan saldo tipis" hint="Saldo di bawah angka ini ditandai merah. Kosongkan bila tak perlu">
+        <FormRow label="Batas saldo tipis" info="Saldo di bawah angka ini ditandai merah, tanda perlu top-up.">
           <MoneyInput value={lowAt} onChangeText={setLowAt} accessibilityLabel="Batas saldo menipis" />
         </FormRow>
         <Divider />
         <ToggleRow
-          title="Bisa untuk bayar pelanggan"
-          hint={
-            isCash
-              ? 'Tunai selalu bisa dipakai'
-              : 'Pelanggan bisa membayar ke dompet ini (muncul di Pembayaran). Matikan bila tidak dipakai menerima uang'
-          }
+          title="Terima pembayaran"
+          info={isCash ? undefined : 'Muncul sebagai cara bayar saat menjual.'}
           value={isCash ? true : payable}
           onChange={isCash ? undefined : setPayable}
         />
@@ -153,8 +150,8 @@ export function WalletFormSheet({
           <>
             <Divider />
             <ToggleRow
-              title="Bisa jadi sumber modal"
-              hint="Muncul di pilihan Sumber modal produk. Modal yang terjual dipotong dari saldo dompet ini"
+              title="Sumber modal"
+              info="Bisa dipilih sebagai sumber modal produk. Modal yang terjual dipotong dari saldo dompet ini."
               value={source}
               onChange={setSource}
             />
@@ -165,7 +162,7 @@ export function WalletFormSheet({
             <Divider />
             <ToggleRow
               title="Aktif"
-              hint="Dompet nonaktif disembunyikan; mutasinya tetap tersimpan"
+              info="Dompet nonaktif disembunyikan. Riwayatnya tetap ada."
               value={active}
               onChange={setActive}
             />
@@ -174,18 +171,9 @@ export function WalletFormSheet({
       </Card>
       {needMove && cur ? (
         <Card>
-          <PillPick label={`Saldo ${formatRupiah(cur.balance)} pindahkan ke`} wallets={targets} value={moveTo} onChange={setMoveTo} />
+          <PillPick label={`Pindahkan sisa ${formatRupiah(cur.balance)} ke`} wallets={targets} value={moveTo} onChange={setMoveTo} />
         </Card>
       ) : null}
-      <Text style={[type.caption, styles.note]}>
-        {needMove && cur
-          ? `${cur.name} masih ${cur.balance > 0 ? 'berisi' : 'minus'} ${formatRupiah(Math.abs(cur.balance))}. Saldonya dipindah dulu (dicatat sebagai pindah saldo), baru dinonaktifkan, supaya Total tetap sesuai uang yang ada.`
-          : wallet
-          ? 'Saldo tidak diubah di sini. Saldo hanya berubah lewat mutasi (penjualan, pindah saldo).'
-          : amount
-            ? `Saldo awal ${formatRupiah(amount)} dicatat sebagai modal masuk, bukan pendapatan.`
-            : 'Saldo awal dicatat sekali sebagai modal masuk, bukan pendapatan.'}
-      </Text>
       {cur && !isCash ? (
         <PillButton
           title={busy ? 'Memeriksa…' : 'Hapus dompet'}
@@ -195,11 +183,11 @@ export function WalletFormSheet({
             if (cur.balance !== 0)
               return Alert.alert(
                 'Belum bisa dihapus',
-                `Saldo ${cur.name} masih ${formatRupiah(cur.balance)}. Pindahkan saldonya dulu, atau nonaktifkan dompet ini.`,
+                `Saldo ${cur.name} masih ${formatRupiah(cur.balance)}. Pindahkan dulu, atau nonaktifkan.`,
               );
             Alert.alert(
               `Hapus ${cur.name}?`,
-              'Hanya dompet yang belum pernah punya mutasi yang bisa dihapus. Butuh sinyal untuk memeriksanya.',
+              'Hanya bisa bila dompet ini belum punya mutasi. Butuh sinyal.',
               [
                 { text: 'Batal', style: 'cancel' },
                 {
@@ -213,7 +201,7 @@ export function WalletFormSheet({
                         if (r === 'deleted') return onClose();
                         Alert.alert(
                           'Tidak bisa dihapus',
-                          `${cur.name} sudah punya mutasi. Menghapusnya membuat riwayat itu kehilangan dompetnya. Nonaktifkan saja: dompet disembunyikan, riwayatnya tetap utuh.`,
+                          `${cur.name} sudah punya mutasi. Nonaktifkan saja, riwayatnya tetap ada.`,
                         );
                       })
                       .catch((e: Error) => {
@@ -231,12 +219,11 @@ export function WalletFormSheet({
   );
 }
 
-function ToggleRow({ title, hint, value, onChange }: { title: string; hint: string; value: boolean; onChange?: (v: boolean) => void }) {
+function ToggleRow({ title, info, value, onChange }: { title: string; info?: string; value: boolean; onChange?: (v: boolean) => void }) {
   return (
     <View style={styles.toggle}>
       <View style={styles.flex}>
-        <Text style={font(600, 15)}>{title}</Text>
-        <Text style={font(500, 12, colors.muted)}>{hint}</Text>
+        <InfoLabel label={title} info={info} />
       </View>
       <Switch
         value={value}
@@ -266,18 +253,14 @@ export function OpeningSheet({ visible, bizId, uid, wallet, onClose }: { visible
     <BottomSheet
       visible={visible}
       title={`Saldo awal ${wallet?.name ?? ''}`}
-      subtitle="Hitung uangnya sekarang, lalu isi di sini. Hanya sekali."
       onClose={onClose}
       footer={<PillButton title="Simpan saldo awal" onPress={save} />}
     >
       <Card>
-        <FormRow label="Saldo sekarang">
+        <FormRow label="Saldo sekarang" info="Hitung uangnya sekarang lalu isi sekali. Dicatat sebagai modal masuk, bukan pendapatan.">
           <MoneyInput value={amt} onChangeText={setAmt} accessibilityLabel="Saldo awal" autoFocus />
         </FormRow>
       </Card>
-      <Text style={[type.caption, styles.note]}>
-        {n ? `${formatRupiah(n)} dicatat sebagai modal masuk, bukan pendapatan.` : 'Boleh 0 bila dompet memang kosong.'}
-      </Text>
     </BottomSheet>
   );
 }
@@ -326,11 +309,8 @@ export function MoveSheet({
     onDone(`${formatRupiah(a)} dipindah dari ${fw.name} ke ${tw.name}`);
   };
 
-  const explain =
-    fw && tw && a
-      ? `${fw.name} −${formatNumber(a + f)} → ${tw.name} +${formatNumber(a)}.` +
-        (f ? ` Biaya admin ${formatNumber(f)} dicatat sebagai beban.` : ' Total uang tidak berubah, jadi bukan pendapatan.')
-      : 'Pindah saldo bukan pendapatan: uangmu hanya pindah tempat. Contoh: setor laci ke BSI, top-up Digipos.';
+  // Pratinjau angka saja; konsepnya ada di balik ⓘ.
+  const preview = fw && tw && a ? `${fw.name} −${formatNumber(a + f)}  →  ${tw.name} +${formatNumber(a)}` : '';
 
   return (
     <BottomSheet visible={visible} title="Pindah saldo" onClose={onClose} footer={<PillButton title="Pindahkan" onPress={save} />}>
@@ -339,15 +319,15 @@ export function MoveSheet({
         <Divider />
         <PillPick label="Ke" wallets={list.filter((w) => w.id !== from)} value={to} onChange={setTo} />
         <Divider />
-        <FormRow label="Jumlah">
+        <FormRow label="Jumlah" info="Pindah saldo bukan pendapatan: uangmu hanya pindah tempat. Contoh: setor laci ke BSI, top-up Digipos.">
           <MoneyInput value={amt} onChangeText={setAmt} accessibilityLabel="Jumlah" />
         </FormRow>
         <Divider />
-        <FormRow label="Biaya admin bank" hint="Boleh kosong">
+        <FormRow label="Biaya admin" info="Dipotong dari dompet asal dan dicatat sebagai beban.">
           <MoneyInput value={fee} onChangeText={setFee} accessibilityLabel="Biaya admin bank" />
         </FormRow>
       </Card>
-      <Text style={[type.caption, styles.note]}>{explain}</Text>
+      {preview ? <Text style={[type.caption, styles.note]}>{preview}</Text> : null}
     </BottomSheet>
   );
 }

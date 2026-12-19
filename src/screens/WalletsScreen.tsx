@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { InfoLabel } from '../components/InfoTip';
 import { Card, Divider } from '../components/Card';
 import { PillButton } from '../components/PillButton';
 import { RoundButton } from '../components/RoundButton';
@@ -121,24 +122,22 @@ export function WalletsScreen({ bizId, uid, isOwner, wallets, error, sync }: Pro
           <>
             <View style={styles.hero}>
               <View style={styles.heroTop}>
-                <Text style={font(500, 14, '#FFFFFF')}>Total uang di semua dompet</Text>
+                <Text style={font(500, 14, '#FFFFFF')}>Total uang</Text>
                 <Text style={font(500, 12.5, colors.heroMuted)}>{active.length} dompet</Text>
               </View>
               <Text style={[font(800, 28, '#FFFFFF'), styles.tight]} numberOfLines={1} adjustsFontSizeToFit>
                 {formatRupiah(totalBalance(list))}
               </Text>
-              <Text style={font(500, 12.5, colors.heroMuted)}>Laci tunai + rekening + saldo server</Text>
             </View>
 
             {active.some((w) => !w.opened) && isOwner ? (
               <Text style={[font(500, 13, colors.debt), styles.pad]}>
-                Ada dompet yang saldo awalnya belum diisi. Ketuk dompetnya, lalu isi saldo awal supaya totalnya benar.
+                Ada saldo awal yang belum diisi, jadi Total belum lengkap.
               </Text>
             ) : null}
 
             <View style={styles.sectionRow}>
               <Text style={type.section}>Dompet</Text>
-              <Text style={font(500, 12.5, colors.muted)}>ketuk untuk lihat mutasi</Text>
             </View>
             {active.length ? (
               <Card>
@@ -175,7 +174,7 @@ export function WalletsScreen({ bizId, uid, isOwner, wallets, error, sync }: Pro
                 <ActionButton icon="add" title="Tambah dompet" onPress={() => setSheet({ kind: 'add' })} />
               </View>
             ) : (
-              <Text style={[type.caption, styles.center]}>Hanya pemilik yang bisa mengatur dompet.</Text>
+              <Text style={[type.caption, styles.center]}>Hanya pemilik yang bisa mengubah dompet.</Text>
             )}
           </>
         )}
@@ -269,17 +268,16 @@ function WalletDetail({
           </Text>
           <Text style={font(500, 12.5, colors.heroMuted)}>
             {KIND_HINT[w.kind]}
-            {w.payable || w.kind === 'cash' ? ' · bisa untuk bayar pelanggan' : ''}
             {w.lowAt ? ` · batas tipis ${formatNumber(w.lowAt)}` : ''}
           </Text>
         </View>
 
         {!w.opened && isOwner ? (
           <Card style={styles.openCard}>
-            <Text style={font(600, 15)}>Saldo awal belum diisi</Text>
-            <Text style={font(500, 13, colors.muted)}>
-              Hitung uang di {w.name} sekarang lalu isi sekali. Tanpa ini, saldo hanya berisi mutasi sejak Dompet dipakai.
-            </Text>
+            <InfoLabel
+              label="Saldo awal belum diisi"
+              info={`Hitung uang di ${w.name} sekarang lalu isi sekali. Tanpa ini, saldo hanya berisi mutasi sejak Dompet dipakai.`}
+            />
             <PillButton title="Isi saldo awal" variant="dark" onPress={onOpening} />
           </Card>
         ) : null}
@@ -291,7 +289,7 @@ function WalletDetail({
         ) : !rows ? (
           <ActivityIndicator style={styles.loading} color={colors.ink} />
         ) : rows.length === 0 ? (
-          <Text style={[type.caption, styles.center]}>Belum ada mutasi 60 hari terakhir.</Text>
+          <Text style={[type.caption, styles.center]}>Belum ada mutasi.</Text>
         ) : (
           groups.map((g) => (
             <View key={g.day} style={styles.group}>

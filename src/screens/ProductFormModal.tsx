@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Card, Divider } from '../components/Card';
 import { FormRow, MoneyInput } from '../components/FormRow';
+import { InfoLabel } from '../components/InfoTip';
 import { PickSheet } from '../components/PickSheet';
 import { PickerRow } from '../components/Picker';
 import { PillButton } from '../components/PillButton';
@@ -11,7 +12,6 @@ import {
   DEFAULT_CATEGORY_FOR,
   DEFAULT_PROVIDERS,
   DEFAULT_SOURCES,
-  TYPE_HINT,
   TYPE_LABEL,
   marginOf,
   mergeCategories,
@@ -164,7 +164,7 @@ export function ProductFormModal({ bizId, visible, product, allProducts, walletN
     if (!product) return;
     Alert.alert(
       `Hapus "${product.name}"?`,
-      'Produk hilang dari daftar. Riwayat penjualannya tetap ada.\n\nKalau hanya berhenti menjual, cukup matikan "Masih dijual".',
+      'Riwayat penjualannya tetap ada. Kalau hanya berhenti menjual, matikan "Masih dijual".',
       [
         { text: 'Batal', style: 'cancel' },
         {
@@ -217,7 +217,11 @@ export function ProductFormModal({ bizId, visible, product, allProducts, walletN
             </View>
             <Divider />
             <View style={styles.typeBlock}>
-              <Text style={font(500, 16)}>Jenis</Text>
+              <InfoLabel
+                label="Jenis"
+                style={font(500, 16)}
+                info="Barang: punya stok (casing, charger). Digital: pulsa, kuota, token, saldo e-wallet, tanpa stok. Jasa: servis, tanpa stok."
+              />
               <View style={styles.typeWrap} accessibilityRole="radiogroup">
                 {TYPES.map((t) => {
                   const on = t === kind;
@@ -258,10 +262,9 @@ export function ProductFormModal({ bizId, visible, product, allProducts, walletN
               onPress={() => openMenu('source')}
             />
           </Card>
-          <Text style={styles.hint}>{TYPE_HINT[kind]}</Text>
 
           <Card>
-            <FormRow label="Modal" hint={cost ? undefined : 'Boleh kosong, bisa diisi saat menjual'}>
+            <FormRow label="Modal" info="Harga beli per produk. Boleh dikosongkan dan diisi saat menjual.">
               <MoneyInput value={cost} onChangeText={setCost} accessibilityLabel="Modal" />
             </FormRow>
             <Divider />
@@ -284,7 +287,7 @@ export function ProductFormModal({ bizId, visible, product, allProducts, walletN
                   />
                 </FormRow>
                 <Divider />
-                <FormRow label="Satuan" hint="Boleh kosong">
+                <FormRow label="Satuan">
                   <TextInput
                     value={unit}
                     onChangeText={setUnit}
@@ -305,13 +308,7 @@ export function ProductFormModal({ bizId, visible, product, allProducts, walletN
                 <Text style={font(600, 14, loss ? LOSS : colors.profit)}>{loss ? 'Rugi per produk' : 'Untung per produk'}</Text>
                 <Text style={font(800, 24, loss ? LOSS : colors.profit)}>{formatRupiah(Math.abs(margin))}</Text>
               </View>
-              <Text style={font(500, 13, loss ? LOSS : colors.profit)}>
-                {loss
-                  ? 'Harga jual di bawah modal. Tetap bisa disimpan kalau memang disengaja.'
-                  : product
-                    ? 'Harga baru hanya berlaku untuk transaksi berikutnya.'
-                    : 'Dihitung otomatis setiap kali produk ini terjual.'}
-              </Text>
+              {loss ? <Text style={font(500, 13, LOSS)}>Harga jual di bawah modal.</Text> : null}
             </View>
           ) : null}
 
@@ -319,10 +316,11 @@ export function ProductFormModal({ bizId, visible, product, allProducts, walletN
             <>
               <Card style={styles.toggle}>
                 <View style={styles.flex}>
-                  <Text style={font(700, 16)}>Masih dijual</Text>
-                  <Text style={font(500, 13, colors.muted)}>
-                    Kalau dimatikan, produk hilang dari pilihan transaksi. Catatan lamanya tetap ada.
-                  </Text>
+                  <InfoLabel
+                    label="Masih dijual"
+                    style={font(700, 16)}
+                    info="Dimatikan: produk tidak muncul saat menjual. Riwayat penjualannya tetap ada."
+                  />
                 </View>
                 <Switch
                   value={active}
@@ -355,7 +353,6 @@ const styles = StyleSheet.create({
   typeOn: { backgroundColor: colors.ink },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, minHeight: 56 },
   nameInput: { flex: 1, textAlign: 'right', paddingVertical: 12 },
-  hint: { ...font(500, 12.5, colors.muted), marginLeft: 18, marginTop: -6 },
   smallField: {
     width: 132,
     height: 44,

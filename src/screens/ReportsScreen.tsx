@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { InfoLabel } from '../components/InfoTip';
 import { Card, Divider } from '../components/Card';
 import { Screen } from '../components/Screen';
 import { SyncBadge } from '../components/SyncBadge';
@@ -90,7 +91,9 @@ export function ReportsScreen({ bizId, todaySales, accounts, sync, onOpenDay }: 
         <Text style={[type.section, styles.sectionTitle]}>{title}</Text>
         <Card>
           <View style={styles.row}>
-            <Text style={[font(600, 14), styles.flex]}>Total</Text>
+            <View style={styles.flex}>
+              <InfoLabel label="Total" style={font(600, 14)} info="Transaksi yang dibatalkan tidak dihitung." />
+            </View>
             {/* Riwayat gagal dimuat → jangan tampilkan total yang hanya berisi hari ini. */}
             {error || !days ? (
               <Text style={font(700, 14, colors.muted)}>—</Text>
@@ -111,7 +114,7 @@ export function ReportsScreen({ bizId, todaySales, accounts, sync, onOpenDay }: 
           ) : rows.length === 0 ? (
             <>
               <Divider />
-              <Text style={[type.caption, styles.row]}>Belum ada penjualan. Setiap hari berjualan akan muncul di sini.</Text>
+              <Text style={[type.caption, styles.row]}>Belum ada penjualan.</Text>
             </>
           ) : (
             rows.map((d) => (
@@ -142,7 +145,6 @@ export function ReportsScreen({ bizId, todaySales, accounts, sync, onOpenDay }: 
             ))
           )}
         </Card>
-        <Text style={[type.tiny, styles.foot]}>Transaksi yang dibatalkan tidak dihitung.</Text>
       </ScrollView>
     </Screen>
   );
@@ -168,5 +170,4 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   right: { alignItems: 'flex-end' },
   pressed: { backgroundColor: colors.field },
-  foot: { textAlign: 'center', marginTop: 8 },
 });

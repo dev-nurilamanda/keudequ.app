@@ -1,15 +1,17 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { formatNumber } from '../lib/format';
+import { InfoLabel } from './InfoTip';
 import { colors, font } from '../theme';
 
-/** Baris isian di dalam kartu: label kiri, kontrol kanan (desain sheet "Jumlah / Modal satuan"). */
-export function FormRow({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+/** Baris isian di dalam kartu: label kiri (+ ⓘ bila perlu penjelasan), kontrol kanan. */
+export function FormRow({ label, info, sub, children }: { label: string; info?: string; sub?: string; children: ReactNode }) {
   return (
     <View style={styles.row}>
       <View style={styles.flex}>
-        <Text style={font(600, 15)}>{label}</Text>
-        {hint ? <Text style={font(500, 12, colors.muted)}>{hint}</Text> : null}
+        <InfoLabel label={label} info={info} />
+        {/* sub = data singkat (mis. "Stok 12"), bukan kalimat penjelas — penjelasan masuk ⓘ */}
+        {sub ? <Text style={font(500, 12, colors.muted)}>{sub}</Text> : null}
       </View>
       {children}
     </View>

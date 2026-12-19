@@ -84,7 +84,7 @@ export function ItemPanel({ product, line, otherTotal, onAdd, onPayNow, onRemove
       <Card>
         <FormRow
           label="Jumlah"
-          hint={tracksStock(product) ? `Stok ${stock}${product.unit ? ` ${product.unit}` : ''}` : undefined}
+          sub={tracksStock(product) ? `Stok ${stock}${product.unit ? ` ${product.unit}` : ''}` : undefined}
         >
           <Stepper value={qty} onChange={setQty} />
         </FormRow>

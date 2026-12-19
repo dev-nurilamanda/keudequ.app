@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import { BottomSheet } from '../components/BottomSheet';
+import { InfoLabel } from '../components/InfoTip';
 import { Card } from '../components/Card';
 import { PillButton } from '../components/PillButton';
 import { SegmentedControl } from '../components/SegmentedControl';
@@ -38,22 +39,19 @@ export function ExportSheet({ visible, business, onClose }: { visible: boolean; 
 
   return (
     <BottomSheet visible={visible} title="Ekspor data" onClose={onClose}>
-      <Text style={[type.caption, styles.indent]}>
-        Simpan salinan catatanmu sebagai file CSV. Bisa dikirim ke WhatsApp, Google Drive, atau email, dan dibuka di
-        Excel atau Google Sheets.
-      </Text>
-
-      <Text style={[type.section, styles.indent]}>Penjualan</Text>
+      <View style={styles.indent}>
+        <InfoLabel
+          label="Penjualan"
+          style={type.section}
+          info={'File CSV, bisa dibuka di Excel atau Google Sheets. Satu baris per barang; transaksi batal ikut dengan Status "Batal", jadi saring Status = "Sah" saat menjumlah.'}
+        />
+      </View>
       <Card style={styles.card}>
         <SegmentedControl
           options={PERIODS.map((p) => ({ value: p, label: PERIOD_LABEL[p] }))}
           value={period}
           onChange={setPeriod}
         />
-        <Text style={type.caption}>
-          Satu baris per barang. Transaksi yang dibatalkan ikut dengan status "Batal"; saring kolom Status = "Sah" saat
-          menjumlah.
-        </Text>
         <PillButton
           title={busy === 'sales' ? 'Menyiapkan…' : `Ekspor penjualan (${PERIOD_LABEL[period].toLowerCase()})`}
           onPress={() => run('sales')}
@@ -63,7 +61,6 @@ export function ExportSheet({ visible, business, onClose }: { visible: boolean; 
 
       <Text style={[type.section, styles.indent]}>Produk</Text>
       <Card style={styles.card}>
-        <Text style={type.caption}>Nama, jenis, kategori, sumber modal, harga, modal, stok, dan jumlah terjual.</Text>
         <PillButton
           title={busy === 'products' ? 'Menyiapkan…' : 'Ekspor produk'}
           variant="dark"

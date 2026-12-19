@@ -106,7 +106,6 @@ export function PickProductScreen(props: Props) {
         <View style={styles.pad}>
           <Card style={styles.empty}>
             <Text style={font(700, 15)}>Belum ada produk</Text>
-            <Text style={type.caption}>Tambahkan dulu pulsa, aksesoris, atau jasa servis yang kamu jual.</Text>
             <PillButton title="Ke halaman Produk" variant="dark" onPress={onGoToProducts} />
           </Card>
         </View>

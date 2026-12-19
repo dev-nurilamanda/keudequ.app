@@ -29,10 +29,8 @@ export function SettingsScreen({ user, business, buildLabel, sync }: Props) {
 
   const confirmSignOut = () => {
     // Data yang belum terkirim tetap aman di HP, tapi pengguna perlu tahu.
-    const extra = pending
-      ? `\n\nAda ${pending} data yang belum terkirim. Data itu akan terkirim saat kamu login lagi dengan akun yang sama di HP ini.`
-      : '';
-    Alert.alert('Keluar dari KeudeQu?', `Kamu bisa masuk lagi kapan saja dengan akun Google.${extra}`, [
+    const extra = pending ? `${pending} data belum terkirim. Terkirim saat kamu masuk lagi di HP ini.` : undefined;
+    Alert.alert('Keluar dari KeudeQu?', extra, [
       { text: 'Batal', style: 'cancel' },
       { text: 'Keluar', style: 'destructive', onPress: () => signOut() },
     ]);

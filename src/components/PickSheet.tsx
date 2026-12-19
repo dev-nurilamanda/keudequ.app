@@ -88,7 +88,6 @@ export function PickSheet({ title, options, value, onPick, onClose, addPlacehold
                 <Ionicons name="add" size={26} color="#FFFFFF" />
               </Pressable>
             </View>
-            <Text style={[type.caption, styles.hint]}>Ketuk untuk memilih. {addPlaceholder} langsung terpilih.</Text>
           </>
         ) : null}
       </Animated.View>
@@ -118,5 +117,4 @@ const styles = StyleSheet.create({
   addRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   addInput: { flex: 1, height: 52, borderRadius: 26, backgroundColor: colors.card, paddingHorizontal: 18, paddingVertical: 0 },
   addButton: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
-  hint: { paddingHorizontal: 6 },
 });

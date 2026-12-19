@@ -29,7 +29,6 @@ export function BusinessNameSheet({ visible, business, onClose }: { visible: boo
       <View style={styles.body}>
         <TextField
           label="Nama usaha"
-          hint="Tampil di aplikasi; nanti juga di struk."
           value={name}
           onChangeText={setName}
           maxLength={60}

@@ -81,7 +81,7 @@ export function CheckoutPanel({ cart, accounts, onEditLine, onSave, onClose }: P
                   {l.qty > 1 ? ` ×${l.qty}` : ''}
                 </Text>
                 <Text style={font(500, 12, colors.muted)}>
-                  modal {formatNumber(l.cost)} · jual {formatNumber(l.price)} · ketuk untuk ubah
+                  modal {formatNumber(l.cost)} · jual {formatNumber(l.price)}
                 </Text>
               </View>
               <Text style={font(700, 14)}>{formatNumber(l.price * l.qty)}</Text>
@@ -99,15 +99,10 @@ export function CheckoutPanel({ cart, accounts, onEditLine, onSave, onClose }: P
         value={method}
         onChange={setMethod}
       />
-      {accounts.length === 0 ? (
-        <Text style={[font(500, 12, colors.muted), styles.hint]}>
-          Terima lewat bank atau e-wallet? Tambahkan dompetnya di tab Dompet, lalu nyalakan "Bisa untuk bayar pelanggan".
-        </Text>
-      ) : null}
 
       {method === 'cash' ? (
         <Card>
-          <FormRow label="Uang diterima" hint="Boleh kosong">
+          <FormRow label="Uang diterima">
             <MoneyInput value={paid} onChangeText={setPaid} accessibilityLabel="Uang diterima" />
           </FormRow>
           <View style={styles.quick}>
@@ -140,7 +135,7 @@ export function CheckoutPanel({ cart, accounts, onEditLine, onSave, onClose }: P
         />
       ) : null}
 
-      <TextField label="Catatan" placeholder="Boleh kosong" value={note} onChangeText={setNote} maxLength={200} />
+      <TextField label="Catatan" placeholder="Opsional" value={note} onChangeText={setNote} maxLength={200} />
 
       <Card style={styles.result}>
         <Text style={font(700, 15)}>{profit < 0 ? 'Rugi' : 'Untung'}</Text>
@@ -153,7 +148,6 @@ export function CheckoutPanel({ cart, accounts, onEditLine, onSave, onClose }: P
 const styles = StyleSheet.create({
   flex: { flex: 1, gap: 2 },
   center: { textAlign: 'center' },
-  hint: { marginHorizontal: 12 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
   quick: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, paddingBottom: 14 },
   result: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 16 },

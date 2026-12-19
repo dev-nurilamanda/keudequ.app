@@ -152,6 +152,16 @@ Draf: `docs/design/form-produk/1-form.png`, `2-kategori.png`, `3-sumber.png`.
       TIDAK muncul. When nyalakan "Bisa jadi sumber modal" di Dana, Then Dana muncul, dan menjual produk
       bersumber Dana memotong saldo Dana sebesar modal. Dompet lama: hanya jenis Server otomatis sumber modal.
 
+## Bahasa aplikasi: hapus kalimat keterangan, penjelasan penting ke ⓘ (Nuril, 19 Des)
+Aturan: label cukup menyebut apa. Penjelasan konsep uang/akibat pilihan → `InfoTip` (ⓘ, ketuk → kartu kecil).
+Data singkat (mis. "Stok 12") tetap tampil lewat `FormRow sub`. "Boleh kosong", "ketuk untuk…", catatan di
+bawah lembar dihapus.
+- [ ] Given form dompet, Then label: Saldo awal ⓘ, Batas saldo tipis ⓘ, Terima pembayaran ⓘ, Sumber modal ⓘ,
+      Aktif ⓘ; tanpa kalimat abu-abu di bawahnya. Ketuk ⓘ → kartu penjelasan, ketuk di mana saja → tutup.
+- [ ] Given Dompet, Then hero "Total uang" tanpa "Laci tunai + rekening + saldo server"; tanpa "ketuk untuk
+      lihat mutasi". Pembayaran: tanpa "ketuk untuk ubah", tanpa "Boleh kosong". Form produk: Jenis ⓘ, Modal ⓘ,
+      Masih dijual ⓘ. Laporan: Total ⓘ. Ekspor: Penjualan ⓘ.
+
 ## Video 42090: animasi pindah tab + angka Laporan melompat (Nuril, 19 Des)
 - [ ] Given tab Penjualan, When ketuk Dompet, Then layar Dompet memudar masuk sambil bergeser sedikit dari
       kanan (±220 ms); ketuk tab di kiri → masuk dari kiri. "Kurangi animasi" di HP aktif → tanpa gerak.

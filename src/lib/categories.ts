@@ -32,12 +32,6 @@ export const TYPE_LABEL: Record<ProductType, string> = {
   service: 'Jasa',
 };
 
-export const TYPE_HINT: Record<ProductType, string> = {
-  goods: 'Barang fisik: stok berkurang saat terjual.',
-  digital: 'Pulsa, kuota, token, saldo e-wallet: tanpa stok.',
-  service: 'Servis & jasa: tanpa stok.',
-};
-
 /** Operator seluler umum di Indonesia; yang pernah dipakai ikut muncul. */
 export const DEFAULT_PROVIDERS = ['Telkomsel', 'Indosat', 'XL', 'Axis', 'Tri', 'Smartfren', 'by.U'] as const;
 

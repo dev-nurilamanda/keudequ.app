@@ -48,7 +48,7 @@ export function SaleDetailSheet({ bizId, uid, sale, productExists, onClose, onDo
       onDone(`${title} ${sale.voided ? 'dipulihkan' : 'dibatalkan'}`);
     };
     if (sale.voided) return run();
-    Alert.alert('Batalkan transaksi ini?', 'Stok dan hitungan hari itu dikembalikan. Kamu bisa memulihkannya lagi.', [
+    Alert.alert('Batalkan transaksi ini?', 'Stok dan hitungan hari itu dikembalikan. Bisa dipulihkan lagi.', [
       { text: 'Jangan', style: 'cancel' },
       { text: 'Batalkan', style: 'destructive', onPress: run },
     ]);
@@ -103,11 +103,7 @@ export function SaleDetailSheet({ bizId, uid, sale, productExists, onClose, onDo
         ))}
       </Card>
 
-      <Text style={[font(500, 12.5, colors.muted), styles.note]}>
-        {sale.voided
-          ? 'Transaksi ini dibatalkan dan tidak ikut dihitung.'
-          : 'Salah catat? Batalkan, lalu catat ulang yang benar. Catatan yang batal tetap terlihat di daftar.'}
-      </Text>
+      {sale.voided ? <Text style={[font(500, 12.5, colors.muted), styles.note]}>Dibatalkan, tidak dihitung.</Text> : null}
     </BottomSheet>
   );
 }
