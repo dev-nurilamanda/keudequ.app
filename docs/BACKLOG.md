@@ -277,6 +277,17 @@ jurnal tidak seimbang (debit = kredit). Saldo dompet = jumlah mutasinya, tidak p
        - Given tarik tunai 300.000, pelanggan transfer 305.000 ke BSI, When disimpan, Then jurnal
          BSI D 305.000 / Kas K 300.000 / Pendapatan admin K 5.000 (seimbang).
        - Given admin dibayar tunai terpisah, Then BSI D 300.000, Kas D 5.000 & K 300.000, Pendapatan K 5.000.
+       **Keputusan diskusi 20 Des (Nuril):**
+       - Transfer/Tarik tunai = JASA → tampil di daftar Penjualan (untung = admin − biaya bank) DAN otomatis
+         jadi mutasi Dompet, dari SATU jurnal (seperti penjualan pulsa sekarang). Pindah saldo tetap di Dompet saja.
+       - Admin dari pelanggan = PENDAPATAN; admin yang kita bayar (bank, agen lain saat isi ulang saldo) = BEBAN.
+         Nominal titipan bukan pendapatan (konsep agen vs prinsipal, PSAK 72).
+       - Kartu hitam Penjualan = UNTUNG KOTOR (jual − modal), diberi ⓘ (build #44). Untung BERSIH
+         (untung kotor − semua beban, termasuk admin pindah saldo) hanya di Laporan.
+       - Celah sekarang: beban `fee` di jurnal pindah saldo belum dikurangkan di mana pun → wajib masuk Laporan.
+         Kasus nyata Nuril: admin jasa 5.000, isi ulang BSI lewat agen lain kena 5.000 → untung bersih 0.
+       - Saat untung bersih sudah ada di Laporan: tambahkan ke ⓘ "Untung hari ini": "Untung bersih ada di Laporan."
+       - Belum diputuskan: perlu angka terpisah "nominal yang diputar" (volume transfer) atau tidak.
 5. [ ] **Tutup buku & rekap kas**: uang menurut aplikasi vs uang dihitung di laci/rekening → selisih dicatat.
 6. [ ] **Laporan** terakhir — pakai desain "Laporan per periode" di atas, isi bawah "Hari ini" = posisi dompet.
 

@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { InfoLabel } from '../components/InfoTip';
 import { PillButton } from '../components/PillButton';
 import { SaleCard } from '../components/SaleCard';
 import { Screen } from '../components/Screen';
@@ -56,7 +57,12 @@ export function SalesScreen({ day, today, onChangeDay, sales, error, sync, cartC
       <View style={styles.pad}>
         <View style={styles.hero}>
           <View style={styles.heroTop}>
-            <Text style={font(500, 14, '#FFFFFF')}>{isToday ? 'Untung hari ini' : `Untung ${dayLabel}`}</Text>
+            <InfoLabel
+              label={isToday ? 'Untung hari ini' : `Untung ${dayLabel}`}
+              style={font(500, 14, '#FFFFFF')}
+              color={colors.heroMuted}
+              info="Untung kotor: harga jual dikurangi modal barang. Belum dipotong beban, seperti admin bank atau biaya isi ulang saldo."
+            />
             <Text
               style={[font(800, 28, !sum.count ? colors.heroMuted : sum.profit < 0 ? '#FF8A80' : colors.mint), styles.tight]}
               numberOfLines={1}

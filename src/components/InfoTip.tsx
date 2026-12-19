@@ -42,7 +42,7 @@ function TipCard({ tip }: { tip: Tip }) {
   );
 }
 
-export function InfoTip({ title, text }: { title: string; text: string }) {
+export function InfoTip({ title, text, color = colors.muted }: { title: string; text: string; color?: string }) {
   const host = useContext(HostCtx);
   const [open, setOpen] = useState(false); // hanya dipakai bila tidak ada InfoHost
   return (
@@ -54,7 +54,7 @@ export function InfoTip({ title, text }: { title: string; text: string }) {
         accessibilityLabel={`Info: ${title}`}
         style={styles.icon}
       >
-        <Ionicons name="information-circle-outline" size={17} color={colors.muted} />
+        <Ionicons name="information-circle-outline" size={17} color={color} />
       </Pressable>
       {host ? null : (
         <Modal visible={open} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setOpen(false)}>
@@ -68,11 +68,11 @@ export function InfoTip({ title, text }: { title: string; text: string }) {
 }
 
 /** Label dengan ⓘ opsional di sebelahnya. */
-export function InfoLabel({ label, info, style }: { label: string; info?: string; style?: object }) {
+export function InfoLabel({ label, info, style, color }: { label: string; info?: string; style?: object; color?: string }) {
   return (
     <View style={styles.row}>
       <Text style={style ?? font(600, 15)}>{label}</Text>
-      {info ? <InfoTip title={label} text={info} /> : null}
+      {info ? <InfoTip title={label} text={info} color={color} /> : null}
     </View>
   );
 }
