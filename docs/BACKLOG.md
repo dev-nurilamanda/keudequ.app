@@ -152,6 +152,16 @@ Draf: `docs/design/form-produk/1-form.png`, `2-kategori.png`, `3-sumber.png`.
       TIDAK muncul. When nyalakan "Bisa jadi sumber modal" di Dana, Then Dana muncul, dan menjual produk
       bersumber Dana memotong saldo Dana sebesar modal. Dompet lama: hanya jenis Server otomatis sumber modal.
 
+## Video 42104 & 42105: kedip saat buka aplikasi dan saat ketuk ⓘ (Nuril, 20 Des)
+Buka aplikasi (sudah login): dulu splash hitam tanpa logo (`splash-icon.png` transparan) → "Memuat data
+usaha…" terang (splash ditutup sebelum data usaha siap) → Penjualan = tiga pergantian. ⓘ memakai Modal
+kedua → Android merebut fokus → keyboard turun, lembar turun-naik.
+- [ ] Given sudah login, When buka aplikasi berulang kali, Then latar gelap → logo KeudeQu muncul halus →
+      memudar membuka Penjualan; tidak ada layar "Memuat data usaha…" atau kilatan abu-abu.
+- [ ] Given lembar Tambah dompet dengan keyboard terbuka, When ketuk ⓘ, Then kartu info muncul di atas,
+      keyboard TETAP terbuka, lembar tidak bergerak; ketuk di luar → kartu hilang. Sama di Pindah saldo
+      & form produk.
+
 ## Bahasa aplikasi: hapus kalimat keterangan, penjelasan penting ke ⓘ (Nuril, 19 Des)
 Aturan: label cukup menyebut apa. Penjelasan konsep uang/akibat pilihan → `InfoTip` (ⓘ, ketuk → kartu kecil).
 Data singkat (mis. "Stok 12") tetap tampil lewat `FormRow sub`. "Boleh kosong", "ketuk untuk…", catatan di

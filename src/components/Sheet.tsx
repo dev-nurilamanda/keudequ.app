@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, StyleSheet, Text, View } from 'react-native';
+import { InfoHost } from './InfoTip';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, type } from '../theme';
 import { useKeyboardOpen } from '../lib/useKeyboardOpen';
@@ -31,7 +32,9 @@ export function Sheet(props: Props) {
       onRequestClose={props.onClose}
     >
       <SafeAreaProvider>
-        <SheetBody {...props} />
+        <InfoHost>
+          <SheetBody {...props} />
+        </InfoHost>
       </SafeAreaProvider>
     </Modal>
   );

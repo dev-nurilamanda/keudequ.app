@@ -8,11 +8,13 @@ import {
 } from '@expo-google-fonts/plus-jakarta-sans';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import appConfig from './app.json';
 import { Card } from './src/components/Card';
+import { InfoHost } from './src/components/InfoTip';
+import { Intro, SPLASH_BG } from './src/components/Intro';
 import { PillButton } from './src/components/PillButton';
 import { useBusiness } from './src/lib/business';
 import { signInWithGoogle, signOut, subscribeAuth } from './src/lib/firebase';
@@ -21,8 +23,8 @@ import { CreateBusinessScreen } from './src/screens/CreateBusinessScreen';
 import { LoginScreen, type LoginResult } from './src/screens/LoginScreen';
 import { colors, font, spacing, type } from './src/theme';
 
-// Splash (latar gelap polos) tetap tampil sampai layar pertama benar-benar siap:
-// halaman login memberi tanda sendiri; layar lain menutupnya saat status login diketahui.
+// Splash (latar gelap polos) tetap tampil sampai status login diketahui. Halaman login menutupnya
+// sendiri; bila sudah login, layar pembuka (Intro, latar sama) mengambil alih sampai data usaha siap.
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 SplashScreen.setOptions({ fade: true, duration: 250 });
 
@@ -44,7 +46,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
-      {fontsLoaded || fontError ? <Root /> : <View style={styles.root} />}
+      <InfoHost>{fontsLoaded || fontError ? <Root /> : <View style={styles.splash} />}</InfoHost>
     </SafeAreaProvider>
   );
 }
@@ -52,6 +54,10 @@ export default function App() {
 function Root() {
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
+  const [appReady, setAppReady] = useState(false);
+  const [intro, setIntro] = useState(true);
+  const finishIntro = useCallback(() => setIntro(false), []);
+  const markReady = useCallback(() => setAppReady(true), []);
 
   useEffect(
     () =>
@@ -63,11 +69,24 @@ function Root() {
   );
 
   useEffect(() => {
+    // Intro berlatar sama dengan splash sudah di atas → splash boleh ditutup tanpa terlihat berganti.
     if (ready && user) SplashScreen.hideAsync().catch(() => undefined);
   }, [ready, user]);
 
-  if (!ready) return <Centered />;
-  return user ? <SignedIn user={user} /> : <SignedOut />;
+  // Pengaman: data usaha tak kunjung siap (mis. jaringan macet) → Intro tetap menyingkir setelah 6 detik.
+  useEffect(() => {
+    const t = setTimeout(markReady, 6000);
+    return () => clearTimeout(t);
+  }, [markReady]);
+
+  if (!ready) return <View style={styles.splash} />;
+  if (!user) return <SignedOut />;
+  return (
+    <>
+      <SignedIn user={user} onReady={markReady} />
+      {intro ? <Intro done={appReady} onFinish={finishIntro} /> : null}
+    </>
+  );
 }
 
 function SignedOut() {
@@ -88,8 +107,11 @@ function SignedOut() {
   return <LoginScreen onLogin={login} buildLabel={BUILD_LABEL} />;
 }
 
-function SignedIn({ user }: { user: User }) {
+function SignedIn({ user, onReady }: { user: User; onReady: () => void }) {
   const biz = useBusiness(user.uid);
+  useEffect(() => {
+    if (biz.status !== 'loading') onReady();
+  }, [biz.status, onReady]);
 
   if (biz.status === 'loading') return <Centered text="Memuat data usaha…" />;
   if (biz.status === 'error') {
@@ -143,6 +165,7 @@ function Centered({ text }: { text?: string }) {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
+  splash: { flex: 1, backgroundColor: SPLASH_BG },
   center: { alignItems: 'center', justifyContent: 'center' },
   content: { padding: spacing.md, gap: spacing.md },
   largeTitle: { ...type.title, fontSize: 34, letterSpacing: -0.6 },

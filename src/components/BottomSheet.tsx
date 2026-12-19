@@ -12,6 +12,7 @@ import {
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius, type } from '../theme';
 import { useKeyboardOpen } from '../lib/useKeyboardOpen';
+import { InfoHost } from './InfoTip';
 import { RoundButton } from './RoundButton';
 
 /**
@@ -30,7 +31,9 @@ export function SheetModal({ visible, onClose, children }: { visible: boolean; o
       onRequestClose={onClose}
     >
       <SafeAreaProvider>
-        <Container onClose={onClose}>{children}</Container>
+        <InfoHost>
+          <Container onClose={onClose}>{children}</Container>
+        </InfoHost>
       </SafeAreaProvider>
     </Modal>
   );

@@ -1,18 +1,54 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { colors, font, radius } from '../theme';
 
 /**
  * Tanda ⓘ: penjelasan yang memang perlu (konsep uang, akibat sebuah pilihan) disembunyikan di sini,
  * bukan ditulis sebagai kalimat kecil di bawah setiap label. Ketuk → kartu kecil; ketuk di mana saja → tutup.
+ *
+ * Kartu digambar oleh `InfoHost` terdekat (di dalam lembar/layar yang sama), BUKAN Modal baru:
+ * Modal kedua di Android merebut fokus jendela → keyboard tertutup, lembar turun-naik, layar berkedip
+ * (video 42105).
  */
+type Tip = { title: string; text: string };
+const HostCtx = createContext<((t: Tip | null) => void) | null>(null);
+
+/** Wadah kartu ⓘ: bungkus isi sebuah Modal/layar dengan ini (mengisi penuh induknya). */
+export function InfoHost({ children }: { children: ReactNode }) {
+  const [tip, setTip] = useState<Tip | null>(null);
+  return (
+    <HostCtx.Provider value={setTip}>
+      <View style={styles.host}>
+        {children}
+        {tip ? (
+          <Animated.View entering={FadeIn.duration(140)} exiting={FadeOut.duration(120)} style={[StyleSheet.absoluteFill, styles.backdrop]}>
+            <Pressable style={StyleSheet.absoluteFill} onPress={() => setTip(null)} accessibilityLabel="Tutup info" />
+            <TipCard tip={tip} />
+          </Animated.View>
+        ) : null}
+      </View>
+    </HostCtx.Provider>
+  );
+}
+
+function TipCard({ tip }: { tip: Tip }) {
+  return (
+    <View style={styles.card} pointerEvents="none">
+      <Text style={font(700, 15)}>{tip.title}</Text>
+      <Text style={[font(500, 14, colors.muted), styles.text]}>{tip.text}</Text>
+    </View>
+  );
+}
+
 export function InfoTip({ title, text }: { title: string; text: string }) {
-  const [open, setOpen] = useState(false);
+  const host = useContext(HostCtx);
+  const [open, setOpen] = useState(false); // hanya dipakai bila tidak ada InfoHost
   return (
     <>
       <Pressable
-        onPress={() => setOpen(true)}
+        onPress={() => (host ? host({ title, text }) : setOpen(true))}
         hitSlop={12}
         accessibilityRole="button"
         accessibilityLabel={`Info: ${title}`}
@@ -20,14 +56,13 @@ export function InfoTip({ title, text }: { title: string; text: string }) {
       >
         <Ionicons name="information-circle-outline" size={17} color={colors.muted} />
       </Pressable>
-      <Modal visible={open} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setOpen(false)}>
-        <Pressable style={styles.backdrop} onPress={() => setOpen(false)} accessibilityLabel="Tutup info">
-          <View style={styles.card}>
-            <Text style={font(700, 15)}>{title}</Text>
-            <Text style={[font(500, 14, colors.muted), styles.text]}>{text}</Text>
-          </View>
-        </Pressable>
-      </Modal>
+      {host ? null : (
+        <Modal visible={open} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setOpen(false)}>
+          <Pressable style={[styles.host, styles.backdrop]} onPress={() => setOpen(false)} accessibilityLabel="Tutup info">
+            <TipCard tip={{ title, text }} />
+          </Pressable>
+        </Modal>
+      )}
     </>
   );
 }
@@ -43,9 +78,11 @@ export function InfoLabel({ label, info, style }: { label: string; info?: string
 }
 
 const styles = StyleSheet.create({
+  host: { flex: 1 },
   icon: { paddingHorizontal: 2 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(16,20,24,0.45)', justifyContent: 'center', padding: 32 },
+  // Kartu di bagian atas (bukan tengah) supaya tetap terlihat walau keyboard terbuka.
+  backdrop: { backgroundColor: 'rgba(16,20,24,0.45)', justifyContent: 'flex-start', paddingTop: 120, paddingHorizontal: 32 },
   card: { backgroundColor: colors.card, borderRadius: radius.card - 6, padding: 20, gap: 6 },
   text: { lineHeight: 20 },
 });
