@@ -202,6 +202,14 @@ Prinsip: catatan tidak pernah dihapus, hanya dipindah/ditutup. Buku harus sama d
       modal produk itu ikut jadi "Digipos" (pencocokan tanpa beda huruf besar/kecil).
 - Laci tunai tidak bisa dihapus (rules + aplikasi).
 
+## Temuan Nuril (screenshot 42138–42139, 20 Des): saldo awal tidak bisa diisi setelah dompet dibuat kosong — P1
+Sebab: `addWallet` selalu menulis `opened: true`, walau saldo awal dikosongkan → kartu "Isi saldo awal" (syarat
+`!opened`) tidak pernah muncul; satu-satunya jalan = Pindah saldo (salah: itu memindah uang dompet lain, bukan modal).
+Perbaikan: aturan murni `canSetOpening` — muncul bila belum diisi ATAU dompet belum punya mutasi sama sekali.
+- [ ] Given dompet "Bank Syariah Indonesia" saldo 0 tanpa mutasi, When dibuka, Then kartu "Isi saldo awal" tampil;
+      isi 1.000.000 → saldo Rp1.000.000, mutasi "Saldo awal", kartu hilang.
+- [ ] Given dompet yang sudah punya mutasi, Then kartu tidak tampil. Kasir tidak pernah melihat kartu ini.
+
 ## Uji Android Transfer & Tarik tunai (build berikutnya, 20 Des)
 Hasil uji Nuril build #45 (screenshot 42135–42137): admin otomatis, untung, batal/pulihkan JALAN; saldo Laci & Dana
 cocok dengan hitungan. Temuan dari screenshot: dompet bernama "Bank Syariah Indonesia" tidak dikenali sama dengan

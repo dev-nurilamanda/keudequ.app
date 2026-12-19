@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   isBalanced,
+  canSetOpening,
   isLow,
   journalId,
   moveLines,
@@ -131,4 +132,12 @@ test('pindah: tidak boleh ke dompet sama / melebihi saldo', () => {
 test('ID jurnal terurut waktu', () => {
   assert.ok(journalId(999, 'b') < journalId(1000, 'a'));
   assert.ok(journalId(1766000000000, 'x') < journalId(1766000000001, 'a'));
+});
+
+test('tombol Isi saldo awal: belum diisi, atau dompet baru tanpa mutasi (saldo awal dikosongkan saat dibuat)', () => {
+  assert.equal(canSetOpening({ opened: false, active: true }, 3), true, 'dompet bawaan belum diisi');
+  assert.equal(canSetOpening({ opened: true, active: true }, 0), true, 'BSI Nuril: dibuat kosong, belum ada mutasi');
+  assert.equal(canSetOpening({ opened: true, active: true }, 2), false, 'sudah ada mutasi');
+  assert.equal(canSetOpening({ opened: true, active: true }, null), false, 'mutasi belum dimuat');
+  assert.equal(canSetOpening({ opened: true, active: false }, 0), false, 'dompet nonaktif');
 });

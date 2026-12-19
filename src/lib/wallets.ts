@@ -169,6 +169,15 @@ export function saleLines(sale: SaleForJournal, wallets: Wallet[]): Line[] | nul
 /** Total uang di semua dompet aktif. */
 export const totalBalance = (wallets: Wallet[]) => wallets.filter((w) => w.active).reduce((s, w) => s + w.balance, 0);
 
+/**
+ * Tombol "Isi saldo awal" muncul bila: saldo awal belum diisi (dompet bawaan), ATAU dompet belum punya
+ * mutasi sama sekali (dibuat dengan saldo awal dikosongkan — temuan Nuril 20 Des). Begitu ada mutasi,
+ * saldo awal tidak lagi masuk akal; uang masuk dari luar dicatat lewat jalur lain.
+ * mutations = jumlah mutasi dompet ini; null = belum dimuat (tombol disembunyikan dulu).
+ */
+export const canSetOpening = (w: Pick<Wallet, 'opened' | 'active'>, mutations: number | null) =>
+  w.active && (!w.opened || mutations === 0);
+
 export const isLow = (w: Wallet) => w.lowAt !== undefined && w.lowAt > 0 && w.balance < w.lowAt;
 
 /**

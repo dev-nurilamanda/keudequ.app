@@ -13,7 +13,7 @@ import { formatDay } from '../lib/reports';
 import { dayKey } from '../lib/sales';
 import type { SyncStatus } from '../lib/sync';
 import { useWalletJournal } from '../lib/walletStore';
-import { KIND_HINT, describe, isLow, totalBalance, walletRows, type Wallet } from '../lib/wallets';
+import { KIND_HINT, canSetOpening, describe, isLow, totalBalance, walletRows, type Wallet } from '../lib/wallets';
 import { colors, font, radius, type } from '../theme';
 import { KIND_ICON, MoveSheet, OpeningSheet, WalletFormSheet } from './WalletSheets';
 
@@ -272,7 +272,7 @@ function WalletDetail({
           </Text>
         </View>
 
-        {!w.opened && isOwner ? (
+        {isOwner && canSetOpening(w, rows ? rows.length : null) ? (
           <Card style={styles.openCard}>
             <InfoLabel
               label="Saldo awal belum diisi"
