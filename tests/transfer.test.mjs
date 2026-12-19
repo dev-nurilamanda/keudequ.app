@@ -87,6 +87,9 @@ test('platform sama dikenali dari nama dompet: "Dana" = DANA, "BSI" = BSI, "Bank
   assert.ok(samePlatform({ name: 'Dana' }, P('DANA')));
   assert.ok(samePlatform({ name: 'bsi' }, P('BSI')));
   assert.ok(samePlatform({ name: 'Bank Aceh' }, P('Bank Aceh')));
+  assert.ok(samePlatform({ name: 'Bank Syariah Indonesia' }, P('BSI')), 'nama lengkap tanpa (BSI) — dompet Nuril');
+  assert.ok(samePlatform({ name: 'Bank Rakyat Indonesia' }, P('BRI')));
+  assert.equal(defaultFee('transfer', { name: 'Bank Syariah Indonesia', kind: 'bank' }, P('BSI')), 0);
   assert.ok(!samePlatform({ name: 'BSI' }, P('BCA Syariah')));
   assert.ok(!samePlatform({ name: 'Mandiri' }, P('Mega Syariah')));
 });

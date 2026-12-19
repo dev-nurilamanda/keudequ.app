@@ -114,7 +114,9 @@ export const customPlatform = (typed: string): Platform => {
 export function samePlatform(wallet: Pick<Wallet, 'name'>, p: Platform) {
   const w = norm(wallet.name);
   const s = norm(p.short);
-  return w === s || w === norm(p.name) || w.split(/[^a-z0-9]+/).includes(s);
+  // "Bank Syariah Indonesia (BSI)" → juga cocok dengan dompet bernama "Bank Syariah Indonesia".
+  const base = norm(p.name.replace(/\([^)]*\)/g, ''));
+  return w === s || w === norm(p.name) || w === base || w.split(/[^a-z0-9]+/).includes(s);
 }
 
 /** Admin otomatis dari tarif bertingkat. */

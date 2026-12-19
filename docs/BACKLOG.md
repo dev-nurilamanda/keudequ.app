@@ -203,6 +203,9 @@ Prinsip: catatan tidak pernah dihapus, hanya dipindah/ditutup. Buku harus sama d
 - Laci tunai tidak bisa dihapus (rules + aplikasi).
 
 ## Uji Android Transfer & Tarik tunai (build berikutnya, 20 Des)
+Hasil uji Nuril build #45 (screenshot 42135–42137): admin otomatis, untung, batal/pulihkan JALAN; saldo Laci & Dana
+cocok dengan hitungan. Temuan dari screenshot: dompet bernama "Bank Syariah Indonesia" tidak dikenali sama dengan
+BSI → BSI→BSI akan kena 2.500. Tes merah dulu, lalu diperbaiki (nama lengkap tanpa "(BSI)" ikut dicocokkan).
 Cara simpan: penjualan JASA (`sale.trx`), total = admin, profit = admin − biaya bank, satu item `trx_<jenis>`;
 jurnal kind `sale` + meta `{trx, to|from}`: Laci ± · dompet ± · revenue −admin · cogs +biaya. Tanpa ubah rules
 (tes rules baru: kasir mencatat transfer satu batch). Biaya bank = HPP jasa (bukan `fee`), jadi tidak dobel di Laporan.
