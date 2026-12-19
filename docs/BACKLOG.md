@@ -290,6 +290,9 @@ jurnal tidak seimbang (debit = kredit). Saldo dompet = jumlah mutasinya, tidak p
        - "Nominal yang diputar" TIDAK ditampilkan (vanity metric: tak ada keputusan yang bergantung padanya;
          saldo per dompet sudah menjawab kapan isi ulang). Tetap ada di jurnal bila kelak perlu analisis.
        - Dicatat SESUDAH transaksi selesai → form = catatan cepat (tanpa status menunggu), ingat dompet & admin terakhir.
+       - Draf form: scratchpad trf-draf.png (Pilih produk → tombol Transfer/Tarik tunai → lembar; Ditambah/Dipotong).
+       - Dropdown platform pelanggan berisi nama lengkap bank + e-wallet Indonesia: Transfer → "Tujuan",
+         Tarik tunai → "Dari". TANPA logo/ikon bank, TANPA warna/lencana inisial (keputusan Nuril 20 Des).
 5. [ ] **Tutup buku & rekap kas**: uang menurut aplikasi vs uang dihitung di laci/rekening → selisih dicatat.
 6. [ ] **Laporan** terakhir — pakai desain "Laporan per periode" di atas, isi bawah "Hari ini" = posisi dompet.
 
