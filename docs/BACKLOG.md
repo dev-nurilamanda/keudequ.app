@@ -202,6 +202,30 @@ Prinsip: catatan tidak pernah dihapus, hanya dipindah/ditutup. Buku harus sama d
       modal produk itu ikut jadi "Digipos" (pencocokan tanpa beda huruf besar/kecil).
 - Laci tunai tidak bisa dihapus (rules + aplikasi).
 
+## Uji Android Transfer & Tarik tunai (build berikutnya, 20 Des)
+Cara simpan: penjualan JASA (`sale.trx`), total = admin, profit = admin − biaya bank, satu item `trx_<jenis>`;
+jurnal kind `sale` + meta `{trx, to|from}`: Laci ± · dompet ± · revenue −admin · cogs +biaya. Tanpa ubah rules
+(tes rules baru: kasir mencatat transfer satu batch). Biaya bank = HPP jasa (bukan `fee`), jadi tidak dobel di Laporan.
+- [ ] Given Pilih produk, When ketuk "Transfer", Then halaman penuh "Transfer & tarik tunai", tab Transfer aktif,
+      dompet terakhir (atau pertama) terpilih. Tombol Transfer/Tarik tunai hilang saat mengetik di pencarian.
+- [ ] Given nominal 500.000, tujuan BCA, dompet BSI, When dilihat, Then admin 5.000, biaya bank 2.500,
+      ringkasan Laci +505.000 · BSI −502.500, Untung Rp2.500.
+- [ ] Given nominal 15.000, tujuan DANA, dompet Dana, Then admin 3.000, biaya 0, untung 3.000;
+      saldo Dana 10.000 → teks merah "Saldo Dana tidak cukup · sisa Rp10.000", Simpan tetap bisa.
+- [ ] Given nominal 1.000.000 → admin 10.000; ubah admin manual ke 7.000 lalu ubah nominal → admin tetap 7.000.
+- [ ] Given Dipotong, nominal 500.000, admin 5.000, Then "Bayar tunai 500.000 · kamu kirim 495.000".
+- [ ] Given Tarik tunai 300.000 dari GoPay ke BSI, Then BSI +305.000, Laci −300.000, untung 5.000.
+- [ ] Given lembar "Pilih tujuan", When ketik "rakyat", Then muncul Bank Rakyat Indonesia (BRI);
+      ketik nama yang tidak ada → baris "Pakai “…”". Keyboard tidak tertutup / tidak berkedip.
+- [ ] When Simpan, Then kembali ke Penjualan, toast "Transfer 500.000 ke BCA tercatat · untung Rp2.500";
+      kartu: kanan atas "BSI", kolom Biaya 2.500 · Admin 5.000 · Untung 2.500; kartu hitam untung +2.500.
+- [ ] Given tab Dompet → BSI, Then mutasi "Transfer ke BCA" −502.500; Laci tunai "Transfer ke BCA" +505.000.
+- [ ] Given detail transaksi → Batalkan, Then saldo BSI & Laci kembali, mutasi "Transaksi dibatalkan", untung hari itu turun.
+- [ ] Given transfer BSI → GoPay biaya diisi 1.000 lalu disimpan, When transfer BSI → GoPay lagi, Then biaya terisi 1.000.
+- [ ] Given Pengaturan (pemilik) → "Tarif admin transfer", When ubah admin nominal biasa ke 6.000, Then transfer
+      berikutnya < 1 juta terisi 6.000. Kasir tidak melihat baris ini.
+- [ ] Kotak uang menerima 10 digit: 9.999.999.999 tampil utuh, digit ke-11 diabaikan.
+
 ## Uji Android build #35 — Dompet (tab ke-5)
 Model: `wallets/{id}` (saldo = ringkasan jurnal) + `journal/{waktu_acak}` double entry, server menolak jurnal
 tidak seimbang & melarang ubah/hapus jurnal. Akun pembayaran lama → dompet ber-ID sama (Pengaturan → Akun
@@ -273,7 +297,7 @@ jurnal tidak seimbang (debit = kredit). Saldo dompet = jumlah mutasinya, tidak p
 2. [ ] **Buku pelanggan**: nama tersimpan; Utang (kini teks bebas `debtor`) ditautkan ke pelanggan.
 3. [ ] **Biaya operasional** (listrik, sewa, gaji …) dibayar dari dompet → Laporan bisa membedakan
        untung kotor (jual − modal) dan untung bersih (− biaya).
-4. [ ] **Transfer & Tarik tunai** (bank & e-wallet): pendapatan = ADMIN saja; nominal titipan = mutasi dompet.
+4. [~] **Transfer & Tarik tunai** (DIKERJAKAN 20 Des, menunggu uji HP — lihat "Uji Android Transfer") (bank & e-wallet): pendapatan = ADMIN saja; nominal titipan = mutasi dompet.
        Biaya bank (mis. BI-FAST 2.500) = beban. Form perlu pilihan "Admin: dipotong dari transfer / tunai terpisah".
        Contoh uji (Given–When–Then):
        - Given transfer 500.000 admin 5.000 tunai, biaya bank 2.500, When disimpan, Then Laci +505.000,

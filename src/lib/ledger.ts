@@ -40,10 +40,27 @@ export type Sale = {
   day: string;
   negativeStock: string[];
   voided: boolean;
+  /** Ada = transaksi Transfer / Tarik tunai (jasa agen): total = admin, profit = admin − biaya bank. */
+  trx?: SaleTrx;
   /** Baris jurnal double entry penjualan ini (sejak Dompet); batal = jurnal kebalikannya. */
   journal?: { acc: string; amt: number }[];
   /** true = belum diterima server. */
   pending: boolean;
+};
+
+export type SaleTrx = {
+  kind: 'transfer' | 'withdraw';
+  nominal: number;
+  admin: number;
+  /** true = admin dipotong dari nominal. */
+  cut: boolean;
+  fee: number;
+  walletId: string;
+  walletName: string;
+  /** Nama lengkap platform pelanggan (BCA, GoPay, …) — hanya keterangan. */
+  platform: string;
+  /** Kunci pasangan untuk mengingat biaya bank terakhir. */
+  pair: string;
 };
 
 type SaleLike = Pick<Sale, 'items' | 'total' | 'profit' | 'paymentMethod' | 'voided'> &

@@ -43,7 +43,7 @@ export type Journal = {
   lines: Line[];
   wallets: string[];
   /** Nama dompet asal/tujuan saat pindah saldo (nama boleh diganti kemudian, jurnal tidak). */
-  meta?: { from?: string; to?: string };
+  meta?: { from?: string; to?: string; trx?: 'transfer' | 'withdraw' };
   pending?: boolean;
 };
 
@@ -199,10 +199,13 @@ export function describe(j: Journal, walletId: string, amount: number): { title:
         ? { title: `Dari ${j.meta?.from ?? 'dompet lain'}`, sub: 'Pindah saldo' }
         : { title: `Ke ${j.meta?.to ?? 'dompet lain'}`, sub: j.lines.some((l) => l.acc === 'fee') ? 'Pindah saldo + biaya admin' : 'Pindah saldo' };
     case 'void':
-      return { title: 'Penjualan dibatalkan', sub: j.note };
+      return { title: `${j.meta?.trx ? 'Transaksi' : 'Penjualan'} dibatalkan`, sub: j.note };
     case 'unvoid':
-      return { title: 'Penjualan dipulihkan', sub: j.note };
+      return { title: `${j.meta?.trx ? 'Transaksi' : 'Penjualan'} dipulihkan`, sub: j.note };
     default:
+      // Transfer / Tarik tunai: nominal titipan pelanggan, bukan penjualan atau modal.
+      if (j.meta?.trx === 'transfer') return { title: `Transfer ke ${j.meta.to ?? 'pelanggan'}`, sub: j.note };
+      if (j.meta?.trx === 'withdraw') return { title: `Tarik tunai dari ${j.meta.from ?? 'pelanggan'}`, sub: j.note };
       return { title: amount > 0 ? 'Penjualan' : 'Modal terjual', sub: j.note };
   }
 }

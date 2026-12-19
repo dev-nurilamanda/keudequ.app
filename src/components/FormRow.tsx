@@ -27,7 +27,7 @@ export function MoneyInput({ value, onChangeText, ...rest }: { value: string; on
       <Text style={font(600, 13, colors.muted)}>Rp</Text>
       <TextInput
         value={shown}
-        onChangeText={(t) => onChangeText(t.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 9))}
+        onChangeText={(t) => onChangeText(t.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 10))}
         keyboardType="number-pad"
         placeholder="0"
         placeholderTextColor={colors.muted}

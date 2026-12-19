@@ -13,6 +13,8 @@ import type { SyncStatus } from '../lib/sync';
 import { font, type } from '../theme';
 import { BusinessNameSheet } from './BusinessNameSheet';
 import { ExportSheet } from './ExportSheet';
+import { TariffSheet } from './TariffSheet';
+import { formatNumber } from '../lib/format';
 
 type Props = { user: User; business: Business; buildLabel: string; sync: SyncStatus };
 
@@ -24,7 +26,9 @@ const SYNC_TEXT: Record<SyncStatus['state'], string> = {
 
 /** Pengaturan: akun di atas, lalu pengaturan usaha. Tiap bagian dibuka di halaman sendiri. */
 export function SettingsScreen({ user, business, buildLabel, sync }: Props) {
-  const [open, setOpen] = useState<'name' | 'export' | null>(null);
+  const [open, setOpen] = useState<'name' | 'export' | 'tariff' | null>(null);
+  const isOwner = business.members[user.uid] === 'owner';
+  const t = business.adminTariff;
   const pending = sync.state === 'pending' ? sync.count : 0;
 
   const confirmSignOut = () => {
@@ -50,6 +54,17 @@ export function SettingsScreen({ user, business, buildLabel, sync }: Props) {
         <Text style={[type.section, styles.sectionTitle]}>Usaha</Text>
         <Card>
           <SettingsRow icon="storefront-outline" title="Nama usaha" value={business.name} onPress={() => setOpen('name')} />
+          {isOwner ? (
+            <>
+              <Divider />
+              <SettingsRow
+                icon="swap-vertical-outline"
+                title="Tarif admin transfer"
+                value={`${formatNumber(t.mid)} · ${formatNumber(t.high)}`}
+                onPress={() => setOpen('tariff')}
+              />
+            </>
+          ) : null}
         </Card>
 
         <Text style={[type.section, styles.sectionTitle]}>Data</Text>
@@ -66,6 +81,7 @@ export function SettingsScreen({ user, business, buildLabel, sync }: Props) {
 
       <BusinessNameSheet visible={open === 'name'} business={business} onClose={() => setOpen(null)} />
       <ExportSheet visible={open === 'export'} business={business} onClose={() => setOpen(null)} />
+      <TariffSheet visible={open === 'tariff'} business={business} onClose={() => setOpen(null)} />
     </Screen>
   );
 }

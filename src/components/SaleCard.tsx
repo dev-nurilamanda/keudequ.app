@@ -22,7 +22,9 @@ export function SaleCard({ sale, onPress }: { sale: Sale; onPress: () => void })
   const strike = off ? styles.strike : null;
   const ink = off ? colors.faint : colors.ink;
   const profitColor = off ? colors.faint : loss ? colors.loss : colors.profit;
-  const method = off ? 'Dibatalkan' : paymentLabel({ ...sale, debtor: undefined });
+  // Transfer / Tarik tunai: dompet yang dipakai, dan kolom Biaya bank / Admin (bukan Modal / Jual).
+  const trx = sale.trx;
+  const method = off ? 'Dibatalkan' : trx ? trx.walletName : paymentLabel({ ...sale, debtor: undefined });
 
   return (
     <View style={styles.item}>
@@ -43,7 +45,7 @@ export function SaleCard({ sale, onPress }: { sale: Sale; onPress: () => void })
       <Pressable
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityLabel={`${title}, ${formatTime(sale.clientCreatedAt)}, ${debt ? 'Utang' : method}${pending}, jual ${formatNumber(sale.total)}, ${loss ? 'rugi' : 'untung'} ${formatNumber(Math.abs(sale.profit))}`}
+        accessibilityLabel={`${title}, ${formatTime(sale.clientCreatedAt)}, ${debt ? 'Utang' : method}${pending}, ${trx ? 'admin' : 'jual'} ${formatNumber(sale.total)}, ${loss ? 'rugi' : 'untung'} ${formatNumber(Math.abs(sale.profit))}`}
         style={({ pressed }) => [styles.card, pressed && { backgroundColor: PRESSED }]}
       >
         <Text style={[font(600, 15, ink), strike]} numberOfLines={2}>
@@ -51,8 +53,8 @@ export function SaleCard({ sale, onPress }: { sale: Sale; onPress: () => void })
         </Text>
         <View style={styles.rule} />
         <View style={styles.cols}>
-          <Col label="Modal" value={cost} color={ink} strike={off} />
-          <Col label="Jual" value={sale.total} color={ink} strike={off} />
+          <Col label={trx ? 'Biaya' : 'Modal'} value={cost} color={ink} strike={off} />
+          <Col label={trx ? 'Admin' : 'Jual'} value={sale.total} color={ink} strike={off} />
           <Col label={loss ? 'Rugi' : 'Untung'} value={sale.profit} color={profitColor} strike={off} />
         </View>
       </Pressable>

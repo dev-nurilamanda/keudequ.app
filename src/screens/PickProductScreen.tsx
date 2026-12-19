@@ -1,6 +1,7 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useState } from 'react';
 import type { Wallet } from '../lib/wallets';
-import { Alert, BackHandler, SectionList, StyleSheet, Text, View } from 'react-native';
+import { Alert, BackHandler, Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SheetModal } from '../components/BottomSheet';
 import { Card } from '../components/Card';
@@ -14,9 +15,11 @@ import { topSellers, type Payment, type PaymentAccount } from '../lib/ledger';
 import type { Product } from '../lib/products';
 import { recordSale } from '../lib/sales';
 import { filterProducts } from '../lib/search';
+import type { AdminTariff, TrxKind } from '../lib/transfer';
 import { colors, font, radius, type } from '../theme';
 import { CheckoutPanel } from './CheckoutPanel';
 import { ItemPanel } from './ItemPanel';
+import { TransferScreen } from './TransferScreen';
 
 type Props = {
   bizId: string;
@@ -25,6 +28,8 @@ type Props = {
   accounts: PaymentAccount[];
   /** Dompet untuk jurnal penjualan; null = belum dimuat. */
   wallets: Wallet[] | null;
+  /** Tarif admin Transfer & Tarik tunai. */
+  tariff: AdminTariff;
   cart: Cart;
   dispatch: (a: CartAction) => void;
   onBack: () => void;
@@ -36,10 +41,11 @@ type SheetState = { kind: 'item'; productId: string } | { kind: 'checkout' } | n
 
 /** "Pilih produk": cari, paling sering laku, lalu isi jumlah/modal/harga di lembar bawah. */
 export function PickProductScreen(props: Props) {
-  const { bizId, uid, products, accounts, wallets, cart, dispatch, onBack, onSaved, onGoToProducts } = props;
+  const { bizId, uid, products, accounts, wallets, tariff, cart, dispatch, onBack, onSaved, onGoToProducts } = props;
   const insets = useSafeAreaInsets();
   const [q, setQ] = useState('');
   const [sheet, setSheet] = useState<SheetState>(null);
+  const [trx, setTrx] = useState<TrxKind | null>(null);
 
   // Tombol kembali Android: tutup layar ini, bukan keluar aplikasi.
   useEffect(() => {
@@ -101,6 +107,13 @@ export function PickProductScreen(props: Props) {
         <View style={{ width: 44 }} />
       </View>
       <SearchField value={q} onChangeText={setQ} placeholder="Cari nama, kategori, atau sumber" />
+      {/* Jasa agen: bukan produk, punya halaman sendiri. Disembunyikan saat mencari supaya hasil lebih lega. */}
+      {q.trim() ? null : (
+        <View style={styles.trxRow}>
+          <TrxButton icon="arrow-up" label="Transfer" onPress={() => setTrx('transfer')} />
+          <TrxButton icon="arrow-down" label="Tarik tunai" onPress={() => setTrx('withdraw')} />
+        </View>
+      )}
 
       {list.length === 0 ? (
         <View style={styles.pad}>
@@ -156,6 +169,19 @@ export function PickProductScreen(props: Props) {
         <View style={{ height: insets.bottom }} />
       )}
 
+      <TransferScreen
+        kind={trx}
+        bizId={bizId}
+        uid={uid}
+        wallets={wallets}
+        tariff={tariff}
+        onClose={() => setTrx(null)}
+        onSaved={(msg) => {
+          setTrx(null);
+          onSaved(msg);
+        }}
+      />
+
       <SheetModal visible={sheet !== null} onClose={() => setSheet(null)}>
         {sheet?.kind === 'item' && sheetProduct ? (
           <ItemPanel
@@ -191,7 +217,22 @@ export function PickProductScreen(props: Props) {
   );
 }
 
+function TrxButton({ icon, label, onPress }: { icon: 'arrow-up' | 'arrow-down'; label: string; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.trxButton, pressed && { opacity: 0.75 }]}
+    >
+      <Ionicons name={icon} size={19} color={colors.ink} />
+      <Text style={font(700, 14.5)}>{label}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  trxRow: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingTop: 12 },
+  trxButton: { flex: 1, height: 56, borderRadius: 28, backgroundColor: colors.card, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   root: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 24, paddingBottom: 12 },

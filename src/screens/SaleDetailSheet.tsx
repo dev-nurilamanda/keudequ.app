@@ -25,7 +25,18 @@ export function SaleDetailSheet({ bizId, uid, sale, productExists, onClose, onDo
   const title = saleTitle(sale.items);
   const sources = [...new Set(sale.items.map((i) => i.source).filter(Boolean))].join(', ');
 
-  const info: [string, string][] = [
+  const t = sale.trx;
+  const info: [string, string][] = t
+    ? [
+        ['Nominal', formatRupiah(t.nominal)],
+        ['Admin', `${formatRupiah(t.admin)} · ${t.cut ? 'dipotong' : 'ditambah'}`],
+        [t.kind === 'transfer' ? 'Transfer dari' : 'Masuk ke', t.walletName],
+        [t.kind === 'transfer' ? 'Tujuan' : 'Dari', t.platform],
+        ['Biaya bank', formatRupiah(t.fee)],
+        [sale.profit < 0 ? 'Rugi' : 'Untung', formatRupiah(Math.abs(sale.profit))],
+        ...(sale.note ? [[t.kind === 'transfer' ? 'Penerima' : 'Catatan', sale.note] as [string, string]] : []),
+      ]
+    : [
     ...(sources ? [['Sumber modal', sources] as [string, string]] : []),
     ['Modal', formatRupiah(cost)],
     ['Harga jual', formatRupiah(sale.total)],
@@ -48,10 +59,14 @@ export function SaleDetailSheet({ bizId, uid, sale, productExists, onClose, onDo
       onDone(`${title} ${sale.voided ? 'dipulihkan' : 'dibatalkan'}`);
     };
     if (sale.voided) return run();
-    Alert.alert('Batalkan transaksi ini?', 'Stok dan hitungan hari itu dikembalikan. Bisa dipulihkan lagi.', [
+    Alert.alert(
+      'Batalkan transaksi ini?',
+      t ? 'Saldo dompet dan hitungan hari itu dikembalikan. Bisa dipulihkan lagi.' : 'Stok dan hitungan hari itu dikembalikan. Bisa dipulihkan lagi.',
+      [
       { text: 'Jangan', style: 'cancel' },
       { text: 'Batalkan', style: 'destructive', onPress: run },
-    ]);
+      ],
+    );
   };
 
   return (
@@ -68,7 +83,7 @@ export function SaleDetailSheet({ bizId, uid, sale, productExists, onClose, onDo
         />
       }
     >
-      {sale.items.length > 1 || sale.items[0]?.qty > 1 ? (
+      {!t && (sale.items.length > 1 || sale.items[0]?.qty > 1) ? (
         <Card>
           {sale.items.map((it, i) => (
             <View key={`${it.productId}-${i}`}>

@@ -1,6 +1,7 @@
 import {
   collection,
   doc,
+  getDocs,
   getFirestore,
   increment,
   limit,
@@ -13,9 +14,10 @@ import {
 } from '@react-native-firebase/firestore';
 import { useEffect, useState } from 'react';
 import { cartProfit, cartTotal, type Cart } from './cart';
-import { methodKey, saleTitle, type Payment, type PaymentMethod, type Sale, type SaleItem } from './ledger';
+import { methodKey, saleTitle, type Payment, type PaymentMethod, type Sale, type SaleItem, type SaleTrx } from './ledger';
+import { trxLines, trxMoney, trxTitle, type Platform, type TrxInput } from './transfer';
 import { addJournal } from './walletStore';
-import { reverseLines, saleLines, type Wallet } from './wallets';
+import { CASH_WALLET, reverseLines, saleLines, type Wallet } from './wallets';
 
 export type { Payment, PaymentMethod, Sale, SaleItem } from './ledger';
 
@@ -140,6 +142,105 @@ export function recordSale(input: RecordSaleInput) {
   return { saleId: saleRef.id, total, negativeStock, synced };
 }
 
+export type RecordTransferInput = TrxInput & {
+  businessId: string;
+  cashierUid: string;
+  platform: Platform;
+  /** pairKey(): untuk mengingat biaya bank terakhir pasangan ini. */
+  pair: string;
+  /** Nama penerima / catatan (opsional). */
+  note: string;
+  wallets: Wallet[];
+};
+
+/**
+ * Transfer / Tarik tunai = penjualan JASA (tampil di daftar Penjualan, bisa dibatalkan seperti biasa):
+ *   total = admin (pendapatan), profit = admin − biaya bank, item tunggal tanpa produk.
+ * Nominal pelanggan hanya lewat jurnal (Laci tunai ↔ dompet), bukan pendapatan.
+ * Satu batch: penjualan + jurnal + saldo dompet + ringkasan harian. Aman offline.
+ */
+export function recordTransfer(input: RecordTransferInput) {
+  const { businessId, cashierUid, platform, pair, note, wallets, ...t } = input;
+  const wallet = wallets.find((w) => w.id === t.walletId);
+  if (!wallet) throw new Error('Dompet tidak ditemukan.');
+  if (!wallets.some((w) => w.id === CASH_WALLET)) throw new Error('Laci tunai belum ada.');
+  const db = getFirestore();
+  const biz = `businesses/${businessId}`;
+  const saleRef = doc(collection(db, `${biz}/sales`));
+  const money = trxMoney(t);
+  const lines = trxLines(t);
+  const title = trxTitle(t.kind, t.nominal, platform);
+  const at = Date.now();
+  const day = dayKey(new Date(at));
+  const trx: SaleTrx = {
+    kind: t.kind,
+    nominal: t.nominal,
+    admin: t.admin,
+    cut: t.cut,
+    fee: t.fee,
+    walletId: wallet.id,
+    walletName: wallet.name,
+    platform: platform.name,
+    pair,
+  };
+  // Transfer: admin dibayar tunai. Tarik tunai: admin masuk lewat dompet kita.
+  const pay: Record<string, unknown> =
+    t.kind === 'transfer' ? { paymentMethod: 'cash' } : { paymentMethod: 'account', accountId: wallet.id, accountName: wallet.name };
+  const sale: Record<string, unknown> = {
+    items: [{ productId: `trx_${t.kind}`, name: title, type: 'service', price: t.admin, cost: t.fee, qty: 1 }],
+    total: t.admin,
+    profit: money.profit,
+    ...pay,
+    paid: t.admin,
+    change: 0,
+    cashierUid,
+    createdAt: serverTimestamp(),
+    clientCreatedAt: at,
+    day,
+    negativeStock: [],
+    trx,
+    journal: lines,
+  };
+  if (note.trim()) sale.note = note.trim().slice(0, 200);
+
+  const batch = writeBatch(db);
+  addJournal(batch, businessId, cashierUid, {
+    kind: 'sale',
+    note: title,
+    lines,
+    ref: saleRef.id,
+    at,
+    meta: t.kind === 'transfer' ? { trx: 'transfer', to: platform.short } : { trx: 'withdraw', from: platform.short },
+  });
+  batch.set(saleRef, sale);
+  const key = methodKey({ paymentMethod: pay.paymentMethod as PaymentMethod, accountId: pay.accountId as string | undefined });
+  batch.set(
+    doc(db, `${biz}/dailySummary/${day}`),
+    { total: increment(t.admin), count: increment(1), profit: increment(money.profit), byMethod: { [key]: increment(t.admin) } },
+    { merge: true },
+  );
+  const synced = batch.commit(); // sengaja tidak di-await oleh UI
+  return { saleId: saleRef.id, title, synced };
+}
+
+/**
+ * Biaya bank terakhir untuk pasangan (jenis + dompet + platform), dari transaksi yang sudah ada.
+ * Tanpa orderBy → cukup indeks bawaan; yang terbaru dipilih di HP. Tidak ada → undefined.
+ */
+export async function lastPairFee(bizId: string, pair: string): Promise<number | undefined> {
+  const snap = await getDocs(
+    query(collection(getFirestore(), `businesses/${bizId}/sales`), where('trx.pair', '==', pair), limit(30)),
+  );
+  let best: { at: number; fee: number } | undefined;
+  snap.forEach((d) => {
+    const x = d.data() as { clientCreatedAt?: number; voided?: boolean; trx?: { fee?: number } };
+    if (x.voided || typeof x.trx?.fee !== 'number') return;
+    const at = Number(x.clientCreatedAt ?? 0);
+    if (!best || at > best.at) best = { at, fee: x.trx.fee };
+  });
+  return best?.fee;
+}
+
 /**
  * Batalkan / pulihkan transaksi (ADR-008). Semua efeknya dibalik dalam satu batch:
  * stok kembali, jumlah terjual & ringkasan harian dikurangi. Data penjualan tetap ada.
@@ -180,6 +281,7 @@ export function setSaleVoided(
       note: saleTitle(sale.items),
       lines: voided ? reverseLines(sale.journal) : sale.journal,
       ref: sale.id,
+      ...(sale.trx ? { meta: { trx: sale.trx.kind } } : {}),
     });
   }
   return batch.commit();
@@ -204,6 +306,7 @@ export function toSale(id: string, d: Record<string, unknown>, pending: boolean)
     negativeStock: (d.negativeStock as string[]) ?? [],
     voided: d.voided === true,
     journal: Array.isArray(d.journal) ? (d.journal as Sale['journal']) : undefined,
+    trx: d.trx && typeof d.trx === 'object' ? (d.trx as SaleTrx) : undefined,
     pending,
   };
 }

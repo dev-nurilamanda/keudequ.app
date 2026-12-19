@@ -113,6 +113,7 @@ export function MainTabs({ user, business, buildLabel }: { user: User; business:
         products={products}
         accounts={payAccounts}
         wallets={wallets}
+        tariff={business.adminTariff}
         cart={cart}
         dispatch={dispatch}
         onBack={closePick}
