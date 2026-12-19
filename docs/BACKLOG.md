@@ -289,7 +289,7 @@ jurnal tidak seimbang (debit = kredit). Saldo dompet = jumlah mutasinya, tidak p
        - ⓘ "Untung hari ini" TIDAK ditambah apa pun lagi, juga setelah untung bersih ada di Laporan (Nuril: sudah cukup, jangan panjang).
        - "Nominal yang diputar" TIDAK ditampilkan (vanity metric: tak ada keputusan yang bergantung padanya;
          saldo per dompet sudah menjawab kapan isi ulang). Tetap ada di jurnal bila kelak perlu analisis.
-       - Dicatat SESUDAH transaksi selesai → form = catatan cepat (tanpa status menunggu), ingat dompet & admin terakhir.
+       - Dicatat SESUDAH transaksi selesai → form = catatan cepat (tanpa status menunggu), ingat dompet terakhir; admin terisi dari tarif bertingkat (lihat bawah).
        - Draf form: scratchpad trf-draf.png (Pilih produk → tombol Transfer/Tarik tunai → lembar; Ditambah/Dipotong).
        - Dropdown platform pelanggan berisi nama lengkap bank + e-wallet Indonesia: Transfer → "Tujuan",
          Tarik tunai → "Dari". TANPA logo/ikon bank, TANPA warna/lencana inisial (keputusan Nuril 20 Des).
@@ -307,6 +307,11 @@ jurnal tidak seimbang (debit = kredit). Saldo dompet = jumlah mutasinya, tidak p
          Transfer: nominal + biaya bank > saldo "Transfer dari" → peringatan merah "Saldo BSI tidak cukup · sisa RpX".
          Tarik tunai: nominal (− admin bila dipotong) > saldo Laci tunai → peringatan sama.
          Peringatan TIDAK memblokir Simpan (saldo di aplikasi bisa tertinggal dari m-banking); menunggu persetujuan Nuril.
+       - Admin bertingkat (tarif Nuril 19 Des): nominal < 1.000.000 → 5.000; ≥ 1.000.000 → 10.000.
+         Terisi otomatis saat nominal diketik, tetap bisa diubah per transaksi (pelanggan langganan/diskon).
+         Tarif disimpan di data usaha (bisa diubah di Pengaturan), BUKAN ditulis mati di kode.
+         GWT: When nominal 999.999 → admin 5.000; 1.000.000 → 10.000; admin diubah manual lalu nominal diubah
+         → admin manual TIDAK ditimpa.
 5. [ ] **Tutup buku & rekap kas**: uang menurut aplikasi vs uang dihitung di laci/rekening → selisih dicatat.
 6. [ ] **Laporan** terakhir — pakai desain "Laporan per periode" di atas, isi bawah "Hari ini" = posisi dompet.
 
