@@ -251,6 +251,10 @@ Draf: `docs/design/laporan-periode/laporan-periode.png` (ukuran huruf baru).
 - Catatan Nuril: bawah tab "Hari ini" terasa kurang → kelak diisi posisi uang per dompet ("uangku ada di mana?").
 - Rumus wajib saat Transfer/Tarik tunai ada: pendapatan = admin saja, nominal titipan masuk mutasi Dompet,
   bukan Pendapatan (jurnal harus seimbang; perubahan total semua dompet = untung).
+- Ide dari cara isi ulang Nuril (20 Des): Nuril isi besar ke ShopeePay (gratis transfer terbatas), pecah ke
+  e-wallet lain, porsi lebih untuk yang paling cepat habis, isi ulang ke agen sekaligus saat semua habis.
+  → Laporan bisa menampilkan "uang keluar per dompet" per periode (dari jurnal) = dasar menentukan porsi.
+  Angka ini dipakai untuk keputusan (bukan metrik pajangan). Pindah saldo gratis dicatat biaya 0.
 
 ## Ditunda: jeda cold start ±1,4 detik (Nuril, 20 Des — dicatat, belum dikerjakan)
 Video 42114 (build #42): ikon ditekan → ±1,4 dtk layar gelap polos → animasi logo. Bukan timer kita: Android
