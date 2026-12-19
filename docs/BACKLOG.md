@@ -303,6 +303,10 @@ jurnal tidak seimbang (debit = kredit). Saldo dompet = jumlah mutasinya, tidak p
          SEMUA MoneyInput, dikerjakan bersama build Transfer. Lebar "9.999.999.999" = 58 + 13×11,5 = 207,5 dp (< 220).
          GWT: Given kotak Nominal kosong, When ketik 99999999999 (11 digit), Then tampil 9.999.999.999 utuh,
          digit ke-11 diabaikan, tidak terpotong di layar 393 dp.
+       - Penjaga salah ketik = SALDO DOMPET, bukan ambang angka (Nuril: modal < 2 juta, transfer besar ditolak).
+         Transfer: nominal + biaya bank > saldo "Transfer dari" → peringatan merah "Saldo BSI tidak cukup · sisa RpX".
+         Tarik tunai: nominal (− admin bila dipotong) > saldo Laci tunai → peringatan sama.
+         Peringatan TIDAK memblokir Simpan (saldo di aplikasi bisa tertinggal dari m-banking); menunggu persetujuan Nuril.
 5. [ ] **Tutup buku & rekap kas**: uang menurut aplikasi vs uang dihitung di laci/rekening → selisih dicatat.
 6. [ ] **Laporan** terakhir — pakai desain "Laporan per periode" di atas, isi bawah "Hari ini" = posisi dompet.
 
