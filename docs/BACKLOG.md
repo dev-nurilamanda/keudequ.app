@@ -297,6 +297,11 @@ jurnal tidak seimbang (debit = kredit). Saldo dompet = jumlah mutasinya, tidak p
 2. [ ] **Buku pelanggan**: nama tersimpan; Utang (kini teks bebas `debtor`) ditautkan ke pelanggan.
 3. [ ] **Biaya operasional** (listrik, sewa, gaji …) dibayar dari dompet → Laporan bisa membedakan
        untung kotor (jual − modal) dan untung bersih (− biaya).
+       Keputusan 20 Des (Nuril): admin bank saat ISI ULANG SALDO (pindah saldo) = biaya operasional → diolah di Laporan.
+       Satu kejadian dicatat SEKALI: biaya pindah saldo sudah tercatat otomatis (akun `fee`) → fitur Biaya operasional
+       dan Laporan MEMBACA jurnal itu, bukan meminta diketik ulang. Biaya bank TRANSFER pelanggan tetap beban pokok
+       (sudah di untung kotor transaksi itu) → jangan dimasukkan lagi ke biaya operasional (dobel).
+       Teks ⓘ kartu hitam TIDAK diubah ("admin bank" di situ = admin isi ulang saldo).
 4. [~] **Transfer & Tarik tunai** (DIKERJAKAN 20 Des, menunggu uji HP — lihat "Uji Android Transfer") (bank & e-wallet): pendapatan = ADMIN saja; nominal titipan = mutasi dompet.
        Biaya bank (mis. BI-FAST 2.500) = beban. Form perlu pilihan "Admin: dipotong dari transfer / tunai terpisah".
        Contoh uji (Given–When–Then):
