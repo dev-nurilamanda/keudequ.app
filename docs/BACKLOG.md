@@ -312,6 +312,22 @@ jurnal tidak seimbang (debit = kredit). Saldo dompet = jumlah mutasinya, tidak p
          Tarif disimpan di data usaha (bisa diubah di Pengaturan), BUKAN ditulis mati di kode.
          GWT: When nominal 999.999 → admin 5.000; 1.000.000 → 10.000; admin diubah manual lalu nominal diubah
          → admin manual TIDAK ditimpa.
+       - Tarif e-wallet kecil (Nuril 20 Des): tujuan/asal e-wallet (DANA, GoPay, ShopeePay, …) DAN nominal < 20.000
+         → admin 3.000. Berlaku Transfer/top-up & Tarik tunai. Top-up e-wallet = Transfer ke e-wallet (bukan jenis baru).
+         Urutan tarif: e-wallet < 20.000 → 3.000; < 1.000.000 → 5.000; ≥ 1.000.000 → 10.000 (semua bisa diubah).
+         Strategi Nuril: punya akun GoPay/DANA/ShopeePay sendiri → transfer sesama platform, biaya 0.
+         Biaya tersembunyinya = isi ulang saldo dompet-dompet itu (beban `fee` pindah saldo → wajib di Laporan).
+4b. [ ] **Potongan / diskon** (ide Nuril 20 Des; setelah Transfer):
+       - Daftar potongan siap pakai di Pengaturan, mis. "Rp2.000", "Rp3.000", "Bebas admin" (= potongan sebesar admin).
+       - Dipilih di keranjang kasir DAN lembar Transfer/Tarik tunai (pill/dropdown "Potongan"), bukan ketik bebas,
+         supaya tarif tetap konsisten dan setiap potongan tercatat.
+       - Akuntansi: potongan BUKAN beban, melainkan PENGURANG PENDAPATAN (akun kontra `discount`, PSAK 72).
+         Jurnal: pendapatan dicatat penuh (kredit tarif), potongan didebit terpisah. Laporan:
+         Pendapatan kotor − Potongan = Pendapatan bersih; untung sama, tapi pendapatan tidak digelembungkan.
+       - Cek batas 6 baris jurnal: penjualan + potongan bisa mencapai 6 (kas, revenue, cogs, stock, receivable, discount).
+       - Rules: `acc` sudah string bebas → tidak perlu ubah rules; tambah tes jurnal dengan baris discount.
+       - GWT: Given admin 5.000 & potongan "Rp2.000", When simpan, Then pelanggan bayar 3.000, untung kartu hitam 3.000,
+         Laporan: pendapatan 5.000, potongan 2.000.
 5. [ ] **Tutup buku & rekap kas**: uang menurut aplikasi vs uang dihitung di laci/rekening → selisih dicatat.
 6. [ ] **Laporan** terakhir — pakai desain "Laporan per periode" di atas, isi bawah "Hari ini" = posisi dompet.
 
