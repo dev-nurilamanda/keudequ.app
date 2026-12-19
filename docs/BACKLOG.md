@@ -312,6 +312,7 @@ jurnal tidak seimbang (debit = kredit). Saldo dompet = jumlah mutasinya, tidak p
          Tarik tunai: nominal (− admin bila dipotong) > saldo Laci tunai → peringatan sama.
          Peringatan TIDAK memblokir Simpan (saldo di aplikasi bisa tertinggal dari m-banking); menunggu persetujuan Nuril.
        - Admin bertingkat (tarif Nuril 19 Des): nominal < 1.000.000 → 5.000; ≥ 1.000.000 → 10.000.
+         SAMA untuk Transfer dan Tarik tunai (dikonfirmasi Nuril 20 Des) → satu tabel tarif.
          Terisi otomatis saat nominal diketik, tetap bisa diubah per transaksi (pelanggan langganan/diskon).
          Tarif disimpan di data usaha (bisa diubah di Pengaturan), BUKAN ditulis mati di kode.
          GWT: When nominal 999.999 → admin 5.000; 1.000.000 → 10.000; admin diubah manual lalu nominal diubah
