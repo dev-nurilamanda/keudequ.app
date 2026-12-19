@@ -156,8 +156,10 @@ Draf: `docs/design/form-produk/1-form.png`, `2-kategori.png`, `3-sumber.png`.
 Buka aplikasi (sudah login): dulu splash hitam tanpa logo (`splash-icon.png` transparan) → "Memuat data
 usaha…" terang (splash ditutup sebelum data usaha siap) → Penjualan = tiga pergantian. ⓘ memakai Modal
 kedua → Android merebut fokus → keyboard turun, lembar turun-naik.
-- [ ] Given sudah login, When buka aplikasi berulang kali, Then latar gelap → logo KeudeQu muncul halus →
-      memudar membuka Penjualan; tidak ada layar "Memuat data usaha…" atau kilatan abu-abu.
+- [ ] Given sudah login, When buka aplikasi berulang kali, Then latar gelap → logo KeudeQu DIBANGUN seperti
+      di halaman masuk (garis Q, tenda jatuh, mint mengisi, ±1,5 dtk) → ditahan sebentar → memudar membuka
+      Penjualan; tidak ada "Memuat data usaha…" atau kilatan abu-abu. (Build #42 hanya logo diam ±0,3 dtk —
+      Nuril: "jelek banget gada animasi logonya", video 42114.)
 - [ ] Given lembar Tambah dompet dengan keyboard terbuka, When ketuk ⓘ, Then kartu info muncul di atas,
       keyboard TETAP terbuka, lembar tidak bergerak; ketuk di luar → kartu hilang. Sama di Pindah saldo
       & form produk.

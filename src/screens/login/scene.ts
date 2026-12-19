@@ -242,3 +242,25 @@ export const stepWater = (level: number, slosh: number, busy: boolean, t: number
     slosh: slosh + ((busy ? 26 : 14) - slosh) * (1 - Math.exp(-dt * 4)),
   };
 };
+
+/**
+ * Layar pembuka saat sudah login (video 42114): babak gelap halaman masuk saja — garis Q digambar,
+ * tenda jatuh, mint mengisi — dipercepat, logo di tengah. Selesai di INTRO_END detik, logo utuh.
+ */
+export const INTRO_SPEED = 1.45;
+export const INTRO_END = (T.fill[0] + T.fill[1]) / INTRO_SPEED;
+
+export const drawIntro = (canvas: SkCanvas, paths: LogoPaths, t: number, W: number, H: number) => {
+  'worklet';
+  const tt = t * INTRO_SPEED;
+  canvas.drawRect(Skia.XYWHRect(0, 0, W, H), fill(C.ink));
+  const fl = at(T.fill, tt);
+  logo(canvas, paths, { x: W / 2, y: H / 2, w: Math.min(W * 0.46, 210) }, tt, {
+    drawn: eDraw(at(T.pen, tt)),
+    level: eFill(fl),
+    slosh: 24 * (1 - fl * 0.6),
+    empty: C.ghost,
+    full: C.mint,
+    back: C.deep,
+  });
+};
