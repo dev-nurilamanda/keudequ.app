@@ -152,6 +152,13 @@ Draf: `docs/design/form-produk/1-form.png`, `2-kategori.png`, `3-sumber.png`.
       TIDAK muncul. When nyalakan "Bisa jadi sumber modal" di Dana, Then Dana muncul, dan menjual produk
       bersumber Dana memotong saldo Dana sebesar modal. Dompet lama: hanya jenis Server otomatis sumber modal.
 
+## Video 42090: animasi pindah tab + angka Laporan melompat (Nuril, 19 Des)
+- [ ] Given tab Penjualan, When ketuk Dompet, Then layar Dompet memudar masuk sambil bergeser sedikit dari
+      kanan (±220 ms); ketuk tab di kiri → masuk dari kiri. "Kurangi animasi" di HP aktif → tanpa gerak.
+- [ ] Given riwayat 17–19 Des Rp110.000, When buka Laporan berulang kali, Then Total tidak pernah sempat
+      tampil "19 Des · Rp12.000" (cache lokal Firestore belum lengkap). Selama memuat: "Riwayat penjualan · —".
+- Koreksi: laporan build #39 menyebut sha 9b3c2a7 — salah, yang benar 4035d3f (sha kini diambil dari git).
+
 ## Temuan video 42040: buka dompet terasa "glitch" (Nuril, 19 Des)
 Frame 24 fps: ±80 ms pertama mutasi belum dimuat → tombol Pindah saldo menempel di bawah kartu hitam,
 lalu melompat turun saat mutasi muncul.

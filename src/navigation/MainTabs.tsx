@@ -1,6 +1,7 @@
 import type { User } from '@react-native-firebase/auth';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import Animated, { Easing, withTiming } from 'react-native-reanimated';
 import { TabBar } from '../components/TabBar';
 import type { Business } from '../lib/business';
 import { cartCount, cartReducer } from '../lib/cart';
@@ -20,6 +21,22 @@ import { WalletsScreen } from '../screens/WalletsScreen';
 import { colors } from '../theme';
 
 type Tab = 'sales' | 'products' | 'wallets' | 'reports' | 'settings';
+const TAB_ORDER: Tab[] = ['sales', 'products', 'wallets', 'reports', 'settings'];
+
+/**
+ * Masuk tab: memudar + geser sedikit dari arah tab yang diketuk (kanan → dari kanan). Pendek (±220 ms)
+ * supaya terasa halus tanpa membuat kasir menunggu. "Kurangi animasi" di HP dihormati (ReduceMotion.System).
+ */
+const enterFrom = (dx: number) => () => {
+  'worklet';
+  return {
+    initialValues: { opacity: 0, transform: [{ translateX: dx }] },
+    animations: {
+      opacity: withTiming(1, { duration: 200 }),
+      transform: [{ translateX: withTiming(0, { duration: 220, easing: Easing.out(Easing.cubic) }) }],
+    },
+  };
+};
 
 /**
  * Data yang dipakai banyak layar (produk, penjualan hari ini, keranjang, status sinkron)
@@ -27,6 +44,11 @@ type Tab = 'sales' | 'products' | 'wallets' | 'reports' | 'settings';
  */
 export function MainTabs({ user, business, buildLabel }: { user: User; business: Business; buildLabel: string }) {
   const [tab, setTab] = useState<Tab>('sales');
+  const [dir, setDir] = useState(0);
+  const go = (t: Tab) => {
+    setDir(Math.sign(TAB_ORDER.indexOf(t) - TAB_ORDER.indexOf(tab)));
+    setTab(t);
+  };
   const [picking, setPicking] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [toast, setToast] = useState('');
@@ -96,13 +118,13 @@ export function MainTabs({ user, business, buildLabel }: { user: User; business:
         onBack={closePick}
         onSaved={(msg) => {
           setPicking(false);
-          setTab('sales');
+          go('sales');
           setDay(today); // penjualan baru selalu tercatat hari ini
           say(msg);
         }}
         onGoToProducts={() => {
           setPicking(false);
-          setTab('products');
+          go('products');
         }}
       />
     );
@@ -110,7 +132,7 @@ export function MainTabs({ user, business, buildLabel }: { user: User; business:
 
   return (
     <View style={styles.root}>
-      <View style={styles.root}>
+      <Animated.View key={tab} entering={enterFrom(dir * 14)} style={styles.root}>
         {tab === 'sales' ? (
           <SalesScreen
             day={day}
@@ -151,13 +173,13 @@ export function MainTabs({ user, business, buildLabel }: { user: User; business:
             sync={sync}
             onOpenDay={(d) => {
               setDay(d);
-              setTab('sales');
+              go('sales');
             }}
           />
         ) : (
           <SettingsScreen user={user} business={business} buildLabel={buildLabel} sync={sync} />
         )}
-      </View>
+      </Animated.View>
       <TabBar<Tab>
         tabs={[
           { key: 'sales', label: 'Penjualan', icon: 'receipt-outline', iconOn: 'receipt' },
@@ -167,7 +189,7 @@ export function MainTabs({ user, business, buildLabel }: { user: User; business:
           { key: 'settings', label: 'Pengaturan', icon: 'settings-outline', iconOn: 'settings' },
         ]}
         active={tab}
-        onChange={setTab}
+        onChange={go}
         onWhite={tab === 'sales'}
       />
       <SaleDetailSheet

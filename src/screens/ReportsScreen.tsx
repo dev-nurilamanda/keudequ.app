@@ -51,7 +51,11 @@ export function ReportsScreen({ bizId, todaySales, accounts, sync, onOpenDay }: 
   const oldest = rows.length ? rows[rows.length - 1].day : today;
   const fresh = oldest > from;
   const span = (a: string) => (a === today ? formatShortDay(today) : `${formatShortDay(a)} – ${formatShortDay(today)}`);
-  const title = !rows.length
+  // Riwayat belum dimuat → jangan tampilkan judul/total yang baru berisi hari ini (sempat terlihat
+  // "19 Des · Rp12.000" lalu berubah jadi Rp110.000, video 42090).
+  const title = !days
+    ? 'Riwayat penjualan'
+    : !rows.length
     ? 'Riwayat penjualan'
     : fresh
       ? `Sejak mulai mencatat · ${span(oldest)}`
@@ -88,7 +92,7 @@ export function ReportsScreen({ bizId, todaySales, accounts, sync, onOpenDay }: 
           <View style={styles.row}>
             <Text style={[font(600, 14), styles.flex]}>Total</Text>
             {/* Riwayat gagal dimuat → jangan tampilkan total yang hanya berisi hari ini. */}
-            {error ? (
+            {error || !days ? (
               <Text style={font(700, 14, colors.muted)}>—</Text>
             ) : (
               <View style={styles.right}>

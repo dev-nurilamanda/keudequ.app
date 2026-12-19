@@ -34,40 +34,64 @@ export function windowStart(days: number) {
  * butuh indeks komposit (build #25: failed-precondition), jadi dibalik di HP saja.
  * Gagal membaca → `error` diisi (JANGAN dianggap "tidak ada riwayat": total jadi salah tanpa peringatan).
  */
+// Ringkasan terakhir: membuka tab Laporan lagi langsung tampil, lalu diperbarui live.
+const summaryCache = new Map<string, DailySummary[]>();
+
 export function useDailySummaries(bizId: string, days = 30) {
-  const [rows, setRows] = useState<DailySummary[] | null>(null);
+  const key = `${bizId}/${days}`;
+  const [rows, setRows] = useState<DailySummary[] | null>(() => summaryCache.get(key) ?? null);
   const [error, setError] = useState<string | null>(null);
-  useEffect(
-    () =>
-      onSnapshot(
-        query(
-          collection(getFirestore(), `businesses/${bizId}/dailySummary`),
-          where(documentId(), '>=', windowStart(days)),
-          orderBy(documentId()),
-        ),
-        (snap) => {
-          setError(null);
-          setRows(
-            [...snap.docs].reverse().map((d) => {
-              const x = d.data();
-              return {
-                day: d.id,
-                total: Number(x.total ?? 0),
-                count: Number(x.count ?? 0),
-                profit: Number(x.profit ?? 0),
-                byMethod: (x.byMethod as DailySummary['byMethod']) ?? {},
-                voided: Number(x.voided ?? 0),
-              };
-            }),
-          );
-        },
-        (e) => {
-          setRows(null);
-          setError(e.message);
-        },
+  useEffect(() => {
+    let wait: ReturnType<typeof setTimeout> | undefined;
+    const unsub = onSnapshot(
+      query(
+        collection(getFirestore(), `businesses/${bizId}/dailySummary`),
+        where(documentId(), '>=', windowStart(days)),
+        orderBy(documentId()),
       ),
-    [bizId, days],
-  );
+      { includeMetadataChanges: true },
+      (snap) => {
+        setError(null);
+        const list: DailySummary[] = [...snap.docs].reverse().map((d) => {
+          const x = d.data();
+          return {
+            day: d.id,
+            total: Number(x.total ?? 0),
+            count: Number(x.count ?? 0),
+            profit: Number(x.profit ?? 0),
+            byMethod: (x.byMethod as DailySummary['byMethod']) ?? {},
+            voided: Number(x.voided ?? 0),
+          };
+        });
+        if (wait) clearTimeout(wait);
+        if (!snap.metadata.fromCache) {
+          summaryCache.set(key, list);
+          setRows(list);
+          return;
+        }
+        // Cache lokal Firestore bisa belum lengkap (mis. hanya ringkasan hari ini) → Total sempat
+        // salah lalu melompat. Gabungkan dengan hasil server terakhir; bila belum ada, tunggu server
+        // sebentar dan baru pakai cache bila memang offline.
+        const known = summaryCache.get(key);
+        if (known) {
+          const byDay = new Map(known.map((r) => [r.day, r]));
+          for (const r of list) byDay.set(r.day, r);
+          setRows([...byDay.values()].sort((p, q) => (p.day < q.day ? 1 : -1)));
+        } else {
+          wait = setTimeout(() => setRows(list), 1200);
+        }
+      },
+      (e) => {
+        if (wait) clearTimeout(wait);
+        setRows(null);
+        setError(e.message);
+      },
+    );
+    return () => {
+      if (wait) clearTimeout(wait);
+      unsub();
+    };
+  }, [bizId, days, key]);
   return { days: rows, error };
 }
 
