@@ -286,7 +286,7 @@ jurnal tidak seimbang (debit = kredit). Saldo dompet = jumlah mutasinya, tidak p
          (untung kotor − semua beban, termasuk admin pindah saldo) hanya di Laporan.
        - Celah sekarang: beban `fee` di jurnal pindah saldo belum dikurangkan di mana pun → wajib masuk Laporan.
          Kasus nyata Nuril: admin jasa 5.000, isi ulang BSI lewat agen lain kena 5.000 → untung bersih 0.
-       - Saat untung bersih sudah ada di Laporan: tambahkan ke ⓘ "Untung hari ini": "Untung bersih ada di Laporan."
+       - ⓘ "Untung hari ini" TIDAK ditambah apa pun lagi, juga setelah untung bersih ada di Laporan (Nuril: sudah cukup, jangan panjang).
        - Belum diputuskan: perlu angka terpisah "nominal yang diputar" (volume transfer) atau tidak.
 5. [ ] **Tutup buku & rekap kas**: uang menurut aplikasi vs uang dihitung di laci/rekening → selisih dicatat.
 6. [ ] **Laporan** terakhir — pakai desain "Laporan per periode" di atas, isi bawah "Hari ini" = posisi dompet.
