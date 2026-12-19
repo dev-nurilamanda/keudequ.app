@@ -293,6 +293,12 @@ jurnal tidak seimbang (debit = kredit). Saldo dompet = jumlah mutasinya, tidak p
        - Draf form: scratchpad trf-draf.png (Pilih produk → tombol Transfer/Tarik tunai → lembar; Ditambah/Dipotong).
        - Dropdown platform pelanggan berisi nama lengkap bank + e-wallet Indonesia: Transfer → "Tujuan",
          Tarik tunai → "Dari". TANPA logo/ikon bank, TANPA warna/lencana inisial (keputusan Nuril 20 Des).
+       - Platform pelanggan (bank/e-wallet) hanya KETERANGAN; jurnal hanya sisi kita: Transfer = Laci +, dompet −;
+         Tarik tunai = dompet +, Laci −. Bank↔e-wallet bukan jenis baru. "Transfer dari/Masuk ke" = dompet mana pun.
+       - Biaya bank otomatis: sesama platform 0, bank→bank beda bank 2.500 (batas BI-FAST); pasangan lain
+         (bank↔e-wallet) = ingat biaya terakhir untuk pasangan yang sama. Tarif e-wallet TIDAK ditulis di kode.
+       - "Tukar saldo" (tanpa tunai, mis. GoPay → DANA kita → BRI pelanggan) TIDAK dibuat: Nuril tidak menerimanya
+         (juga melindungi rekening dari dana tak jelas).
 5. [ ] **Tutup buku & rekap kas**: uang menurut aplikasi vs uang dihitung di laci/rekening → selisih dicatat.
 6. [ ] **Laporan** terakhir — pakai desain "Laporan per periode" di atas, isi bawah "Hari ini" = posisi dompet.
 
