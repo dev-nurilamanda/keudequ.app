@@ -376,6 +376,14 @@ jurnal tidak seimbang (debit = kredit). Saldo dompet = jumlah mutasinya, tidak p
        - Rules: `acc` sudah string bebas → tidak perlu ubah rules; tambah tes jurnal dengan baris discount.
        - GWT: Given admin 5.000 & potongan "Rp2.000", When simpan, Then pelanggan bayar 3.000, untung kartu hitam 3.000,
          Laporan: pendapatan 5.000, potongan 2.000.
+4c. [ ] **Tambah modal & Ambil uang pribadi (prive)** (usul Nuril 20 Des, belum dikerjakan):
+       - Tambah modal = uang pribadi pemilik masuk ke dompet usaha, kapan saja: Dompet (D) / Modal pemilik (K).
+         Bukan pendapatan, bukan pindah saldo (tidak mengurangi dompet lain). "Isi saldo awal" = tambah modal pertama
+         → kelak bisa disatukan (satu tombol, satu jalur jurnal).
+       - Prive = pemilik mengambil uang usaha untuk keperluan pribadi: Prive/Modal (D) / Dompet (K). Bukan beban →
+         tidak mengurangi untung, tapi mengurangi uang di dompet. Tanpa ini, uang laci "hilang" tanpa jejak.
+       - Hanya pemilik. Rules: kind jurnal baru (mis. 'capital', 'drawing') atau pakai 'opening' + kind baru prive
+         → perlu ubah rules + tes emulator.
 5. [ ] **Tutup buku & rekap kas**: uang menurut aplikasi vs uang dihitung di laci/rekening → selisih dicatat.
 6. [ ] **Laporan** terakhir — pakai desain "Laporan per periode" di atas, isi bawah "Hari ini" = posisi dompet.
 
