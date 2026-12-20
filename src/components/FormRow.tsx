@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
-import { formatNumber } from '../lib/format';
+import { cleanDigits, moneyField } from '../lib/money';
 import { InfoLabel } from './InfoTip';
 import { colors, font } from '../theme';
 
@@ -18,23 +18,68 @@ export function FormRow({ label, info, sub, children }: { label: string; info?: 
   );
 }
 
-/** Kotak uang "Rp ____" rata kanan, angka besar. Nilai = teks angka mentah. */
-export function MoneyInput({ value, onChangeText, ...rest }: { value: string; onChangeText: (t: string) => void } & Omit<TextInputProps, 'value' | 'onChangeText'>) {
-  const shown = value ? formatNumber(Number(value)) : '';
+/**
+ * Kotak uang "Rp ____" rata kanan, angka besar. Nilai = teks angka mentah.
+ * Tanpa kedip (video 42184): TextInput menyimpan angka mentah persis seperti diketik (teksnya transparan),
+ * angka bertitik digambar di atasnya. Dulu TextInput berisi teks bertitik → tiap ketikan Android
+ * menulis "5088" dulu, lalu ditimpa "5.088" satu frame kemudian.
+ */
+export function MoneyInput({
+  value,
+  onChangeText,
+  onFocus,
+  onBlur,
+  ...rest
+}: { value: string; onChangeText: (t: string) => void } & Omit<TextInputProps, 'value' | 'onChangeText'>) {
+  const { input, display } = moneyField(value);
+  const [focused, setFocused] = useState(false);
+  // Baru disentuh = seluruh angka terpilih (ketikan pertama mengganti angka lama), seperti selectTextOnFocus.
+  const [selected, setSelected] = useState(false);
   return (
     // Melebar mengikuti panjang angka supaya 100.000.000 tidak terpotong.
-    <View style={[styles.money, { width: Math.min(220, Math.max(132, 58 + shown.length * 11.5)) }]}>
+    <View style={[styles.money, { width: Math.min(220, Math.max(132, 58 + display.length * 11.5)) }]}>
       <Text style={font(600, 13, colors.muted)}>Rp</Text>
-      <TextInput
-        value={shown}
-        onChangeText={(t) => onChangeText(t.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 10))}
-        keyboardType="number-pad"
-        placeholder="0"
-        placeholderTextColor={colors.muted}
-        selectTextOnFocus
-        style={[font(700, 18), styles.moneyInput]}
-        {...rest}
-      />
+      <View style={styles.field}>
+        <View style={styles.shown} pointerEvents="none">
+          <Text
+            style={[font(700, 18, display ? colors.ink : colors.muted), selected && display ? styles.selected : null]}
+            numberOfLines={1}
+          >
+            {display || '0'}
+          </Text>
+          {focused && !selected ? <View style={styles.caret} /> : null}
+        </View>
+        <TextInput
+          value={input}
+          onChangeText={(t) => {
+            setSelected(false);
+            onChangeText(cleanDigits(t));
+          }}
+          keyboardType="number-pad"
+          selectTextOnFocus
+          caretHidden
+          // Sorotan & pegangan asli disembunyikan: teks asli (tanpa titik) tidak sejajar dengan tampilan.
+          selectionColor="transparent"
+          selectionHandleColor="transparent"
+          contextMenuHidden
+          onFocus={(e) => {
+            setFocused(true);
+            setSelected(!!input);
+            onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setFocused(false);
+            setSelected(false);
+            onBlur?.(e);
+          }}
+          onSelectionChange={(e) => {
+            const { start, end } = e.nativeEvent.selection;
+            setSelected(end > start);
+          }}
+          style={[font(700, 18, 'transparent'), styles.moneyInput]}
+          {...rest}
+        />
+      </View>
     </View>
   );
 }
@@ -52,5 +97,10 @@ const styles = StyleSheet.create({
     paddingRight: 14,
     gap: 4,
   },
-  moneyInput: { flex: 1, textAlign: 'right', paddingVertical: 0 },
+  field: { flex: 1, justifyContent: 'center' },
+  shown: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
+  selected: { backgroundColor: '#BFE8D4', borderRadius: 4 },
+  caret: { width: 2, height: 22, marginLeft: 1, borderRadius: 1, backgroundColor: colors.profit },
+  // Teks asli transparan: hanya menerima ketikan; yang terlihat adalah `shown`.
+  moneyInput: { textAlign: 'right', paddingVertical: 0, height: 44 },
 });

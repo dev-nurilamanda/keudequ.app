@@ -215,6 +215,16 @@ Prinsip: catatan tidak pernah dihapus, hanya dipindah/ditutup. Buku harus sama d
 - [ ] Given semua tersimpan, Then tidak ada awan di kepala 3 halaman; matikan data → muncul awan "Offline".
 - [ ] Given Transfer, When ketuk "Transfer dari", Then daftar dompet + saldo terbuka di bawah; pilih → tertutup.
 
+## Temuan Nuril (video 42184, 20 Des): angka berkedip saat mengetik — semua kotak uang
+- Bukti frame penuh: frame 1039 kotak menampilkan "5088" mentah lalu frame 1040 "5.088"; frame 1047 "50.8888"
+  lalu "508.888". Penyebab: isi TextInput = teks bertitik → Android menulis ketikan dulu, JS menimpa 1 frame kemudian.
+- Perbaikan (MoneyInput, dipakai SEMUA kotak uang): TextInput menyimpan angka mentah persis seperti diketik
+  (teks transparan, kursor & sorotan asli disembunyikan); angka bertitik + kursor digambar di atasnya.
+  Tes `tests/money.test.mjs` gagal dengan perilaku lama (berhenti di ketikan "8", sama dengan video), lolos sekarang.
+- [ ] Given Uang pemilik → Jumlah, When ketik 508888 cepat, Then tidak pernah tampil angka tanpa titik / digit dobel.
+- [ ] Given kotak berisi 500.000, When disentuh, Then angka tersorot hijau; ketik 5 → menjadi 5 (angka lama terganti).
+- [ ] Given Transfer Nominal/Admin/Biaya bank, Pembayaran "Uang diterima", Saldo awal, Tarif, Diskon: sama mulusnya.
+
 ## Masukan Nuril 20 Des (draf 42172–42173): akun Uang pemilik, Pembayaran baru, Diskon
 - Prive BUKAN beban dan BUKAN dompet: akun `drawing` (lawan modal). Nuril butuh angkanya terlihat → akun
   "Uang pemilik" di Dompet (bagian "Pemilik", hanya pemilik): baris "Diambil bulan ini Rp…" → halaman sendiri
