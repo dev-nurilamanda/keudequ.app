@@ -76,7 +76,7 @@ export function MoneyInput({
             const { start, end } = e.nativeEvent.selection;
             setSelected(end > start);
           }}
-          style={[font(700, 18, 'transparent'), styles.moneyInput]}
+          style={[font(700, 18, colors.ink), styles.moneyInput]}
           {...rest}
         />
       </View>
@@ -101,6 +101,8 @@ const styles = StyleSheet.create({
   shown: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
   selected: { backgroundColor: '#BFE8D4', borderRadius: 4 },
   caret: { width: 2, height: 22, marginLeft: 1, borderRadius: 1, backgroundColor: colors.profit },
-  // Teks asli transparan: hanya menerima ketikan; yang terlihat adalah `shown`.
-  moneyInput: { textAlign: 'right', paddingVertical: 0, height: 44 },
+  // Kotak asli tak terlihat (opacity 0): hanya menerima ketikan; yang terlihat adalah `shown`.
+  // Jangan pakai warna teks 'transparent': Android mengabaikannya → angka mentah "20000"
+  // tercetak menumpuk di bawah "20.000" (Tarif admin, build #52, foto 42230).
+  moneyInput: { textAlign: 'right', paddingVertical: 0, height: 44, opacity: 0 },
 });

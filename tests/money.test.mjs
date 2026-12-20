@@ -23,3 +23,14 @@ test('cleanDigits: buang non-angka & nol di depan, maks 10 digit', () => {
   assert.equal(cleanDigits('12345678901'), '1234567890');
   assert.equal(moneyField('').display, '');
 });
+
+// Foto 42230 (build #52): "20.000" tercetak menumpuk dengan "20000" di semua kotak uang.
+// Warna teks 'transparent' pada TextInput diabaikan Android, jadi angka mentah ikut terlihat.
+// Di bawah 1.000 tidak kelihatan karena mentah = tampilan (tanpa titik) dan menumpuk pas.
+// Penjaga: kotak asli harus disembunyikan lewat opacity 0, bukan warna teks.
+test('MoneyInput menyembunyikan kotak asli dengan opacity 0, bukan warna transparan', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile(new URL('../src/components/FormRow.tsx', import.meta.url), 'utf8');
+  assert.match(src, /moneyInput:\s*\{[^}]*opacity:\s*0/);
+  assert.doesNotMatch(src, /font\([^)]*'transparent'\)/);
+});

@@ -482,3 +482,11 @@ jurnal tidak seimbang (debit = kredit). Saldo dompet = jumlah mutasinya, tidak p
 ## Ditunda (diputuskan Nuril)
 
 - [ ] P3 Pelunasan utang — uang masuk, BUKAN penjualan baru (pendapatan tidak dihitung dua kali)
+
+## Temuan foto 42230 (build #52) — angka uang tercetak dobel ✅
+Penyebab: kotak asli memakai warna teks `transparent`, yang diabaikan Android → angka mentah
+"20000" tercetak di bawah tampilan "20.000". Di bawah 1.000 tak terlihat karena keduanya sama persis.
+Perbaikan: kotak asli disembunyikan dengan `opacity: 0`; tes penjaga di `tests/money.test.mjs`.
+- [ ] Given Tarif admin berisi 20.000 / 3.000 / 1.000.000 / 5.000 / 10.000, When halaman dibuka, Then setiap angka tampil sekali, tidak tebal menumpuk.
+- [ ] Given kotak Nominal di Transfer, When mengetik 1500000, Then tampil 1.500.000 bersih tanpa bayangan dan tanpa kedip.
+- [ ] Given kotak berisi 20.000, When diketuk, Then angka tersorot hijau dan ketikan pertama menggantinya.
