@@ -215,6 +215,20 @@ Prinsip: catatan tidak pernah dihapus, hanya dipindah/ditutup. Buku harus sama d
 - [ ] Given semua tersimpan, Then tidak ada awan di kepala 3 halaman; matikan data → muncul awan "Offline".
 - [ ] Given Transfer, When ketuk "Transfer dari", Then daftar dompet + saldo terbuka di bawah; pilih → tertutup.
 
+## Permintaan Nuril 20 Des: serasikan penulisan nama bank & e-wallet di seluruh aplikasi
+- Satu sumber nama resmi: `src/lib/platforms.ts` (PLATFORMS). `findPlatform()` mengenali tulisan yang jelas sama
+  ("Dana", "bsi", "Bank Syariah Indonesia") — ketat: "BSI Kantor" bukan BSI.
+- Nama dompet Bank/E-wallet = DROPDOWN dari daftar resmi (bisa dicari); "Pakai …" hanya bila tidak ada di daftar.
+  Tunai & Server tetap diketik (Digipos, WeKios).
+- Dompet lama dirapikan otomatis sekali (pemilik): "Dana" → "DANA", "Bank Syariah Indonesia" →
+  "Bank Syariah Indonesia (BSI)". Jurnal & transaksi lama TIDAK diubah (jejak), hanya TAMPIL dengan nama resmi.
+- Sumber modal produk lama tetap cocok dengan dompet yang dirapikan (kunci platform); pilihan tidak dobel.
+- Nama dobel dicegah: "bsi" ditolak bila "Bank Syariah Indonesia (BSI)" sudah ada.
+- [ ] Given dompet "Dana" & "Bank Syariah Indonesia", When buka build baru (pemilik), Then tampil "DANA" &
+      "Bank Syariah Indonesia (BSI)"; transaksi lama di Penjualan juga tampil "DANA".
+- [ ] Given Tambah dompet → Jenis Bank, When ketuk Nama → ketik "rakyat", Then "Bank Rakyat Indonesia (BRI)".
+- [ ] Given Jenis E-wallet, Then daftar hanya DANA, GoPay, OVO, ShopeePay, LinkAja.
+
 ## Temuan Nuril (video 42184, 20 Des): angka berkedip saat mengetik — semua kotak uang
 - Bukti frame penuh: frame 1039 kotak menampilkan "5088" mentah lalu frame 1040 "5.088"; frame 1047 "50.8888"
   lalu "508.888". Penyebab: isi TextInput = teks bertitik → Android menulis ketikan dulu, JS menimpa 1 frame kemudian.

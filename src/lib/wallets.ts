@@ -11,6 +11,8 @@
  * drawing (prive: uang usaha diambil pemilik), fee (beban admin bank).
  */
 
+import { findPlatform, platformKey } from './platforms.ts';
+
 export type WalletKind = 'cash' | 'bank' | 'ewallet' | 'server';
 
 export type Wallet = {
@@ -160,9 +162,8 @@ export const isSource = (w: Wallet) => w.active && w.kind !== 'cash' && w.source
 export function saleLines(sale: SaleForJournal, wallets: Wallet[]): Line[] | null {
   const pay = payAccount(sale, wallets);
   if (!pay) return null;
-  const byName = new Map(
-    wallets.filter(isSource).map((w) => [w.name.trim().toLowerCase(), w.id]),
-  );
+  // Kunci platform: "Bank Syariah Indonesia" di produk tetap cocok dengan dompet "Bank Syariah Indonesia (BSI)".
+  const byName = new Map(wallets.filter(isSource).map((w) => [platformKey(w.name), w.id]));
   const credits = new Map<string, number>();
   let cost = 0;
   for (const it of sale.items) {
@@ -170,7 +171,7 @@ export function saleLines(sale: SaleForJournal, wallets: Wallet[]): Line[] | nul
     const c = it.cost * it.qty;
     if (!c) continue;
     cost += c;
-    const w = it.source ? byName.get(it.source.trim().toLowerCase()) : undefined;
+    const w = it.source ? byName.get(platformKey(it.source)) : undefined;
     const acc = w ? wacc(w) : 'stock';
     credits.set(acc, (credits.get(acc) ?? 0) + c);
   }
@@ -227,14 +228,17 @@ export function walletRows(journals: Journal[], walletId: string, balance: numbe
 }
 
 /** Judul & keterangan mutasi dari sudut satu dompet. */
+/** Nama dompet di jurnal lama ditampilkan resmi ("Dana" -> "DANA"); jurnal tidak diubah. */
+const shown = (n?: string) => (n ? (findPlatform(n)?.name ?? n) : n);
+
 export function describe(j: Journal, walletId: string, amount: number): { title: string; sub: string } {
   switch (j.kind) {
     case 'opening':
       return { title: 'Saldo awal', sub: 'Modal masuk, bukan pendapatan' };
     case 'move':
       return amount > 0
-        ? { title: `Dari ${j.meta?.from ?? 'dompet lain'}`, sub: 'Pindah saldo' }
-        : { title: `Ke ${j.meta?.to ?? 'dompet lain'}`, sub: j.lines.some((l) => l.acc === 'fee') ? 'Pindah saldo + biaya admin' : 'Pindah saldo' };
+        ? { title: `Dari ${shown(j.meta?.from) ?? 'dompet lain'}`, sub: 'Pindah saldo' }
+        : { title: `Ke ${shown(j.meta?.to) ?? 'dompet lain'}`, sub: j.lines.some((l) => l.acc === 'fee') ? 'Pindah saldo + biaya admin' : 'Pindah saldo' };
     case 'capital':
       return { title: 'Tambah modal', sub: j.note };
     case 'drawing':
@@ -258,7 +262,8 @@ export function validateWallet(w: { name: string; lowAt?: number }, others: Wall
   const n = w.name.trim();
   if (!n) return 'Nama dompet wajib diisi.';
   if (n.length > 40) return 'Nama dompet maksimal 40 karakter.';
-  if (others.some((o) => o.id !== selfId && o.name.trim().toLowerCase() === n.toLowerCase())) return `Dompet "${n}" sudah ada.`;
+  const same = others.find((o) => o.id !== selfId && platformKey(o.name) === platformKey(n));
+  if (same) return `Dompet "${same.name}" sudah ada.`;
   return null;
 }
 
@@ -310,4 +315,20 @@ export function shiftMonth(month: string, n: number) {
   const [y, m] = month.split('-').map(Number);
   const d = new Date(y, m - 1 + n, 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+/**
+ * Dompet bank/e-wallet yang tulisannya beda dari nama resmi ("Dana" → "DANA",
+ * "Bank Syariah Indonesia" → "Bank Syariah Indonesia (BSI)"). Dilewati bila ada dompet lain dengan platform sama.
+ */
+export function walletRenames(wallets: Wallet[]): { id: string; name: string }[] {
+  const out: { id: string; name: string }[] = [];
+  for (const w of wallets) {
+    if (w.kind !== 'bank' && w.kind !== 'ewallet') continue;
+    const p = findPlatform(w.name);
+    if (!p || p.name === w.name) continue;
+    if (wallets.some((o) => o.id !== w.id && findPlatform(o.name)?.name === p.name)) continue;
+    out.push({ id: w.id, name: p.name });
+  }
+  return out;
 }

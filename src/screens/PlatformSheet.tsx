@@ -4,7 +4,7 @@ import { Animated, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Divider } from '../components/Card';
 import { RoundButton } from '../components/RoundButton';
-import { customPlatform, searchPlatforms, type Platform } from '../lib/transfer';
+import { customPlatform, findPlatform, searchPlatforms, type Platform } from '../lib/platforms';
 import { useKeyboardOpen } from '../lib/useKeyboardOpen';
 import { colors, font, radius, type } from '../theme';
 
@@ -35,7 +35,8 @@ export function PlatformSheet({ title, value, onPick, onClose }: Props) {
     { title: 'Bank', data: found.filter((p) => p.kind === 'bank') },
   ].filter((s) => s.data.length);
   const typed = q.trim();
-  const exact = found.some((p) => p.short.toLowerCase() === typed.toLowerCase() || p.name.toLowerCase() === typed.toLowerCase());
+  // "Pakai …" hanya untuk nama yang benar-benar tidak ada di daftar resmi (cegah "Bank Syariah Indonesia" ganda).
+  const exact = !!findPlatform(typed);
 
   const row = (p: Platform, i: number) => {
     const on = !!value && value.name === p.name;

@@ -9,8 +9,8 @@ import type { PaymentAccount, Sale } from '../lib/ledger';
 import { useProducts } from '../lib/products';
 import { dayKey, useDaySales } from '../lib/sales';
 import { useSyncStatus } from '../lib/sync';
-import { createDefaultWallets, useWallets } from '../lib/walletStore';
-import { isSource } from '../lib/wallets';
+import { createDefaultWallets, renameWallets, useWallets } from '../lib/walletStore';
+import { isSource, walletRenames } from '../lib/wallets';
 import { PickProductScreen } from '../screens/PickProductScreen';
 import { ProductsScreen } from '../screens/ProductsScreen';
 import { ReportsScreen } from '../screens/ReportsScreen';
@@ -77,6 +77,15 @@ export function MainTabs({ user, business, buildLabel }: { user: User; business:
       seeded.current = false;
     });
   }, [noWallets, isOwner, business.id, business.paymentAccounts]);
+
+  // Nama dompet bank/e-wallet diserasikan ke daftar resmi ("Dana" → "DANA"), sekali per buka aplikasi (pemilik).
+  const renamed = useRef(false);
+  useEffect(() => {
+    if (!wallets || !isOwner || renamed.current) return;
+    const list = walletRenames(wallets);
+    renamed.current = true;
+    if (list.length) renameWallets(business.id, list).catch(() => (renamed.current = false));
+  }, [wallets, isOwner, business.id]);
 
   // Cara bayar saat menjual = dompet "Bisa untuk bayar pelanggan" (satu daftar, diatur di tab Dompet).
   const payAccounts: PaymentAccount[] = useMemo(

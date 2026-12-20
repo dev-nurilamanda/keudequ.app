@@ -6,9 +6,11 @@ import { Card, Divider } from '../components/Card';
 import { FormRow, MoneyInput } from '../components/FormRow';
 import { InfoLabel } from '../components/InfoTip';
 import { SegmentedControl } from '../components/SegmentedControl';
+import { PlatformSelect } from '../components/PlatformSelect';
 import { WalletSelect } from '../components/WalletSelect';
 import { PillButton } from '../components/PillButton';
 import { formatNumber, formatRupiah } from '../lib/format';
+import { findPlatform } from '../lib/platforms';
 import { addWallet, deleteWallet, moveBalance, ownerMoney, setOpening, updateWallet } from '../lib/walletStore';
 import { KIND_LABEL, validateMove, validateOwner, validateWallet, type OwnerMode, type Wallet, type WalletKind } from '../lib/wallets';
 import { colors, font, type } from '../theme';
@@ -52,7 +54,9 @@ export function WalletFormSheet({
 
   useEffect(() => {
     if (!visible) return;
-    setName(wallet?.name ?? '');
+    // Dompet lama dengan tulisan tidak resmi ("Dana") langsung tampil dengan nama resmi ("DANA").
+    const official = wallet && (wallet.kind === 'bank' || wallet.kind === 'ewallet') ? findPlatform(wallet.name)?.name : undefined;
+    setName(official ?? wallet?.name ?? '');
     setKind(wallet?.kind ?? 'bank');
     setOpeningAmt('');
     setLowAt(wallet?.lowAt ? String(wallet.lowAt) : '');
@@ -89,18 +93,22 @@ export function WalletFormSheet({
       footer={<PillButton title="Simpan dompet" onPress={save} />}
     >
       <Card>
-        <View style={styles.nameRow}>
-          <Text style={font(500, 15)}>Nama</Text>
-          <TextInput
-            value={name}
-            onChangeText={setName}
-            placeholder="mis. DANA, BRI, Digipos"
-            placeholderTextColor={colors.muted}
-            maxLength={40}
-            accessibilityLabel="Nama dompet"
-            style={[font(700, 15), styles.nameInput]}
-          />
-        </View>
+        {kind === 'bank' || kind === 'ewallet' ? (
+          <PlatformSelect label="Nama" kind={kind} value={name} onChange={setName} />
+        ) : (
+          <View style={styles.nameRow}>
+            <Text style={font(500, 15)}>Nama</Text>
+            <TextInput
+              value={name}
+              onChangeText={setName}
+              placeholder={kind === 'server' ? 'mis. Digipos, WeKios' : 'mis. Laci tunai'}
+              placeholderTextColor={colors.muted}
+              maxLength={40}
+              accessibilityLabel="Nama dompet"
+              style={[font(700, 15), styles.nameInput]}
+            />
+          </View>
+        )}
         <Divider />
         <View style={styles.block}>
           <Text style={font(500, 15)}>Jenis</Text>
@@ -113,6 +121,9 @@ export function WalletFormSheet({
                   onPress={() => {
                     if (isCash) return;
                     setKind(k);
+                    // Ganti jenis: nama resmi jenis lain dikosongkan (DANA bukan bank).
+                    const p = findPlatform(name);
+                    if (p && p.kind !== k) setName('');
                     // Dompet baru: Server pulsa biasanya sumber modal; jenis lain tidak, kecuali kamu nyalakan.
                     if (!wallet) setSource(k === 'server');
                   }}

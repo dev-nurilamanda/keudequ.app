@@ -31,7 +31,11 @@ import {
   type ProductInput,
   type ProductType,
 } from '../lib/products';
+import { findPlatform } from '../lib/platforms';
 import { colors, font, radius } from '../theme';
+
+/** Nama bank/e-wallet ditulis resmi; nama lain (Digipos, Grosir) apa adanya. */
+const officialName = (s?: string) => (s ? (findPlatform(s)?.name ?? s) : s);
 
 type Props = {
   bizId: string;
@@ -91,7 +95,8 @@ export function ProductFormModal({ bizId, visible, product, allProducts, walletN
     () => ({
       category: mergeCategories([...allProducts.map((p) => p.category), ...added.category]),
       provider: mergeOptions(DEFAULT_PROVIDERS, [...allProducts.map((p) => p.provider), ...added.provider]),
-      source: mergeOptions([...walletNames, ...DEFAULT_SOURCES], [...allProducts.map((p) => p.source), ...added.source]),
+      // Nama bank/e-wallet lama ("Bank Syariah Indonesia") tampil dengan nama resmi, tidak dobel.
+      source: mergeOptions([...walletNames, ...DEFAULT_SOURCES], [...allProducts.map((p) => officialName(p.source)), ...added.source]),
     }),
     [allProducts, added, walletNames],
   );
@@ -103,7 +108,7 @@ export function ProductFormModal({ bizId, visible, product, allProducts, walletN
     setName(product?.name ?? '');
     setCategory(product?.category ?? DEFAULT_CATEGORY_FOR[t]);
     setProvider(product?.provider ?? '');
-    setSource(product?.source ?? '');
+    setSource(officialName(product?.source) ?? '');
     setPrice(product ? String(product.price) : '');
     setCost(product?.cost !== undefined ? String(product.cost) : '');
     setStock(product?.stock !== undefined ? String(product.stock) : '');

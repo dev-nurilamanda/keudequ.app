@@ -16,6 +16,7 @@ import { useEffect, useState } from 'react';
 import { cartProfit, cartTotal, type Cart } from './cart';
 import { methodKey, saleTitle, type Payment, type PaymentMethod, type Sale, type SaleItem, type SaleTrx } from './ledger';
 import { trxLines, trxMoney, trxTitle, type Platform, type TrxInput } from './transfer';
+import { findPlatform } from './platforms';
 import { addJournal } from './walletStore';
 import { CASH_WALLET, reverseLines, saleLines, type Wallet } from './wallets';
 
@@ -302,6 +303,8 @@ export function setSaleVoided(
   return batch.commit();
 }
 
+const official = (n?: string) => (n ? (findPlatform(n)?.name ?? n) : n);
+
 export function toSale(id: string, d: Record<string, unknown>, pending: boolean): Sale {
   const created = Number(d.clientCreatedAt ?? 0);
   return {
@@ -312,7 +315,8 @@ export function toSale(id: string, d: Record<string, unknown>, pending: boolean)
     discount: typeof d.discount === 'number' && d.discount > 0 ? d.discount : undefined,
     paymentMethod: (d.paymentMethod as PaymentMethod) ?? 'cash',
     accountId: d.accountId as string | undefined,
-    accountName: d.accountName as string | undefined,
+    // Tampil dengan nama resmi ("Dana" lama → "DANA"); data tersimpan tidak diubah.
+    accountName: official(d.accountName as string | undefined),
     debtor: d.debtor as string | undefined,
     note: d.note as string | undefined,
     paid: Number(d.paid ?? d.total ?? 0),
@@ -322,7 +326,7 @@ export function toSale(id: string, d: Record<string, unknown>, pending: boolean)
     negativeStock: (d.negativeStock as string[]) ?? [],
     voided: d.voided === true,
     journal: Array.isArray(d.journal) ? (d.journal as Sale['journal']) : undefined,
-    trx: d.trx && typeof d.trx === 'object' ? (d.trx as SaleTrx) : undefined,
+    trx: d.trx && typeof d.trx === 'object' ? { ...(d.trx as SaleTrx), walletName: official((d.trx as SaleTrx).walletName) ?? '' } : undefined,
     pending,
   };
 }

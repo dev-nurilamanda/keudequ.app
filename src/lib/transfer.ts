@@ -9,12 +9,14 @@
  * (Laci tunai dan satu dompet bank/e-wallet).
  */
 import { formatNumber } from './format.ts';
+import { norm, type Platform, type PlatformKind } from './platforms.ts';
 import { CASH_WALLET, mergeLines, wacc, type Line, type Wallet } from './wallets.ts';
 
-export type TrxKind = 'transfer' | 'withdraw';
-export type PlatformKind = 'bank' | 'ewallet';
-export type Platform = { name: string; short: string; kind: PlatformKind };
+// Daftar bank & e-wallet pindah ke platforms.ts (satu sumber nama resmi); diekspor ulang untuk kode lama.
+export { PLATFORMS, customPlatform, findPlatform, searchPlatforms } from './platforms.ts';
+export type { Platform, PlatformKind } from './platforms.ts';
 
+export type TrxKind = 'transfer' | 'withdraw';
 /** Tarif admin bertingkat milik pemilik (disimpan di dokumen usaha, bisa diubah di Pengaturan). */
 export type AdminTariff = {
   /** E-wallet dengan nominal di bawah `smallMax` → `small`. */
@@ -31,84 +33,6 @@ export const DEFAULT_TARIFF: AdminTariff = { small: 3000, smallMax: 20000, mid: 
 
 /** Batas biaya BI-FAST antarbank. */
 export const BIFAST_FEE = 2500;
-
-const e = (name: string, short = name): Platform => ({ name, short, kind: 'ewallet' });
-const b = (name: string, short = name): Platform => ({ name, short, kind: 'bank' });
-
-/** E-wallet dulu (daftar pendek, paling sering dipakai), lalu bank. Nama lengkap, tanpa logo. */
-export const PLATFORMS: Platform[] = [
-  e('DANA'),
-  e('GoPay'),
-  e('OVO'),
-  e('ShopeePay'),
-  e('LinkAja'),
-  b('Bank Syariah Indonesia (BSI)', 'BSI'),
-  b('Bank Central Asia (BCA)', 'BCA'),
-  b('Bank Rakyat Indonesia (BRI)', 'BRI'),
-  b('Bank Mandiri', 'Mandiri'),
-  b('Bank Negara Indonesia (BNI)', 'BNI'),
-  b('Bank Aceh Syariah', 'Bank Aceh'),
-  b('Bank Tabungan Negara (BTN)', 'BTN'),
-  b('Bank CIMB Niaga', 'CIMB Niaga'),
-  b('Bank Danamon', 'Danamon'),
-  b('Bank Permata', 'Permata'),
-  b('Bank OCBC Indonesia', 'OCBC'),
-  b('Bank Maybank Indonesia', 'Maybank'),
-  b('Bank Panin', 'Panin'),
-  b('Bank Mega', 'Mega'),
-  b('Bank Sinarmas', 'Sinarmas'),
-  b('Bank SMBC Indonesia (Jenius)', 'SMBC Indonesia'),
-  b('Bank Muamalat', 'Muamalat'),
-  b('BCA Syariah'),
-  b('Bank Mega Syariah', 'Mega Syariah'),
-  b('Bank Jago', 'Jago'),
-  b('SeaBank'),
-  b('blu by BCA Digital', 'blu'),
-  b('Bank Neo Commerce', 'Neo Commerce'),
-  b('Allo Bank'),
-  b('Superbank'),
-  b('Krom Bank', 'Krom'),
-  b('Bank DKI'),
-  b('Bank BJB', 'BJB'),
-  b('Bank Jateng'),
-  b('Bank Jatim'),
-  b('Bank BPD DIY', 'BPD DIY'),
-  b('Bank Sumut'),
-  b('Bank Nagari'),
-  b('Bank Riau Kepri Syariah', 'BRK Syariah'),
-  b('Bank Sumsel Babel'),
-  b('Bank Jambi'),
-  b('Bank Bengkulu'),
-  b('Bank Lampung'),
-  b('Bank Kalbar'),
-  b('Bank Kalteng'),
-  b('Bank Kalsel'),
-  b('Bank Kaltimtara'),
-  b('Bank Sulselbar'),
-  b('Bank SulutGo'),
-  b('Bank Sulteng'),
-  b('Bank Sultra'),
-  b('Bank BPD Bali', 'BPD Bali'),
-  b('Bank NTB Syariah'),
-  b('Bank NTT'),
-  b('Bank Maluku Malut'),
-  b('Bank Papua'),
-];
-
-const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
-
-/** Cari platform: cocok di nama lengkap atau singkatan, tanpa peduli huruf besar. */
-export function searchPlatforms(q: string, list: Platform[] = PLATFORMS): Platform[] {
-  const n = norm(q);
-  if (!n) return list;
-  return list.filter((p) => norm(p.name).includes(n) || norm(p.short).includes(n));
-}
-
-/** Platform yang diketik sendiri (tidak ada di daftar). Jenisnya dianggap bank. */
-export const customPlatform = (typed: string): Platform => {
-  const t = typed.trim().slice(0, 40);
-  return { name: t, short: t, kind: 'bank' };
-};
 
 /** Dompet kita adalah platform yang sama dengan milik pelanggan (BSI ke BSI, DANA ke DANA). */
 export function samePlatform(wallet: Pick<Wallet, 'name'>, p: Platform) {

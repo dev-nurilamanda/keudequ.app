@@ -334,3 +334,12 @@ export function useOwnerJournal(bizId: string, enabled: boolean) {
   }, [bizId, enabled]);
   return { journals: rows, error };
 }
+
+/** Rapikan nama dompet ke nama resmi (walletRenames). Hanya `name` yang berubah; jurnal lama tetap. */
+export function renameWallets(bizId: string, renames: { id: string; name: string }[]) {
+  if (!renames.length) return Promise.resolve();
+  const db = getFirestore();
+  const batch = writeBatch(db);
+  for (const r of renames) batch.update(doc(db, `businesses/${bizId}/wallets/${r.id}`), { name: r.name });
+  return batch.commit();
+}
