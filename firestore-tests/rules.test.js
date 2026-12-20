@@ -331,6 +331,25 @@ describe('Dompet & jurnal double entry', () => {
     b.set(doc(f, `${BIZ}/dailySummary/2026-12-20`), { total: increment(5000), count: increment(1), profit: increment(2500), byMethod: { cash: increment(5000) } }, { merge: true });
     await assertSucceeds(b.commit());
   });
+  it('kasir mencatat Transfer dengan diskon admin 2.000: jurnal berbaris discount + ringkasan discount, satu batch', async () => {
+    await seed();
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), `${BIZ}/wallets/bsi`), wal({ name: 'BSI', kind: 'bank', balance: 1500000 })));
+    const f = db(CASHIER);
+    const b = writeBatch(f);
+    const lines = [{ acc: 'w:cash', amt: 503000 }, { acc: 'w:bsi', amt: -502500 }, { acc: 'discount', amt: 2000 }, { acc: 'revenue', amt: -5000 }, { acc: 'cogs', amt: 2500 }];
+    b.set(doc(f, `${BIZ}/sales/trx2`), sale(CASHIER, {
+      items: [{ productId: 'trx_transfer', name: 'Transfer 500.000 ke BCA', type: 'service', price: 5000, cost: 2500, qty: 1 }],
+      total: 3000, profit: 500, discount: 2000, paid: 3000, journal: lines,
+      trx: { kind: 'transfer', nominal: 500000, admin: 5000, cut: false, fee: 2500, discount: 2000, walletId: 'bsi', walletName: 'BSI', platform: 'Bank Central Asia (BCA)', pair: 'transfer:bsi:bca' },
+    }));
+    b.set(doc(f, `${BIZ}/journal/0001766000000000_d`), jr(CASHIER, lines, { note: 'Transfer 500.000 ke BCA', wallets: ['cash', 'bsi'], ref: 'trx2', meta: { trx: 'transfer', to: 'BCA' } }));
+    b.update(doc(f, `${BIZ}/wallets/cash`), { balance: increment(503000) });
+    b.update(doc(f, `${BIZ}/wallets/bsi`), { balance: increment(-502500) });
+    b.set(doc(f, `${BIZ}/dailySummary/2026-12-21`), { total: increment(3000), count: increment(1), profit: increment(500), byMethod: { cash: increment(3000) }, discount: increment(2000) }, { merge: true });
+    await assertSucceeds(b.commit());
+    // Batal: ringkasan discount ikut dikurangi.
+    await assertSucceeds(setDoc(doc(f, `${BIZ}/dailySummary/2026-12-21`), { total: increment(-3000), count: increment(-1), profit: increment(-500), byMethod: { cash: increment(-3000) }, discount: increment(-2000), voided: increment(1) }, { merge: true }));
+  });
   it('kasir bisa mencatat jurnal penjualan yang seimbang', () =>
     assertSucceeds(setDoc(doc(db(CASHIER), `${BIZ}/journal/j1`), jr(CASHIER, [
       { acc: 'w:cash', amt: 12000 }, { acc: 'revenue', amt: -12000 }, { acc: 'cogs', amt: 10300 }, { acc: 'w:dgp', amt: -10300 },

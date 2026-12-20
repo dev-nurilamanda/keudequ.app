@@ -131,7 +131,10 @@ export function moveLines(from: string, to: string, amount: number, fee = 0): Li
 }
 
 type SaleForJournal = {
+  /** Yang dibayar pelanggan (bersih, sesudah diskon). */
   total: number;
+  /** Diskon (pengurang pendapatan); pendapatan dicatat penuh = total + discount. */
+  discount?: number;
   paymentMethod: string;
   accountId?: string;
   items: { cost?: number; qty: number; source?: string }[];
@@ -171,10 +174,12 @@ export function saleLines(sale: SaleForJournal, wallets: Wallet[]): Line[] | nul
     const acc = w ? wacc(w) : 'stock';
     credits.set(acc, (credits.get(acc) ?? 0) + c);
   }
-  // Paling banyak 3 sumber modal (batas baris jurnal); sisanya digabung ke Persediaan.
+  // Paling banyak 3 sumber modal (2 bila ada diskon) — batas 6 baris jurnal; sisanya digabung ke Persediaan.
+  const disc = Math.max(0, sale.discount ?? 0);
+  const max = disc ? 2 : 3;
   const sorted = [...credits].sort((a, b) => b[1] - a[1]);
-  const keep = sorted.slice(0, 3);
-  const rest = sorted.slice(3).reduce((s, [, v]) => s + v, 0);
+  const keep = sorted.slice(0, max);
+  const rest = sorted.slice(max).reduce((s, [, v]) => s + v, 0);
   if (rest) {
     const i = keep.findIndex(([a]) => a === 'stock');
     if (i >= 0) keep[i] = ['stock', keep[i][1] + rest];
@@ -182,7 +187,8 @@ export function saleLines(sale: SaleForJournal, wallets: Wallet[]): Line[] | nul
   }
   return mergeLines([
     { acc: pay, amt: sale.total },
-    { acc: 'revenue', amt: -sale.total },
+    { acc: 'discount', amt: disc },
+    { acc: 'revenue', amt: -(sale.total + disc) },
     { acc: 'cogs', amt: cost },
     ...keep.map(([acc, v]) => ({ acc, amt: -v })),
   ]);
@@ -262,4 +268,46 @@ export function validateMove(from: Wallet | undefined, to: Wallet | undefined, a
   if (!(amount > 0)) return 'Isi jumlah yang dipindah.';
   if (amount + fee > from.balance) return `Saldo ${from.name} tidak cukup.`;
   return null;
+}
+
+/** Jurnal yang menyangkut uang pemilik: saldo awal & tambah modal (modal masuk), ambil pribadi (prive). */
+export const OWNER_KINDS: JournalKind[] = ['opening', 'capital', 'drawing'];
+
+export type OwnerRow = { j: Journal; amount: number; walletId: string | null };
+
+/**
+ * Ringkasan akun "Uang pemilik" untuk satu bulan ("2026-12"):
+ *   drawn = prive bulan itu, capital = modal masuk bulan itu, drawnYear = prive sejak 1 Januari tahun itu
+ *   sampai akhir bulan itu. rows: + modal masuk, − prive (terbaru di atas).
+ */
+export function ownerSummary(journals: Journal[], month: string) {
+  const year = month.slice(0, 4);
+  let drawn = 0;
+  let capital = 0;
+  let drawnYear = 0;
+  const rows: OwnerRow[] = [];
+  for (const j of journals) {
+    if (!OWNER_KINDS.includes(j.kind)) continue;
+    const m = j.day.slice(0, 7);
+    const amount =
+      j.kind === 'drawing'
+        ? -j.lines.filter((l) => l.acc === 'drawing').reduce((s, l) => s + l.amt, 0)
+        : -j.lines.filter((l) => l.acc === 'equity').reduce((s, l) => s + l.amt, 0);
+    if (!amount) continue;
+    if (j.kind === 'drawing' && m.startsWith(year) && m <= month) drawnYear += -amount;
+    if (m !== month) continue;
+    if (amount < 0) drawn += -amount;
+    else capital += amount;
+    const w = j.lines.map((l) => walletOf(l.acc)).find(Boolean) ?? null;
+    rows.push({ j, amount, walletId: w });
+  }
+  rows.sort((a, b) => b.j.at - a.j.at);
+  return { drawn, capital, drawnYear, rows };
+}
+
+/** "2026-12" digeser n bulan. */
+export function shiftMonth(month: string, n: number) {
+  const [y, m] = month.split('-').map(Number);
+  const d = new Date(y, m - 1 + n, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }

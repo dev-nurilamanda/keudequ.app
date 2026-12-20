@@ -5,6 +5,8 @@ import {
   canSetOpening,
   describe,
   ownerLines,
+  ownerSummary,
+  shiftMonth,
   validateOwner,
   isLow,
   journalId,
@@ -162,4 +164,41 @@ test('tambah modal: Dompet (D) / Modal pemilik (K); prive: Prive (D) / Dompet (K
   const j = (kind, note) => ({ id: 'x', day: '2026-12-20', at: 1, kind, note, lines: [], wallets: [] });
   assert.deepEqual(describe(j('drawing', 'Belanja dapur'), 'cash', -100000), { title: 'Ambil pribadi', sub: 'Belanja dapur' });
   assert.deepEqual(describe(j('capital', 'Uang pribadi masuk'), 'bsi', 500000), { title: 'Tambah modal', sub: 'Uang pribadi masuk' });
+});
+
+test('diskon penjualan: Dompet (D) bersih + Diskon (D) / Pendapatan (K) penuh; sumber modal maks 2', () => {
+  const lines = saleLines({ total: 10000, discount: 2000, paymentMethod: 'cash', items: [{ cost: 10300, qty: 1, source: 'Digipos' }] }, WALLETS);
+  assert.ok(isBalanced(lines));
+  const by = Object.fromEntries(lines.map((l) => [l.acc, l.amt]));
+  assert.equal(by['w:cash'], 10000);
+  assert.equal(by.discount, 2000);
+  assert.equal(by.revenue, -12000);
+  // Tanpa diskon: tidak ada baris discount.
+  const plain = saleLines({ total: 12000, paymentMethod: 'cash', items: [] }, WALLETS);
+  assert.ok(!plain.some((l) => l.acc === 'discount'));
+  // 4 sumber berbeda + diskon tetap ≤ 6 baris.
+  const many = saleLines({
+    total: 1, discount: 1, paymentMethod: 'cash',
+    items: ['A', 'B', 'C', 'D'].map((s, i) => ({ cost: 100 * (i + 1), qty: 1, source: s })),
+  }, WALLETS);
+  assert.ok(many.length <= 6 && isBalanced(many));
+});
+
+test('ownerSummary: prive & modal masuk per bulan, prive sejak awal tahun, abaikan jurnal lain', () => {
+  const j = (id, day, kind, lines, at) => ({ id, day, at, kind, note: '', lines, wallets: [] });
+  const list = [
+    j('a', '2026-11-05', 'drawing', [{ acc: 'drawing', amt: 200000 }, { acc: 'w:cash', amt: -200000 }], 1),
+    j('b', '2026-12-20', 'opening', [{ acc: 'w:bsi', amt: 500000 }, { acc: 'equity', amt: -500000 }], 3),
+    j('c', '2026-12-20', 'drawing', [{ acc: 'drawing', amt: 500000 }, { acc: 'w:cash', amt: -500000 }], 2),
+    j('d', '2026-12-20', 'sale', [{ acc: 'w:cash', amt: 12000 }, { acc: 'revenue', amt: -12000 }], 4),
+    j('e', '2025-12-01', 'drawing', [{ acc: 'drawing', amt: 999 }, { acc: 'w:cash', amt: -999 }], 0),
+  ];
+  const s = ownerSummary(list, '2026-12');
+  assert.equal(s.drawn, 500000);
+  assert.equal(s.capital, 500000);
+  assert.equal(s.drawnYear, 700000);
+  assert.deepEqual(s.rows.map((r) => [r.j.id, r.amount, r.walletId]), [['b', 500000, 'bsi'], ['c', -500000, 'cash']]);
+  assert.equal(ownerSummary(list, '2026-11').drawnYear, 200000);
+  assert.equal(shiftMonth('2026-01', -1), '2025-12');
+  assert.equal(shiftMonth('2026-12', 1), '2027-01');
 });

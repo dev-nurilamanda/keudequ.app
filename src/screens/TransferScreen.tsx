@@ -5,8 +5,10 @@ import { Card, Divider } from '../components/Card';
 import { FormRow, MoneyInput } from '../components/FormRow';
 import { PillButton } from '../components/PillButton';
 import { SegmentedControl } from '../components/SegmentedControl';
+import { Select } from '../components/Select';
 import { Sheet } from '../components/Sheet';
 import { WalletSelect } from '../components/WalletSelect';
+import { discountOf, discountOptions, fromKey } from '../lib/discount';
 import { formatNumber, formatRupiah } from '../lib/format';
 import { lastPairFee, recordTransfer } from '../lib/sales';
 import {
@@ -33,6 +35,8 @@ type Props = {
   uid: string;
   wallets: Wallet[] | null;
   tariff: AdminTariff;
+  /** Daftar diskon siap pakai (Pengaturan → Diskon). */
+  discounts: number[];
   onClose: () => void;
   onSaved: (message: string) => void;
 };
@@ -55,7 +59,7 @@ const signed = (n: number) => (n > 0 ? `+${formatNumber(n)}` : formatNumber(n));
  * Transfer & Tarik tunai (halaman penuh, keputusan Nuril 20 Des).
  * Dicatat SESUDAH transaksi selesai. Admin & biaya bank terisi otomatis, tetap bisa diubah.
  */
-export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff, onClose, onSaved }: Props) {
+export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff, discounts, onClose, onSaved }: Props) {
   const visible = initialKind !== null;
   const [kind, setKind] = useState<TrxKind>('transfer');
   const [nominal, setNominal] = useState('');
@@ -65,6 +69,7 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
   const [platform, setPlatform] = useState<Platform | null>(null);
   const [fee, setFee] = useState('');
   const [note, setNote] = useState('');
+  const [discKey, setDiscKey] = useState('none');
   const [picking, setPicking] = useState(false);
   // Diubah tangan = jangan ditimpa angka otomatis.
   const adminTouched = useRef(false);
@@ -87,6 +92,7 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
     setPlatform(null);
     setFee('');
     setNote('');
+    setDiscKey('none');
     setPicking(false);
     adminTouched.current = false;
     feeTouched.current = false;
@@ -130,7 +136,8 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
     };
   }, [pair]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const input: TrxInput = { kind, nominal: n, admin: num(admin), cut, fee: num(fee), walletId: wallet?.id ?? '' };
+  const discount = discountOf(fromKey(discKey), num(admin));
+  const input: TrxInput = { kind, nominal: n, admin: num(admin), cut, fee: num(fee), walletId: wallet?.id ?? '', discount };
   const money = trxMoney(input);
   const short = shortage(input, wallet, cash);
   const transfer = kind === 'transfer';
@@ -244,6 +251,15 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
           style={[font(500, 15), styles.note]}
         />
 
+        <Card>
+          <Select label="Diskon" options={discountOptions(discounts, true)} value={discKey} onChange={setDiscKey} />
+          {discount ? (
+            <Text style={[font(500, 12.5, colors.muted), styles.discNote]}>
+              Admin {formatNumber(num(admin))} − diskon {formatNumber(discount)} = {formatNumber(money.charged)}
+            </Text>
+          ) : null}
+        </Card>
+
         {n > 0 && wallet && cash ? (
           <Card style={styles.summary}>
             <Text style={font(500, 12.5, colors.muted)}>
@@ -308,6 +324,7 @@ function Mini({ value, onChange }: { value: boolean; onChange: (cut: boolean) =>
 const styles = StyleSheet.create({
   body: { paddingHorizontal: 16, paddingBottom: 24, gap: 12 },
   block: { paddingBottom: 14, gap: 2 },
+  discNote: { paddingHorizontal: 16, paddingBottom: 14, textAlign: 'right' },
   warn: { paddingHorizontal: 16, paddingBottom: 14 },
   platformRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, minHeight: 60 },
   platformValue: { flex: 1, textAlign: 'right' },

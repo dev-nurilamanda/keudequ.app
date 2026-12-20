@@ -30,6 +30,8 @@ type Props = {
   wallets: Wallet[] | null;
   /** Tarif admin Transfer & Tarik tunai. */
   tariff: AdminTariff;
+  /** Daftar diskon siap pakai (Pengaturan → Diskon). */
+  discounts: number[];
   cart: Cart;
   dispatch: (a: CartAction) => void;
   onBack: () => void;
@@ -41,7 +43,7 @@ type SheetState = { kind: 'item'; productId: string } | { kind: 'checkout' } | n
 
 /** "Catat transaksi" (dulu "Pilih produk"): Transfer/Tarik tunai, cari, paling sering laku, lalu isi jumlah/modal/harga di lembar bawah. */
 export function PickProductScreen(props: Props) {
-  const { bizId, uid, products, accounts, wallets, tariff, cart, dispatch, onBack, onSaved, onGoToProducts } = props;
+  const { bizId, uid, products, accounts, wallets, tariff, discounts, cart, dispatch, onBack, onSaved, onGoToProducts } = props;
   const insets = useSafeAreaInsets();
   const [q, setQ] = useState('');
   const [sheet, setSheet] = useState<SheetState>(null);
@@ -78,7 +80,7 @@ export function PickProductScreen(props: Props) {
   const sheetProduct = sheet?.kind === 'item' ? byId(sheet.productId) : undefined;
   const total = cartTotal(cart);
 
-  const save = (cartNow: Cart, { payment, paid, note }: { payment: Payment; paid: number; note: string }) => {
+  const save = (cartNow: Cart, { payment, paid, note, discount }: { payment: Payment; paid: number; note: string; discount: number }) => {
     const res = recordSale({
       businessId: bizId,
       cashierUid: uid,
@@ -86,6 +88,7 @@ export function PickProductScreen(props: Props) {
       payment,
       paid,
       note,
+      discount,
       stockOf: (id) => byId(id)?.stock,
       productExists: (id) => !!byId(id),
       wallets,
@@ -175,6 +178,7 @@ export function PickProductScreen(props: Props) {
         uid={uid}
         wallets={wallets}
         tariff={tariff}
+        discounts={discounts}
         onClose={() => setTrx(null)}
         onSaved={(msg) => {
           setTrx(null);
@@ -207,6 +211,8 @@ export function PickProductScreen(props: Props) {
           <CheckoutPanel
             cart={cart}
             accounts={accounts}
+            balanceOf={(id) => wallets?.find((w) => w.id === id)?.balance}
+            discounts={discounts}
             onClose={() => setSheet(null)}
             onEditLine={(productId) => (byId(productId) ? setSheet({ kind: 'item', productId }) : undefined)}
             onSave={(p) => save(cart, p)}

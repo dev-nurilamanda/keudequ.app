@@ -133,3 +133,19 @@ test('judul, kunci pasangan, dan tarif dari dokumen usaha', () => {
   assert.deepEqual(readTariff(undefined), DEFAULT_TARIFF);
   assert.deepEqual(readTariff({ mid: 6000, high: -1, small: 2.5 }), { ...DEFAULT_TARIFF, mid: 6000 });
 });
+
+test('diskon admin: pelanggan bayar admin − diskon, pendapatan tetap penuh, diskon di akun kontra', () => {
+  const t = { kind: 'transfer', nominal: 500000, admin: 5000, cut: false, fee: 2500, walletId: 'bsi', discount: 2000 };
+  const m = trxMoney(t);
+  assert.equal(m.customerPays, 503000);
+  assert.equal(m.charged, 3000);
+  assert.equal(m.profit, 500);
+  const lines = trxLines(t);
+  assert.equal(lines.reduce((s, l) => s + l.amt, 0), 0);
+  assert.deepEqual(Object.fromEntries(lines.map((l) => [l.acc, l.amt])), { 'w:cash': 503000, 'w:bsi': -502500, discount: 2000, revenue: -5000, cogs: 2500 });
+  // Bebas admin, dipotong dari nominal: pelanggan menerima nominal utuh.
+  const free = trxMoney({ kind: 'withdraw', nominal: 300000, admin: 5000, cut: true, fee: 0, walletId: 'dana', discount: 5000 });
+  assert.equal(free.customerGets, 300000);
+  assert.equal(free.profit, 0);
+  assert.equal(validateTrx({ ...t, discount: 6000 }, { name: 'BCA', short: 'BCA', kind: 'bank' }), 'Diskon tidak boleh lebih besar dari admin.');
+});

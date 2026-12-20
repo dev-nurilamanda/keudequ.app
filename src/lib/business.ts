@@ -1,6 +1,7 @@
 import { doc, getFirestore, onSnapshot, serverTimestamp, setDoc, updateDoc } from '@react-native-firebase/firestore';
 import { useEffect, useState } from 'react';
 import type { PaymentAccount } from './ledger';
+import { readDiscounts } from './discount';
 import { readTariff, type AdminTariff } from './transfer';
 
 export type Business = {
@@ -12,6 +13,8 @@ export type Business = {
   paymentAccounts: PaymentAccount[];
   /** Tarif admin Transfer & Tarik tunai (bawaan bila belum diatur). Diatur pemilik di Pengaturan. */
   adminTariff: AdminTariff;
+  /** Daftar diskon siap pakai (rupiah), diatur pemilik di Pengaturan → Diskon. */
+  discounts: number[];
 };
 
 export type BusinessState =
@@ -47,7 +50,7 @@ export function useBusiness(uid: string): BusinessState & { retry: () => void } 
         const d = snap.data() as Omit<Business, 'id'>;
         setState({
           status: 'ready',
-          business: { ...d, id: snap.id, paymentAccounts: d.paymentAccounts ?? [], adminTariff: readTariff(d.adminTariff) },
+          business: { ...d, id: snap.id, paymentAccounts: d.paymentAccounts ?? [], adminTariff: readTariff(d.adminTariff), discounts: readDiscounts(d.discounts) },
         });
       },
       (e) =>
@@ -91,4 +94,8 @@ export function setPaymentAccounts(bizId: string, accounts: PaymentAccount[]) {
 
 export function setAdminTariff(bizId: string, t: AdminTariff) {
   return updateDoc(doc(getFirestore(), `businesses/${bizId}`), { adminTariff: { ...t } });
+}
+
+export function setDiscounts(bizId: string, discounts: number[]) {
+  return updateDoc(doc(getFirestore(), `businesses/${bizId}`), { discounts: readDiscounts(discounts) });
 }

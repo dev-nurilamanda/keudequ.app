@@ -46,6 +46,8 @@ export type RecordSaleInput = {
   /** Uang diterima (tunai); 0 = tidak diisi. */
   paid: number;
   note: string;
+  /** Diskon (rupiah) dari daftar siap pakai; 0 = tanpa diskon. Dibatasi ≤ total. */
+  discount?: number;
   /** Stok lokal saat ini, untuk menandai stok minus (ADR-004). */
   stockOf: (productId: string) => number | undefined;
   /** Produk yang dihapus tidak boleh di-update: satu update gagal = seluruh batch gagal. */
@@ -60,8 +62,10 @@ export function recordSale(input: RecordSaleInput) {
   const db = getFirestore();
   const biz = `businesses/${businessId}`;
   const saleRef = doc(collection(db, `${biz}/sales`));
-  const total = cartTotal(cart);
-  const profit = cartProfit(cart);
+  const gross = cartTotal(cart);
+  const discount = Math.max(0, Math.min(Math.round(input.discount ?? 0), gross));
+  const total = gross - discount; // yang dibayar pelanggan
+  const profit = cartProfit(cart) - discount;
 
   const items = cart.map((l) => {
     const it: Record<string, unknown> = {
@@ -103,11 +107,12 @@ export function recordSale(input: RecordSaleInput) {
     day,
     negativeStock,
   };
+  if (discount) sale.discount = discount;
   if (note.trim()) sale.note = note.trim().slice(0, 200);
 
   const batch = writeBatch(db);
   const lines = wallets
-    ? saleLines({ total, paymentMethod: payment.kind, accountId: payment.kind === 'account' ? payment.account.id : undefined, items: cart }, wallets)
+    ? saleLines({ total, discount, paymentMethod: payment.kind, accountId: payment.kind === 'account' ? payment.account.id : undefined, items: cart }, wallets)
     : null;
   if (lines && lines.length >= 2) {
     sale.journal = lines;
@@ -134,6 +139,7 @@ export function recordSale(input: RecordSaleInput) {
       count: increment(1),
       profit: increment(profit),
       byMethod: { [key]: increment(total) },
+      ...(discount ? { discount: increment(discount) } : {}),
     },
     { merge: true },
   );
@@ -178,6 +184,7 @@ export function recordTransfer(input: RecordTransferInput) {
     admin: t.admin,
     cut: t.cut,
     fee: t.fee,
+    ...(money.discount ? { discount: money.discount } : {}),
     walletId: wallet.id,
     walletName: wallet.name,
     platform: platform.name,
@@ -188,10 +195,11 @@ export function recordTransfer(input: RecordTransferInput) {
     t.kind === 'transfer' ? { paymentMethod: 'cash' } : { paymentMethod: 'account', accountId: wallet.id, accountName: wallet.name };
   const sale: Record<string, unknown> = {
     items: [{ productId: `trx_${t.kind}`, name: title, type: 'service', price: t.admin, cost: t.fee, qty: 1 }],
-    total: t.admin,
+    total: money.charged,
     profit: money.profit,
+    ...(money.discount ? { discount: money.discount } : {}),
     ...pay,
-    paid: t.admin,
+    paid: money.charged,
     change: 0,
     cashierUid,
     createdAt: serverTimestamp(),
@@ -216,7 +224,13 @@ export function recordTransfer(input: RecordTransferInput) {
   const key = methodKey({ paymentMethod: pay.paymentMethod as PaymentMethod, accountId: pay.accountId as string | undefined });
   batch.set(
     doc(db, `${biz}/dailySummary/${day}`),
-    { total: increment(t.admin), count: increment(1), profit: increment(money.profit), byMethod: { [key]: increment(t.admin) } },
+    {
+      total: increment(money.charged),
+      count: increment(1),
+      profit: increment(money.profit),
+      byMethod: { [key]: increment(money.charged) },
+      ...(money.discount ? { discount: increment(money.discount) } : {}),
+    },
     { merge: true },
   );
   const synced = batch.commit(); // sengaja tidak di-await oleh UI
@@ -270,6 +284,7 @@ export function setSaleVoided(
       count: increment(sign),
       profit: increment(sign * sale.profit),
       byMethod: { [methodKey(sale)]: increment(sign * sale.total) },
+      ...(sale.discount ? { discount: increment(sign * sale.discount) } : {}),
       voided: increment(-sign), // jejak: jumlah transaksi batal hari itu
     },
     { merge: true },
@@ -294,6 +309,7 @@ export function toSale(id: string, d: Record<string, unknown>, pending: boolean)
     items: (d.items as SaleItem[]) ?? [],
     total: Number(d.total ?? 0),
     profit: Number(d.profit ?? 0),
+    discount: typeof d.discount === 'number' && d.discount > 0 ? d.discount : undefined,
     paymentMethod: (d.paymentMethod as PaymentMethod) ?? 'cash',
     accountId: d.accountId as string | undefined,
     accountName: d.accountName as string | undefined,

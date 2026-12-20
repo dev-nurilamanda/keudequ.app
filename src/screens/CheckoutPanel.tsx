@@ -5,9 +5,11 @@ import { Card, Divider } from '../components/Card';
 import { Chip } from '../components/Chip';
 import { FormRow, MoneyInput } from '../components/FormRow';
 import { PillButton } from '../components/PillButton';
+import { Select } from '../components/Select';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { TextField } from '../components/TextField';
 import { cartCount, cartProfit, cartTotal, changeDue, quickCash, type Cart } from '../lib/cart';
+import { discountOf, discountOptions, fromKey } from '../lib/discount';
 import { formatNumber, formatRupiah } from '../lib/format';
 import { validatePayment, type Payment, type PaymentAccount } from '../lib/ledger';
 import { colors, font } from '../theme';
@@ -15,25 +17,43 @@ import { colors, font } from '../theme';
 type Props = {
   cart: Cart;
   accounts: PaymentAccount[];
+  /** Saldo akun (bila akun = dompet), untuk keterangan di dropdown. */
+  balanceOf?: (id: string) => number | undefined;
+  /** Daftar diskon siap pakai dari Pengaturan; kosong = baris Diskon disembunyikan. */
+  discounts: number[];
   onEditLine: (productId: string) => void;
-  onSave: (p: { payment: Payment; paid: number; note: string }) => void;
+  onSave: (p: { payment: Payment; paid: number; note: string; discount: number }) => void;
   onClose: () => void;
 };
 
-/** Pembayaran: ringkasan keranjang, cara bayar (Tunai / akun / Utang), catatan, untung. */
-export function CheckoutPanel({ cart, accounts, onEditLine, onSave, onClose }: Props) {
-  const [method, setMethod] = useState<string>('cash');
+type Method = 'cash' | 'account' | 'debt';
+const METHODS: { value: Method; label: string }[] = [
+  { value: 'cash', label: 'Tunai' },
+  { value: 'account', label: 'Non-tunai' },
+  { value: 'debt', label: 'Utang' },
+];
+
+/**
+ * Pembayaran (desain Nuril 20 Des): Tunai | Non-tunai | Utang; Non-tunai → dropdown "Masuk ke"
+ * (nama akun selalu utuh, tidak terpotong). Lalu catatan, diskon, dan untung yang tidak dominan.
+ */
+export function CheckoutPanel({ cart, accounts, balanceOf, discounts, onEditLine, onSave, onClose }: Props) {
+  const [method, setMethod] = useState<Method>('cash');
+  const [accountId, setAccountId] = useState<string | undefined>(accounts.length === 1 ? accounts[0].id : undefined);
   const [paid, setPaid] = useState('');
   const [debtor, setDebtor] = useState('');
   const [note, setNote] = useState('');
+  const [discKey, setDiscKey] = useState('none');
   const [tried, setTried] = useState(false);
 
-  const total = cartTotal(cart);
-  const profit = cartProfit(cart);
+  const gross = cartTotal(cart);
+  const discount = discountOf(fromKey(discKey), gross);
+  const total = gross - discount;
+  const profit = cartProfit(cart) - discount;
   const paidNum = Number(paid || 0);
   const change = paidNum ? changeDue(total, paidNum) : null;
 
-  const account = accounts.find((a) => `acc:${a.id}` === method);
+  const account = accounts.find((a) => a.id === accountId);
   const payment: Payment | null =
     method === 'cash'
       ? { kind: 'cash' }
@@ -44,13 +64,14 @@ export function CheckoutPanel({ cart, accounts, onEditLine, onSave, onClose }: P
           : null;
 
   const err =
+    (method === 'account' && !account ? (accounts.length ? 'Pilih akun tempat uang masuk.' : 'Belum ada akun non-tunai. Tambahkan di tab Dompet.') : null) ??
     validatePayment(payment) ??
     (method === 'cash' && paidNum > 0 && paidNum < total ? 'Uang diterima kurang dari total.' : null);
 
   const save = () => {
     setTried(true);
     if (err || !payment) return;
-    onSave({ payment, paid: method === 'cash' ? paidNum : 0, note });
+    onSave({ payment, paid: method === 'cash' ? paidNum : 0, note, discount });
   };
 
   return (
@@ -90,15 +111,22 @@ export function CheckoutPanel({ cart, accounts, onEditLine, onSave, onClose }: P
         ))}
       </Card>
 
-      <SegmentedControl<string>
-        options={[
-          { value: 'cash', label: 'Tunai' },
-          ...accounts.map((a) => ({ value: `acc:${a.id}`, label: a.name })),
-          { value: 'debt', label: 'Utang' },
-        ]}
-        value={method}
-        onChange={setMethod}
-      />
+      <SegmentedControl<Method> options={METHODS} value={method} onChange={setMethod} />
+
+      {method === 'account' ? (
+        <Card>
+          <Select
+            label="Masuk ke"
+            placeholder="Pilih akun"
+            options={accounts.map((a) => {
+              const b = balanceOf?.(a.id);
+              return { value: a.id, title: a.name, sub: b === undefined ? undefined : `saldo ${formatNumber(b)}` };
+            })}
+            value={accountId}
+            onChange={setAccountId}
+          />
+        </Card>
+      ) : null}
 
       {method === 'cash' ? (
         <Card>
@@ -137,10 +165,21 @@ export function CheckoutPanel({ cart, accounts, onEditLine, onSave, onClose }: P
 
       <TextField label="Catatan" placeholder="Opsional" value={note} onChangeText={setNote} maxLength={200} />
 
-      <Card style={styles.result}>
-        <Text style={font(700, 15)}>{profit < 0 ? 'Rugi' : 'Untung'}</Text>
-        <Text style={font(800, 20, profit < 0 ? colors.loss : colors.profit)}>{formatRupiah(Math.abs(profit))}</Text>
-      </Card>
+      {discounts.length ? (
+        <Card>
+          <Select label="Diskon" options={discountOptions(discounts, false)} value={discKey} onChange={setDiscKey} />
+          {discount ? (
+            <Text style={[font(500, 12.5, colors.muted), styles.discNote]}>
+              Harga {formatNumber(gross)} − diskon {formatNumber(discount)} = bayar {formatNumber(total)}
+            </Text>
+          ) : null}
+        </Card>
+      ) : null}
+
+      <View style={styles.profit}>
+        <Text style={font(500, 13.5, colors.muted)}>{profit < 0 ? 'Rugi' : 'Untung'}</Text>
+        <Text style={font(700, 15, profit < 0 ? colors.loss : colors.profit)}>{formatRupiah(Math.abs(profit))}</Text>
+      </View>
     </SheetPanel>
   );
 }
@@ -150,5 +189,7 @@ const styles = StyleSheet.create({
   center: { textAlign: 'center' },
   line: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
   quick: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, paddingBottom: 14 },
+  discNote: { paddingHorizontal: 16, paddingBottom: 14, textAlign: 'right' },
+  profit: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 4 },
   result: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 16 },
 });

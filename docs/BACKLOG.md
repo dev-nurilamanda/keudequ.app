@@ -215,6 +215,29 @@ Prinsip: catatan tidak pernah dihapus, hanya dipindah/ditutup. Buku harus sama d
 - [ ] Given semua tersimpan, Then tidak ada awan di kepala 3 halaman; matikan data → muncul awan "Offline".
 - [ ] Given Transfer, When ketuk "Transfer dari", Then daftar dompet + saldo terbuka di bawah; pilih → tertutup.
 
+## Masukan Nuril 20 Des (draf 42172–42173): akun Uang pemilik, Pembayaran baru, Diskon
+- Prive BUKAN beban dan BUKAN dompet: akun `drawing` (lawan modal). Nuril butuh angkanya terlihat → akun
+  "Uang pemilik" di Dompet (bagian "Pemilik", hanya pemilik): baris "Diambil bulan ini Rp…" → halaman sendiri
+  dengan kartu hitam (prive bulan ini, modal masuk, prive sejak awal tahun), geser bulan ‹ ›, rincian per hari.
+  Saldo awal ikut dihitung "Modal masuk" (sama-sama uang pemilik masuk usaha).
+- Tombol Pindah saldo + Uang pemilik dipaku di bawah halaman Dompet (seperti rincian dompet).
+- Pembayaran: pil per akun (nama terpotong "Bank Syaria…") diganti **Tunai | Non-tunai | Utang**; Non-tunai →
+  dropdown "Masuk ke" (nama utuh + saldo). Lalu Catatan, Diskon, dan Untung kecil (tidak dominan).
+- Diskon: daftar siap pakai di Pengaturan → Diskon (pemilik; bawaan Rp1.000, Rp2.000), kasir hanya memilih.
+  Transfer/Tarik tunai juga punya "Bebas admin". Diskon ≤ harga.
+  Jurnal: Dompet (D) bayar bersih · Diskon (D) · Pendapatan (K) harga penuh. Penjualan `total` = yang dibayar
+  (bersih), `discount` disimpan; ringkasan harian + `discount` (rules diubah, tes emulator). Batal membalik semuanya.
+  Sumber modal maks 2 bila ada diskon (batas 6 baris jurnal).
+- [ ] Given Pengaturan → Diskon, When tambah 3.000 → Simpan, Then pilihan: Tanpa diskon, Rp1.000, Rp2.000, Rp3.000.
+- [ ] Given keranjang Pulsa 12.000 (modal 10.300), When Diskon Rp1.000, Then "Harga 12.000 − diskon 1.000 = bayar
+      11.000", tombol "Simpan Rp11.000", Untung Rp700; detail transaksi: Harga jual 12.000, Diskon −1.000, Dibayar 11.000.
+- [ ] Given Non-tunai, When ketuk "Masuk ke", Then daftar akun nama lengkap + saldo; tanpa pilihan → "Pilih akun…".
+- [ ] Given Transfer 500.000 admin 5.000 ditambah, biaya 2.500, When Diskon "Bebas admin", Then bayar tunai 500.000,
+      Untung −2.500 (Rugi); batalkan → Laci & dompet kembali.
+- [ ] Given Ambil pribadi 500.000 hari ini, Then Dompet → Pemilik "Uang pemilik · Diambil bulan ini Rp500.000"
+      (merah); ketuk → kartu hitam Rp500.000, ‹ November → Rp0, › mati di bulan ini.
+- [ ] Given login kasir, Then bagian Pemilik dan tombol bawah tidak tampil.
+
 ## Temuan Nuril (screenshot 42138–42139, 20 Des): saldo awal tidak bisa diisi setelah dompet dibuat kosong — P1
 Sebab: `addWallet` selalu menulis `opened: true`, walau saldo awal dikosongkan → kartu "Isi saldo awal" (syarat
 `!opened`) tidak pernah muncul; satu-satunya jalan = Pindah saldo (salah: itu memindah uang dompet lain, bukan modal).
@@ -378,7 +401,7 @@ jurnal tidak seimbang (debit = kredit). Saldo dompet = jumlah mutasinya, tidak p
          Urutan tarif: e-wallet < 20.000 → 3.000; < 1.000.000 → 5.000; ≥ 1.000.000 → 10.000 (semua bisa diubah).
          Strategi Nuril: punya akun GoPay/DANA/ShopeePay sendiri → transfer sesama platform, biaya 0.
          Biaya tersembunyinya = isi ulang saldo dompet-dompet itu (beban `fee` pindah saldo → wajib di Laporan).
-4b. [ ] **Potongan / diskon** (ide Nuril 20 Des; setelah Transfer):
+4b. [x] **Potongan / diskon** (ide Nuril 20 Des; DIKERJAKAN 20 Des — lihat "Masukan Nuril 42172–42173"):
        - Daftar potongan siap pakai di Pengaturan, mis. "Rp2.000", "Rp3.000", "Bebas admin" (= potongan sebesar admin).
        - Dipilih di keranjang kasir DAN lembar Transfer/Tarik tunai (pill/dropdown "Potongan"), bukan ketik bebas,
          supaya tarif tetap konsisten dan setiap potongan tercatat.

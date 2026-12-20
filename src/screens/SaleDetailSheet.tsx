@@ -32,6 +32,7 @@ export function SaleDetailSheet({ bizId, uid, sale, productExists, onClose, onDo
         ['Admin', `${formatRupiah(t.admin)} · ${t.cut ? 'dipotong' : 'ditambah'}`],
         [t.kind === 'transfer' ? 'Transfer dari' : 'Masuk ke', t.walletName],
         [t.kind === 'transfer' ? 'Tujuan' : 'Dari', t.platform],
+        ...(sale.discount ? [['Diskon', `−${formatRupiah(sale.discount)}`] as [string, string]] : []),
         ['Biaya bank', formatRupiah(t.fee)],
         [sale.profit < 0 ? 'Rugi' : 'Untung', formatRupiah(Math.abs(sale.profit))],
         ...(sale.note ? [[t.kind === 'transfer' ? 'Penerima' : 'Catatan', sale.note] as [string, string]] : []),
@@ -39,7 +40,13 @@ export function SaleDetailSheet({ bizId, uid, sale, productExists, onClose, onDo
     : [
     ...(sources ? [['Sumber modal', sources] as [string, string]] : []),
     ['Modal', formatRupiah(cost)],
-    ['Harga jual', formatRupiah(sale.total)],
+    ...(sale.discount
+      ? ([
+          ['Harga jual', formatRupiah(sale.total + sale.discount)],
+          ['Diskon', `−${formatRupiah(sale.discount)}`],
+          ['Dibayar', formatRupiah(sale.total)],
+        ] as [string, string][])
+      : [['Harga jual', formatRupiah(sale.total)] as [string, string]]),
     [sale.profit < 0 ? 'Rugi' : 'Untung', formatRupiah(Math.abs(sale.profit))],
     ['Cara bayar', paymentLabel(sale)],
     ...(sale.paymentMethod === 'cash' && sale.change > 0

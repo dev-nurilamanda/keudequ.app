@@ -27,8 +27,11 @@ export type SaleItem = {
 export type Sale = {
   id: string;
   items: SaleItem[];
+  /** Yang dibayar pelanggan (bersih, sesudah diskon). */
   total: number;
   profit: number;
+  /** Diskon (pengurang pendapatan); harga penuh = total + discount. */
+  discount?: number;
   paymentMethod: PaymentMethod;
   accountId?: string;
   accountName?: string;
@@ -55,6 +58,8 @@ export type SaleTrx = {
   /** true = admin dipotong dari nominal. */
   cut: boolean;
   fee: number;
+  /** Diskon atas admin. */
+  discount?: number;
   walletId: string;
   walletName: string;
   /** Nama lengkap platform pelanggan (BCA, GoPay, …) — hanya keterangan. */

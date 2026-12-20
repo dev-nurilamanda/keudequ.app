@@ -23,6 +23,7 @@ import {
   journalId,
   moveLines,
   openingLines,
+  OWNER_KINDS,
   ownerLines,
   type OwnerMode,
   walletDeltas,
@@ -312,5 +313,24 @@ export function useWalletJournal(bizId: string, walletId: string | null, days = 
       (e) => setError(e.message),
     );
   }, [bizId, walletId, days, key]);
+  return { journals: rows, error };
+}
+
+/**
+ * Jurnal uang pemilik (saldo awal, tambah modal, prive) — untuk akun "Uang pemilik" di Dompet.
+ * Hanya filter `kind` (indeks bawaan, tanpa indeks komposit); urut di HP. Jumlahnya sedikit.
+ */
+export function useOwnerJournal(bizId: string, enabled: boolean) {
+  const [rows, setRows] = useState<Journal[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!enabled) return;
+    return onSnapshot(
+      query(collection(getFirestore(), `businesses/${bizId}/journal`), where('kind', 'in', OWNER_KINDS)),
+      { includeMetadataChanges: true },
+      (snap) => setRows(snap.docs.map((d) => toJournal(d.id, d.data(), d.metadata.hasPendingWrites))),
+      (e) => setError(e.message),
+    );
+  }, [bizId, enabled]);
   return { journals: rows, error };
 }

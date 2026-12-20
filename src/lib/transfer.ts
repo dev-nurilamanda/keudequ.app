@@ -151,6 +151,8 @@ export type TrxInput = {
   cut: boolean;
   fee: number;
   walletId: string;
+  /** Diskon atas admin (pengurang pendapatan); 0/undefined = tanpa diskon. */
+  discount?: number;
 };
 
 /**
@@ -162,11 +164,13 @@ export type TrxInput = {
  * Biaya bank selalu keluar dari dompet kita.
  */
 export function trxMoney(t: TrxInput) {
-  const customerPays = t.cut ? t.nominal : t.nominal + t.admin; // uang yang diserahkan pelanggan
-  const customerGets = t.cut ? t.nominal - t.admin : t.nominal; // uang yang diterima pelanggan / penerima
+  const discount = Math.max(0, Math.min(t.discount ?? 0, t.admin));
+  const charged = t.admin - discount; // admin yang benar-benar dibayar pelanggan
+  const customerPays = t.cut ? t.nominal : t.nominal + charged; // uang yang diserahkan pelanggan
+  const customerGets = t.cut ? t.nominal - charged : t.nominal; // uang yang diterima pelanggan / penerima
   const cash = t.kind === 'transfer' ? customerPays : -customerGets;
   const wallet = t.kind === 'transfer' ? -(customerGets + t.fee) : customerPays - t.fee;
-  return { customerPays, customerGets, cash, wallet, profit: t.admin - t.fee };
+  return { customerPays, customerGets, cash, wallet, discount, charged, profit: charged - t.fee };
 }
 
 /**
@@ -179,6 +183,7 @@ export function trxLines(t: TrxInput): Line[] {
   return mergeLines([
     { acc: wacc(CASH_WALLET), amt: m.cash },
     { acc: wacc(t.walletId), amt: m.wallet },
+    { acc: 'discount', amt: m.discount },
     { acc: 'revenue', amt: -t.admin },
     { acc: 'cogs', amt: t.fee },
   ]);
@@ -190,6 +195,7 @@ export function validateTrx(t: TrxInput, platform: Platform | null): string | nu
   if (t.walletId === CASH_WALLET) return 'Pilih dompet bank atau e-wallet, bukan Laci tunai.';
   if (!platform) return t.kind === 'transfer' ? 'Pilih tujuan.' : 'Pilih asal uang pelanggan.';
   if (t.admin < 0 || t.fee < 0) return 'Angka tidak boleh minus.';
+  if ((t.discount ?? 0) > t.admin) return 'Diskon tidak boleh lebih besar dari admin.';
   if (t.cut && t.admin >= t.nominal) return 'Admin yang dipotong harus lebih kecil dari nominal.';
   return null;
 }

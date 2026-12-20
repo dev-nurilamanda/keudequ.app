@@ -8,7 +8,7 @@ rules_version = '2';
 //   sales/{saleId}              { items, total, profit, paymentMethod, accountId?, accountName?, debtor?, note?,
 //                                 paid, change, cashierUid, createdAt, clientCreatedAt, day, negativeStock,
 //                                 voided?, voidedAt?, voidedBy? }
-//   dailySummary/{yyyy-mm-dd}   { total, count, profit, byMethod: { cash, debt, acc_<id>, … }, voided? }
+//   dailySummary/{yyyy-mm-dd}   { total, count, profit, byMethod: { cash, debt, acc_<id>, … }, voided?, discount? }
 //   wallets/{walletId}          { name, kind, payable, source?, lowAt?, balance, opened, active, order, createdAt }
 //   journal/{ms_rand}           { day, at, kind, note, ref?, lines: [{ acc, amt }], wallets, meta?, by, createdAt }
 //                               double entry: amt + = debit, − = kredit; jumlah semua baris WAJIB 0.
@@ -187,9 +187,10 @@ service cloud.firestore {
       match /dailySummary/{day} {
         allow read: if isMember(bizId);
         allow create: if isMember(bizId)
-          && request.resource.data.keys().hasOnly(['total', 'count', 'profit', 'byMethod', 'voided']);
+          && request.resource.data.keys().hasOnly(['total', 'count', 'profit', 'byMethod', 'voided', 'discount']);
         // voided = jumlah transaksi yang dibatalkan hari itu (ditampilkan di Laporan sebagai jejak).
-        allow update: if isMember(bizId) && onlyChanges(['total', 'count', 'profit', 'byMethod', 'voided']);
+        // discount = jumlah diskon hari itu (pengurang pendapatan, untuk Laporan).
+        allow update: if isMember(bizId) && onlyChanges(['total', 'count', 'profit', 'byMethod', 'voided', 'discount']);
         allow delete: if false;
       }
     }
