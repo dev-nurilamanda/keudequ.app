@@ -34,3 +34,32 @@ test('MoneyInput menyembunyikan kotak asli dengan opacity 0, bukan warna transpa
   assert.match(src, /moneyInput:\s*\{[^}]*opacity:\s*0/);
   assert.doesNotMatch(src, /font\([^)]*'transparent'\)/);
 });
+
+// Video 42238 (build #53): kotak asli tak terlihat, tapi kursor ASLI-nya tetap ada dan pindah
+// ke tempat jari mengetuk (frame 1330–1470: tiap ketukan berganti sorot/kursor). Kursor yang
+// digambar selalu di ujung kanan, jadi angka bisa masuk/terhapus di tengah tanpa terlihat.
+// Syarat: posisi kursor asli tidak berpengaruh — angka selalu ditambah/dihapus di ujung kanan.
+import { applyMoneyEdit } from '../src/lib/money.ts';
+
+test('ketikan masuk di ujung kanan walau kursor asli ada di tengah/awal', () => {
+  const insertAt = (s, i, k) => s.slice(0, i) + k + s.slice(i);
+  assert.equal(applyMoneyEdit('5800000', insertAt('5800000', 2, '1'), false), '58000001');
+  assert.equal(applyMoneyEdit('5800000', insertAt('5800000', 0, '7'), false), '58000007');
+  assert.equal(applyMoneyEdit('', '5', false), '5');
+  assert.equal(applyMoneyEdit('0', '05', false), '5');
+});
+
+test('hapus selalu dari ujung kanan walau kursor asli di tengah', () => {
+  // kursor asli setelah "58" → Android menghapus "8"
+  assert.equal(applyMoneyEdit('5800000', '500000', false), '580000');
+  assert.equal(applyMoneyEdit('5', '', false), '');
+});
+
+test('bila angka memang tersorot (pilihan asli), ketikan menggantinya', () => {
+  assert.equal(applyMoneyEdit('58000', '8', true), '8');
+  assert.equal(applyMoneyEdit('58000', '', true), '');
+});
+
+test('tempel teks lain → ambil angkanya saja', () => {
+  assert.equal(applyMoneyEdit('12', 'Rp 25.000', false), '25000');
+});

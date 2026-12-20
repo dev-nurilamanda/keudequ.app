@@ -490,3 +490,16 @@ Perbaikan: kotak asli disembunyikan dengan `opacity: 0`; tes penjaga di `tests/m
 - [ ] Given Tarif admin berisi 20.000 / 3.000 / 1.000.000 / 5.000 / 10.000, When halaman dibuka, Then setiap angka tampil sekali, tidak tebal menumpuk.
 - [ ] Given kotak Nominal di Transfer, When mengetik 1500000, Then tampil 1.500.000 bersih tanpa bayangan dan tanpa kedip.
 - [ ] Given kotak berisi 20.000, When diketuk, Then angka tersorot hijau dan ketikan pertama menggantinya.
+
+## Temuan video 42238 (build #53) — kotak uang "aneh" ✅
+Hasil analisis 1664 frame:
+1. Lembar Uang pemilik/Pindah saldo **melompat naik-turun** setiap kotak kosong ↔ terisi (mis. frame 1243→1244),
+   karena baris pratinjau "Laci tunai +5.000 · bukan pendapatan" muncul-hilang. Kini baris itu selalu ada.
+2. **Kursor asli tak terlihat bisa di tengah angka** (ketukan memindahkannya; frame 1330–1470 tiap ketukan
+   berganti sorot/kursor), padahal kursor yang digambar selalu di kanan → angka bisa masuk/terhapus di tengah.
+   Kini `applyMoneyEdit`: tambah & hapus selalu di ujung kanan; hanya sorotan nyata yang diganti.
+3. Kotak melebar tiap digit sehingga "Rp" bergeser (frame 1307→1308). Kini lebar tetap.
+- [ ] Given Uang pemilik → Tambah modal, When mengetik 5 lalu menghapusnya, Then lembar tidak bergerak sedikit pun.
+- [ ] Given Jumlah 5.800.000, When ketuk kotak di bagian kiri angka lalu ketik 1, Then menjadi 58.000.001 (bukan 581.000.000).
+- [ ] Given Jumlah 5.800.000 tersorot hijau, When ketik 7, Then menjadi 7.
+- [ ] Given mengetik 5 → 5.000.000, When diamati, Then "Rp" dan tepi kotak tidak bergeser.

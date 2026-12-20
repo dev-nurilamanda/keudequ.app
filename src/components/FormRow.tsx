@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
-import { cleanDigits, moneyField } from '../lib/money';
+import { applyMoneyEdit, moneyField } from '../lib/money';
 import { InfoLabel } from './InfoTip';
 import { colors, font } from '../theme';
 
@@ -35,9 +35,11 @@ export function MoneyInput({
   const [focused, setFocused] = useState(false);
   // Baru disentuh = seluruh angka terpilih (ketikan pertama mengganti angka lama), seperti selectTextOnFocus.
   const [selected, setSelected] = useState(false);
+  // Pilihan asli saat ini (dibaca di onChangeText, sebelum Android melaporkan kursor barunya).
+  const range = useRef(false);
   return (
-    // Melebar mengikuti panjang angka supaya 100.000.000 tidak terpotong.
-    <View style={[styles.money, { width: Math.min(220, Math.max(132, 58 + display.length * 11.5)) }]}>
+    // Lebar tetap (muat Rp9.999.999.999): kotak & "Rp" tidak bergeser setiap angka bertambah.
+    <View style={styles.money}>
       <Text style={font(600, 13, colors.muted)}>Rp</Text>
       <View style={styles.field}>
         <View style={styles.shown} pointerEvents="none">
@@ -52,8 +54,11 @@ export function MoneyInput({
         <TextInput
           value={input}
           onChangeText={(t) => {
+            // Kursor asli tak terlihat dan bisa di tengah (video 42238): angka selalu di ujung kanan.
+            const next = applyMoneyEdit(input, t, range.current);
+            range.current = false;
             setSelected(false);
-            onChangeText(cleanDigits(t));
+            onChangeText(next);
           }}
           keyboardType="number-pad"
           selectTextOnFocus
@@ -64,16 +69,19 @@ export function MoneyInput({
           contextMenuHidden
           onFocus={(e) => {
             setFocused(true);
+            range.current = !!input;
             setSelected(!!input);
             onFocus?.(e);
           }}
           onBlur={(e) => {
             setFocused(false);
+            range.current = false;
             setSelected(false);
             onBlur?.(e);
           }}
           onSelectionChange={(e) => {
             const { start, end } = e.nativeEvent.selection;
+            range.current = end > start;
             setSelected(end > start);
           }}
           style={[font(700, 18, colors.ink), styles.moneyInput]}
@@ -88,6 +96,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
   flex: { flex: 1, gap: 2 },
   money: {
+    width: 184,
     height: 44,
     borderRadius: 22,
     backgroundColor: colors.field,

@@ -321,7 +321,8 @@ export function MoveSheet({
   };
 
   // Pratinjau angka saja; konsepnya ada di balik ⓘ.
-  const preview = fw && tw && a ? `${fw.name} −${formatNumber(a + f)}  →  ${tw.name} +${formatNumber(a)}` : '';
+  // Selalu ada isinya supaya lembar tidak melompat saat jumlah kosong ↔ terisi (video 42238).
+  const preview = fw && tw ? (a ? `${fw.name} −${formatNumber(a + f)}  →  ${tw.name} +${formatNumber(a)}` : `${fw.name}  →  ${tw.name}`) : ' ';
 
   return (
     <BottomSheet visible={visible} title="Pindah saldo" onClose={onClose} footer={<PillButton title="Pindahkan" onPress={save} />}>
@@ -338,7 +339,7 @@ export function MoveSheet({
           <MoneyInput value={fee} onChangeText={setFee} accessibilityLabel="Biaya admin bank" />
         </FormRow>
       </Card>
-      {preview ? <Text style={[type.caption, styles.note]}>{preview}</Text> : null}
+      <Text style={[type.caption, styles.note]}>{preview}</Text>
     </BottomSheet>
   );
 }
@@ -396,11 +397,13 @@ export function OwnerMoneySheet({
     onDone(capital ? `Modal ${formatRupiah(a)} masuk ke ${w.name}` : `${formatRupiah(a)} diambil dari ${w.name}`);
   };
 
-  const preview = w && a
+  // Selalu ada isinya (tanpa angka bila jumlah kosong): baris ini muncul-hilang dulu membuat
+  // seluruh lembar melompat naik-turun tiap kotak kosong ↔ terisi (video 42238).
+  const preview = w
     ? capital
-      ? `${w.name} +${formatNumber(a)} · bukan pendapatan`
-      : `${w.name} −${formatNumber(a)} · untung tidak berubah`
-    : '';
+      ? `${w.name} ${a ? `+${formatNumber(a)} ` : ''}· bukan pendapatan`
+      : `${w.name} ${a ? `−${formatNumber(a)} ` : ''}· untung tidak berubah`
+    : ' ';
 
   return (
     <BottomSheet visible={visible} title="Uang pemilik" onClose={onClose} footer={<PillButton title="Simpan" onPress={save} />}>
@@ -430,7 +433,7 @@ export function OwnerMoneySheet({
         maxLength={200}
         style={[font(500, 15), styles.noteInput]}
       />
-      {preview ? <Text style={[type.caption, styles.note]}>{preview}</Text> : null}
+      <Text style={[type.caption, styles.note]}>{preview}</Text>
     </BottomSheet>
   );
 }
