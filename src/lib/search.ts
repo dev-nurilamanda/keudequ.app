@@ -1,3 +1,4 @@
+import { topSellers } from './ledger.ts';
 type Searchable = { name: string; category: string; source?: string; provider?: string };
 
 const norm = (s: string) => s.toLocaleLowerCase('id').normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
@@ -25,4 +26,25 @@ export function usedCategories(items: Searchable[], order: readonly string[]) {
     if (ia !== -1 || ib !== -1) return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
     return a.localeCompare(b, 'id');
   });
+}
+
+/**
+ * Bagian daftar di Catat transaksi.
+ * Tanpa cari & filter: "Paling sering laku" (maks 5) lalu sisanya. Dengan filter kategori:
+ * satu bagian "<Kategori> · N produk", terlaris dulu. Dengan cari saja: "Hasil pencarian".
+ */
+export function pickSections<T extends Searchable & { id: string; sold?: number }>(list: T[], q: string, category: string | null) {
+  if (q.trim() || category) {
+    const found = filterProducts(list, q, category);
+    if (category) found.sort((a, b) => (b.sold ?? 0) - (a.sold ?? 0) || a.name.localeCompare(b.name, 'id', { numeric: true }));
+    if (!found.length) return [];
+    return [{ title: category ? `${category} · ${found.length} produk` : 'Hasil pencarian', data: found }];
+  }
+  const top = topSellers(list, 5);
+  const ids = new Set(top.map((p) => p.id));
+  const rest = list.filter((p) => !ids.has(p.id));
+  return [
+    ...(top.length ? [{ title: 'Paling sering laku', data: top }] : []),
+    ...(rest.length ? [{ title: top.length ? 'Produk lainnya' : 'Semua produk', data: rest }] : []),
+  ];
 }

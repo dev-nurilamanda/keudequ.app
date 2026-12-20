@@ -31,7 +31,8 @@ export function ProductRow({
       style={({ pressed }) => [styles.row, !first && styles.border, pressed && { backgroundColor: colors.field }]}
     >
       <View style={styles.flex}>
-        <Text style={font(600, 15)} numberOfLines={1}>{product.name}</Text>
+        {/* Nama panjang ("Paket data Telkomsel Combo Sakti 14GB 30 hari") boleh 2 baris, tidak terpotong. */}
+        <Text style={[font(600, 15), styles.name]} numberOfLines={2}>{product.name}</Text>
         <Text style={font(500, 12.5, warn ? colors.loss : colors.muted)} numberOfLines={1}>{meta}</Text>
       </View>
       <View style={styles.right}>
@@ -47,6 +48,7 @@ export function ProductRow({
 }
 
 const styles = StyleSheet.create({
+  name: { lineHeight: 20 },
   row: {
     minHeight: 64,
     flexDirection: 'row',

@@ -532,3 +532,10 @@ Rules: pemilik boleh menghapus sales/journal/dailySummary; kasir tetap tidak bis
 - [ ] Given ada data "belum terkirim", Then tombol Hapus data mati dengan peringatan.
 - [ ] Given tanpa internet, When Hapus data, Then muncul "Gagal mengambil data… tersambung internet" dan tidak ada yang terhapus.
 - [ ] Given kasir, Then halaman Data di server hanya menampilkan status sinkron.
+
+## Catat transaksi: nama 2 baris + filter kategori ✅ (foto 42277, pilihan A)
+- [ ] Given produk "Paket data Telkomsel Combo Sakti 14GB 30 hari", Then namanya tampil utuh (maks 2 baris), harga tetap di kanan.
+- [ ] Given Catat transaksi, Then di bawah Transfer/Tarik tunai ada chip Semua · Pulsa · Paket Data · … (hanya kategori yang dipakai, digeser ke samping).
+- [ ] Given ketuk "Paket Data", Then judul "Paket Data · N produk", hanya paket data, terlaris di atas; ketuk lagi → kembali Semua.
+- [ ] Given filter "Paket Data" + cari "by.u", Then hanya paket by.U.
+- [ ] Given hanya ada 1 kategori, Then baris chip tidak tampil.

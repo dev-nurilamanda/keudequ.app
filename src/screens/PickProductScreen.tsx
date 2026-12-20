@@ -5,16 +5,18 @@ import { Alert, BackHandler, Pressable, SectionList, StyleSheet, Text, View } fr
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SheetModal } from '../components/BottomSheet';
 import { Card } from '../components/Card';
+import { ChipRow } from '../components/Chip';
 import { PillButton } from '../components/PillButton';
 import { ProductRow } from '../components/ProductRow';
 import { RoundButton } from '../components/RoundButton';
 import { SearchField } from '../components/SearchField';
 import { cartCount, cartTotal, type Cart, type CartAction, type CartLine } from '../lib/cart';
 import { formatRupiah } from '../lib/format';
-import { topSellers, type Payment, type PaymentAccount } from '../lib/ledger';
+import type { Payment, PaymentAccount } from '../lib/ledger';
 import type { Product } from '../lib/products';
 import { recordSale } from '../lib/sales';
-import { filterProducts } from '../lib/search';
+import { DEFAULT_CATEGORIES } from '../lib/categories';
+import { pickSections, usedCategories } from '../lib/search';
 import type { AdminTariff, TrxKind } from '../lib/transfer';
 import { colors, font, radius, type } from '../theme';
 import { CheckoutPanel } from './CheckoutPanel';
@@ -46,6 +48,7 @@ export function PickProductScreen(props: Props) {
   const { bizId, uid, products, accounts, wallets, tariff, discounts, cart, dispatch, onBack, onSaved, onGoToProducts } = props;
   const insets = useSafeAreaInsets();
   const [q, setQ] = useState('');
+  const [category, setCategory] = useState<string | null>(null);
   const [sheet, setSheet] = useState<SheetState>(null);
   const [trx, setTrx] = useState<TrxKind | null>(null);
 
@@ -61,19 +64,10 @@ export function PickProductScreen(props: Props) {
   const all = products ?? [];
   // Produk yang dimatikan ("Masih dijual" = off) tidak ditawarkan di kasir.
   const list = useMemo(() => all.filter((p) => p.active !== false), [all]);
-  const sections = useMemo(() => {
-    if (q.trim()) {
-      const found = filterProducts(list, q, null);
-      return found.length ? [{ title: 'Hasil pencarian', data: found }] : [];
-    }
-    const top = topSellers(list, 5);
-    const ids = new Set(top.map((p) => p.id));
-    const rest = list.filter((p) => !ids.has(p.id));
-    return [
-      ...(top.length ? [{ title: 'Paling sering laku', data: top }] : []),
-      ...(rest.length ? [{ title: top.length ? 'Produk lainnya' : 'Semua produk', data: rest }] : []),
-    ];
-  }, [list, q]);
+  const cats = useMemo(() => usedCategories(list, DEFAULT_CATEGORIES), [list]);
+  // Kategori yang dipilih hilang (produk terakhirnya dimatikan) → kembali ke Semua.
+  const cat = category && cats.includes(category) ? category : null;
+  const sections = useMemo(() => pickSections(list, q, cat), [list, q, cat]);
 
   const qtyOf = (id: string) => cart.find((l) => l.productId === id)?.qty;
   const byId = (id: string) => all.find((p) => p.id === id);
@@ -117,6 +111,11 @@ export function PickProductScreen(props: Props) {
           <TrxButton icon="arrow-down" label="Tarik tunai" onPress={() => setTrx('withdraw')} />
         </View>
       )}
+      {cats.length > 1 ? (
+        <View style={styles.chips}>
+          <ChipRow items={cats} value={cat} onChange={setCategory} />
+        </View>
+      ) : null}
 
       {list.length === 0 ? (
         <View style={styles.pad}>
@@ -238,6 +237,7 @@ function TrxButton({ icon, label, onPress }: { icon: 'arrow-up' | 'arrow-down'; 
 
 const styles = StyleSheet.create({
   trxRow: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingTop: 12 },
+  chips: { paddingTop: 12 },
   trxButton: { flex: 1, height: 56, borderRadius: 28, backgroundColor: colors.card, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   root: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
