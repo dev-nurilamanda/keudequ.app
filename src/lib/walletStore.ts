@@ -23,6 +23,8 @@ import {
   journalId,
   moveLines,
   openingLines,
+  ownerLines,
+  type OwnerMode,
   walletDeltas,
   type Journal,
   type JournalKind,
@@ -241,6 +243,14 @@ export function setOpening(bizId: string, uid: string, wallet: Wallet, amount: n
   });
   if (amount > 0)
     addJournal(batch, bizId, uid, { kind: 'opening', note: 'Saldo awal', lines: openingLines(wallet.id, amount) }, [wallet.id]);
+  return batch.commit();
+}
+
+/** Tambah modal / Ambil pribadi: satu jurnal + saldo dompet, satu batch (hanya pemilik — dijaga rules). */
+export function ownerMoney(bizId: string, uid: string, wallet: Wallet, mode: OwnerMode, amount: number, note: string) {
+  const batch = writeBatch(getFirestore());
+  const fallback = mode === 'capital' ? 'Uang pribadi masuk' : 'Keperluan pribadi';
+  addJournal(batch, bizId, uid, { kind: mode, note: note.trim() || fallback, lines: ownerLines(mode, wallet.id, amount) });
   return batch.commit();
 }
 

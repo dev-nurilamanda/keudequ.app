@@ -15,7 +15,7 @@ import type { SyncStatus } from '../lib/sync';
 import { useWalletJournal } from '../lib/walletStore';
 import { KIND_HINT, canSetOpening, describe, isLow, totalBalance, walletRows, type Wallet } from '../lib/wallets';
 import { colors, font, radius, type } from '../theme';
-import { KIND_ICON, MoveSheet, OpeningSheet, WalletFormSheet } from './WalletSheets';
+import { KIND_ICON, MoveSheet, OpeningSheet, OwnerMoneySheet, WalletFormSheet } from './WalletSheets';
 
 type Props = {
   bizId: string;
@@ -31,6 +31,7 @@ type SheetState =
   | { kind: 'edit'; wallet: Wallet }
   | { kind: 'opening'; wallet: Wallet }
   | { kind: 'move'; from?: string }
+  | { kind: 'owner'; walletId?: string }
   | null;
 
 /** Tab Dompet (docs/design/dompet): total uang, daftar dompet, mutasi per dompet, pindah saldo. */
@@ -57,6 +58,12 @@ export function WalletsScreen({ bizId, uid, isOwner, wallets, error, sync }: Pro
     return () => sub.remove();
   }, [openId]);
 
+  const done = (msg: string) => {
+    setSheet(null);
+    setToast(msg);
+    setTimeout(() => setToast(''), 4000);
+  };
+
   const sheets = (
     <>
       <WalletFormSheet
@@ -81,11 +88,16 @@ export function WalletsScreen({ bizId, uid, isOwner, wallets, error, sync }: Pro
         wallets={list}
         initialFrom={sheet?.kind === 'move' ? sheet.from : undefined}
         onClose={() => setSheet(null)}
-        onDone={(msg) => {
-          setSheet(null);
-          setToast(msg);
-          setTimeout(() => setToast(''), 4000);
-        }}
+        onDone={done}
+      />
+      <OwnerMoneySheet
+        visible={sheet?.kind === 'owner'}
+        bizId={bizId}
+        uid={uid}
+        wallets={list}
+        initialWallet={sheet?.kind === 'owner' ? sheet.walletId : undefined}
+        onClose={() => setSheet(null)}
+        onDone={done}
       />
     </>
   );
@@ -102,6 +114,7 @@ export function WalletsScreen({ bizId, uid, isOwner, wallets, error, sync }: Pro
           onEdit={() => setSheet({ kind: 'edit', wallet: open })}
           onOpening={() => setSheet({ kind: 'opening', wallet: open })}
           onMove={() => setSheet({ kind: 'move', from: open.id })}
+          onOwner={() => setSheet({ kind: 'owner', walletId: open.id })}
         />
         {sheets}
       </>
@@ -112,7 +125,15 @@ export function WalletsScreen({ bizId, uid, isOwner, wallets, error, sync }: Pro
   const inactive = list.filter((w) => !w.active);
 
   return (
-    <Screen title="Dompet" aside={<SyncBadge status={sync} quiet />}>
+    <Screen
+      title="Dompet"
+      aside={
+        <>
+          <SyncBadge status={sync} quiet />
+          {isOwner ? <RoundButton name="add" label="Tambah dompet" onPress={() => setSheet({ kind: 'add' })} /> : null}
+        </>
+      }
+    >
       <ScrollView contentContainerStyle={styles.content}>
         {error ? (
           <Text style={[font(600, 14, colors.loss), styles.pad]}>Dompet gagal dimuat: {error}</Text>
@@ -171,7 +192,7 @@ export function WalletsScreen({ bizId, uid, isOwner, wallets, error, sync }: Pro
             {isOwner ? (
               <View style={styles.buttons}>
                 <ActionButton icon="swap-horizontal" title="Pindah saldo" dark onPress={() => setSheet({ kind: 'move' })} />
-                <ActionButton icon="add" title="Tambah dompet" onPress={() => setSheet({ kind: 'add' })} />
+                <ActionButton icon="person-outline" title="Uang pemilik" onPress={() => setSheet({ kind: 'owner' })} />
               </View>
             ) : (
               <Text style={[type.caption, styles.center]}>Hanya pemilik yang bisa mengubah dompet.</Text>
@@ -232,6 +253,7 @@ function WalletDetail({
   onEdit,
   onOpening,
   onMove,
+  onOwner,
 }: {
   bizId: string;
   wallet: Wallet;
@@ -241,6 +263,7 @@ function WalletDetail({
   onEdit: () => void;
   onOpening: () => void;
   onMove: () => void;
+  onOwner: () => void;
 }) {
   const insets = useSafeAreaInsets();
   const { journals, error } = useWalletJournal(bizId, w.id);
@@ -333,6 +356,7 @@ function WalletDetail({
       {isOwner && w.active ? (
         <View style={[styles.buttons, styles.footer]}>
           <ActionButton icon="swap-horizontal" title="Pindah saldo" dark onPress={onMove} />
+          <ActionButton icon="person-outline" title="Uang pemilik" onPress={onOwner} />
         </View>
       ) : null}
     </View>

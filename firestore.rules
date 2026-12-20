@@ -173,7 +173,7 @@ service cloud.firestore {
         allow create: if isMember(bizId)
           && request.resource.data.keys().hasOnly(['day', 'at', 'kind', 'note', 'ref', 'lines', 'wallets', 'meta', 'by', 'createdAt'])
           && request.resource.data.by == request.auth.uid
-          && request.resource.data.kind in ['opening', 'sale', 'void', 'unvoid', 'move']
+          && request.resource.data.kind in ['opening', 'sale', 'void', 'unvoid', 'move', 'capital', 'drawing']
           && request.resource.data.at is int
           && request.resource.data.day is string
           && request.resource.data.note is string && request.resource.data.note.size() <= 200

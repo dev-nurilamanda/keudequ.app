@@ -7,7 +7,8 @@
  * yang ikut di-increment dalam batch yang sama, seperti dailySummary.
  *
  * Akun: w:<walletId> (dompet), revenue (pendapatan), cogs (modal/HPP), stock (persediaan / modal di luar
- * dompet), receivable (piutang/utang pelanggan), equity (modal pemilik: saldo awal), fee (beban admin bank).
+ * dompet), receivable (piutang/utang pelanggan), equity (modal pemilik: saldo awal & tambah modal),
+ * drawing (prive: uang usaha diambil pemilik), fee (beban admin bank).
  */
 
 export type WalletKind = 'cash' | 'bank' | 'ewallet' | 'server';
@@ -30,7 +31,7 @@ export type Wallet = {
   pending?: boolean;
 };
 
-export type JournalKind = 'opening' | 'sale' | 'void' | 'unvoid' | 'move';
+export type JournalKind = 'opening' | 'sale' | 'void' | 'unvoid' | 'move' | 'capital' | 'drawing';
 export type Line = { acc: string; amt: number };
 
 export type Journal = {
@@ -95,6 +96,27 @@ export const reverseLines = (lines: Line[]): Line[] => lines.map((l) => ({ acc: 
 /** Saldo awal: Dompet (D) / Modal pemilik (K). Bukan pendapatan. */
 export const openingLines = (walletId: string, amount: number): Line[] =>
   amount > 0 ? [{ acc: wacc(walletId), amt: amount }, { acc: 'equity', amt: -amount }] : [];
+
+/** Uang pemilik: Tambah modal / Ambil pribadi (prive). */
+export type OwnerMode = 'capital' | 'drawing';
+
+/**
+ * Tambah modal: Dompet (D) / Modal pemilik (K) — sama dengan saldo awal, kapan saja.
+ * Ambil pribadi (prive): Prive (D) / Dompet (K) — BUKAN beban: untung tidak berubah, uang di dompet berkurang.
+ * Prive punya akun sendiri (`drawing`) supaya Laporan bisa menampilkan "Diambil pemilik" terpisah dari modal.
+ */
+export function ownerLines(mode: OwnerMode, walletId: string, amount: number): Line[] {
+  if (!(amount > 0)) return [];
+  return mode === 'capital'
+    ? [{ acc: wacc(walletId), amt: amount }, { acc: 'equity', amt: -amount }]
+    : [{ acc: 'drawing', amt: amount }, { acc: wacc(walletId), amt: -amount }];
+}
+
+export function validateOwner(wallet: Wallet | undefined, amount: number): string | null {
+  if (!wallet) return 'Pilih dompet.';
+  if (!(amount > 0)) return 'Isi jumlah.';
+  return null;
+}
 
 /**
  * Pindah saldo (setor laci → bank, top-up server, dll):
@@ -207,6 +229,10 @@ export function describe(j: Journal, walletId: string, amount: number): { title:
       return amount > 0
         ? { title: `Dari ${j.meta?.from ?? 'dompet lain'}`, sub: 'Pindah saldo' }
         : { title: `Ke ${j.meta?.to ?? 'dompet lain'}`, sub: j.lines.some((l) => l.acc === 'fee') ? 'Pindah saldo + biaya admin' : 'Pindah saldo' };
+    case 'capital':
+      return { title: 'Tambah modal', sub: j.note };
+    case 'drawing':
+      return { title: 'Ambil pribadi', sub: j.note };
     case 'void':
       return { title: `${j.meta?.trx ? 'Transaksi' : 'Penjualan'} dibatalkan`, sub: j.note };
     case 'unvoid':

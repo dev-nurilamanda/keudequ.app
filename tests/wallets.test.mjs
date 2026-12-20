@@ -3,6 +3,9 @@ import { test } from 'node:test';
 import {
   isBalanced,
   canSetOpening,
+  describe,
+  ownerLines,
+  validateOwner,
   isLow,
   journalId,
   moveLines,
@@ -140,4 +143,23 @@ test('tombol Isi saldo awal: belum diisi, atau dompet baru tanpa mutasi (saldo a
   assert.equal(canSetOpening({ opened: true, active: true }, 2), false, 'sudah ada mutasi');
   assert.equal(canSetOpening({ opened: true, active: true }, null), false, 'mutasi belum dimuat');
   assert.equal(canSetOpening({ opened: true, active: false }, 0), false, 'dompet nonaktif');
+});
+
+test('tambah modal: Dompet (D) / Modal pemilik (K); prive: Prive (D) / Dompet (K); untung tidak tersentuh', () => {
+  const cap = ownerLines('capital', 'bsi', 500000);
+  assert.ok(isBalanced(cap));
+  assert.deepEqual(walletDeltas(cap), { bsi: 500000 });
+  assert.equal(cap.find((l) => l.acc === 'equity').amt, -500000);
+  const drw = ownerLines('drawing', 'cash', 100000);
+  assert.ok(isBalanced(drw));
+  assert.deepEqual(walletDeltas(drw), { cash: -100000 });
+  assert.equal(drw.find((l) => l.acc === 'drawing').amt, 100000);
+  for (const l of [...cap, ...drw]) assert.ok(!['revenue', 'cogs', 'fee'].includes(l.acc), 'bukan pendapatan / beban');
+  assert.deepEqual(ownerLines('capital', 'bsi', 0), []);
+  assert.equal(validateOwner(undefined, 1), 'Pilih dompet.');
+  assert.equal(validateOwner(WALLETS[0], 0), 'Isi jumlah.');
+  assert.equal(validateOwner(WALLETS[0], 1000), null);
+  const j = (kind, note) => ({ id: 'x', day: '2026-12-20', at: 1, kind, note, lines: [], wallets: [] });
+  assert.deepEqual(describe(j('drawing', 'Belanja dapur'), 'cash', -100000), { title: 'Ambil pribadi', sub: 'Belanja dapur' });
+  assert.deepEqual(describe(j('capital', 'Uang pribadi masuk'), 'bsi', 500000), { title: 'Tambah modal', sub: 'Uang pribadi masuk' });
 });

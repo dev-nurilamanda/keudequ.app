@@ -211,7 +211,7 @@ Prinsip: catatan tidak pernah dihapus, hanya dipindah/ditutup. Buku harus sama d
   Tab "Penjualan" tetap (admin transfer = penjualan jasa).
 - Pilihan dompet = DROPDOWN (WalletSelect: baris "Label · nama, saldo ⇕", daftar terbuka di bawahnya), dipakai di
   Transfer, Pindah saldo (Dari/Ke), dan "Sisa saldo ke" saat menonaktifkan. Deretan pil dompet dihapus.
-- Uang pemilik (tambah modal/prive): draf prive-draf2.png, MENUNGGU persetujuan (butuh ubah rules).
+- Uang pemilik (tambah modal/prive): DISETUJUI & DIKERJAKAN 20 Des — lihat 4c.
 - [ ] Given semua tersimpan, Then tidak ada awan di kepala 3 halaman; matikan data → muncul awan "Offline".
 - [ ] Given Transfer, When ketuk "Transfer dari", Then daftar dompet + saldo terbuka di bawah; pilih → tertutup.
 
@@ -389,7 +389,7 @@ jurnal tidak seimbang (debit = kredit). Saldo dompet = jumlah mutasinya, tidak p
        - Rules: `acc` sudah string bebas → tidak perlu ubah rules; tambah tes jurnal dengan baris discount.
        - GWT: Given admin 5.000 & potongan "Rp2.000", When simpan, Then pelanggan bayar 3.000, untung kartu hitam 3.000,
          Laporan: pendapatan 5.000, potongan 2.000.
-4c. [ ] **Tambah modal & Ambil uang pribadi (prive)** (usul Nuril 20 Des, belum dikerjakan):
+4c. [x] **Tambah modal & Ambil uang pribadi (prive)** (usul Nuril 20 Des, dikerjakan 20 Des — GWT di bawah):
        - Tambah modal = uang pribadi pemilik masuk ke dompet usaha, kapan saja: Dompet (D) / Modal pemilik (K).
          Bukan pendapatan, bukan pindah saldo (tidak mengurangi dompet lain). "Isi saldo awal" = tambah modal pertama
          → kelak bisa disatukan (satu tombol, satu jalur jurnal).
@@ -397,6 +397,20 @@ jurnal tidak seimbang (debit = kredit). Saldo dompet = jumlah mutasinya, tidak p
          tidak mengurangi untung, tapi mengurangi uang di dompet. Tanpa ini, uang laci "hilang" tanpa jejak.
        - Hanya pemilik. Rules: kind jurnal baru (mis. 'capital', 'drawing') atau pakai 'opening' + kind baru prive
          → perlu ubah rules + tes emulator.
+       - DIBANGUN: kind jurnal 'capital' (w:<dompet> +, equity −) dan 'drawing' (drawing +, w:<dompet> −).
+         Prive punya akun sendiri `drawing` → Laporan kelak bisa tampilkan "Diambil pemilik". Tidak menyentuh
+         revenue/cogs/fee → untung tidak berubah. Rules: hanya pemilik (tes emulator 81 lolos).
+       - Tampilan (prive-draf2.png): Dompet → "Tambah dompet" pindah ke tombol + bulat di kepala; tombol
+         "Pindah saldo" + "Uang pemilik". Rincian dompet: footer "Pindah saldo" + "Uang pemilik" (dompet terpilih).
+         Lembar: Tambah modal | Ambil pribadi, dropdown "Masuk ke"/"Diambil dari" (bawaan Laci tunai), Jumlah (satu ⓘ),
+         catatan, pratinjau. Saldo kurang → peringatan merah, TIDAK diblokir (uang di laci bisa lebih dari catatan).
+       - [ ] Given Laci 1.000.000, When Uang pemilik → Ambil pribadi 100.000 "Belanja dapur", Then Laci 900.000,
+             mutasi Laci "Ambil pribadi · Belanja dapur −100.000", kartu Untung di Penjualan TIDAK berubah.
+       - [ ] Given BSI 0, When rincian BSI → Uang pemilik → Tambah modal 500.000, Then dropdown sudah "BSI",
+             BSI 500.000, mutasi "Tambah modal · Uang pribadi masuk +500.000", Laporan pendapatan tidak berubah.
+       - [ ] Given Laci 50.000, When Ambil pribadi 80.000, Then muncul "Saldo Laci tunai hanya Rp50.000." tapi tetap
+             bisa disimpan.
+       - [ ] Given login kasir, Then tombol +, Pindah saldo, Uang pemilik tidak tampil.
 5. [ ] **Tutup buku & rekap kas**: uang menurut aplikasi vs uang dihitung di laci/rekening → selisih dicatat.
 6. [ ] **Laporan** terakhir — pakai desain "Laporan per periode" di atas, isi bawah "Hari ini" = posisi dompet.
 

@@ -363,5 +363,22 @@ describe('Dompet & jurnal double entry', () => {
     b.set(doc(f, `${BIZ}/journal/0001766000000000_b`), jr(OWNER, [{ acc: 'w:cash', amt: 1000000 }, { acc: 'equity', amt: -1000000 }], { kind: 'opening' }));
     await assertSucceeds(b.commit());
   });
+  it('pemilik bisa Tambah modal dan Ambil pribadi (prive), masing-masing satu batch', async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), `${BIZ}/wallets/bsi`), wal({ name: 'BSI', kind: 'bank', balance: 0, opened: true, order: 2 })));
+    const f = db(OWNER);
+    const b1 = writeBatch(f);
+    b1.update(doc(f, `${BIZ}/wallets/bsi`), { balance: increment(500000) });
+    b1.set(doc(f, `${BIZ}/journal/0001766000000000_cap`), jr(OWNER, [{ acc: 'w:bsi', amt: 500000 }, { acc: 'equity', amt: -500000 }], { kind: 'capital', wallets: ['bsi'] }));
+    await assertSucceeds(b1.commit());
+    const b2 = writeBatch(f);
+    b2.update(doc(f, `${BIZ}/wallets/bsi`), { balance: increment(-100000) });
+    b2.set(doc(f, `${BIZ}/journal/0001766000000000_drw`), jr(OWNER, [{ acc: 'drawing', amt: 100000 }, { acc: 'w:bsi', amt: -100000 }], { kind: 'drawing', wallets: ['bsi'] }));
+    await assertSucceeds(b2.commit());
+  });
+  it('kasir TIDAK bisa Tambah modal / Ambil pribadi', async () => {
+    await assertFails(setDoc(doc(db(CASHIER), `${BIZ}/journal/j9`), jr(CASHIER, [{ acc: 'w:cash', amt: 1 }, { acc: 'equity', amt: -1 }], { kind: 'capital' })));
+    await assertFails(setDoc(doc(db(CASHIER), `${BIZ}/journal/j10`), jr(CASHIER, [{ acc: 'drawing', amt: 1 }, { acc: 'w:cash', amt: -1 }], { kind: 'drawing' })));
+  });
   it('orang lain TIDAK bisa membaca jurnal', () => assertFails(getDoc(doc(db(STRANGER), `${BIZ}/journal/j1`))));
 });
