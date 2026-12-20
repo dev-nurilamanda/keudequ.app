@@ -152,8 +152,9 @@ describe('Pemilik', () => {
   });
   it('bisa mengubah harga produk', () =>
     assertSucceeds(updateDoc(doc(db(OWNER), `${BIZ}/products/kopi`), { price: 6000 })));
-  it('TIDAK bisa menghapus penjualan (buku kas permanen)', () =>
-    assertFails(deleteDoc(doc(db(OWNER), `${BIZ}/sales/s1`))));
+  // Keputusan Nuril (build #56): pemilik boleh menghapus data percobaan; kasir tetap tidak (lihat "Hapus data percobaan").
+  it('bisa menghapus penjualan (hapus data percobaan)', () =>
+    assertSucceeds(deleteDoc(doc(db(OWNER), `${BIZ}/sales/s1`))));
   it('TIDAK bisa mengubah isi penjualan', () =>
     assertFails(updateDoc(doc(db(OWNER), `${BIZ}/sales/s1`), { total: 1 })));
 });
@@ -368,10 +369,11 @@ describe('Dompet & jurnal double entry', () => {
     assertFails(setDoc(doc(db(CASHIER), `${BIZ}/journal/j6`), jr(OWNER, [{ acc: 'w:cash', amt: 1 }, { acc: 'revenue', amt: -1 }]))));
   it('kasir TIDAK bisa pindah saldo / saldo awal (hanya pemilik)', () =>
     assertFails(setDoc(doc(db(CASHIER), `${BIZ}/journal/j7`), jr(CASHIER, [{ acc: 'w:bsi', amt: 1 }, { acc: 'w:cash', amt: -1 }], { kind: 'move' }))));
-  it('jurnal permanen: TIDAK bisa diubah atau dihapus', async () => {
+  it('jurnal permanen: TIDAK bisa diubah siapa pun; dihapus hanya pemilik (data percobaan)', async () => {
     await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), `${BIZ}/journal/j8`), jr(OWNER, [{ acc: 'w:cash', amt: 1 }, { acc: 'revenue', amt: -1 }])));
     await assertFails(updateDoc(doc(db(OWNER), `${BIZ}/journal/j8`), { note: 'ubah' }));
-    await assertFails(deleteDoc(doc(db(OWNER), `${BIZ}/journal/j8`)));
+    await assertFails(deleteDoc(doc(db(CASHIER), `${BIZ}/journal/j8`)));
+    await assertSucceeds(deleteDoc(doc(db(OWNER), `${BIZ}/journal/j8`)));
   });
   it('pemilik bisa mengisi saldo awal dompet bawaan (Laci tunai) dalam satu batch', async () => {
     await env.withSecurityRulesDisabled((ctx) =>
@@ -424,4 +426,32 @@ describe('Dompet & jurnal double entry', () => {
     await assertSucceeds(setDoc(doc(db(OWNER), `${BIZ}/journal/un2`), jr(OWNER, lines, { kind: 'unexpense', ref: 'ex1' })));
   });
   it('orang lain TIDAK bisa membaca jurnal', () => assertFails(getDoc(doc(db(STRANGER), `${BIZ}/journal/j1`))));
+});
+
+describe('Hapus data percobaan', () => {
+  const seed = () =>
+    env.withSecurityRulesDisabled(async (ctx) => {
+      const f = ctx.firestore();
+      await setDoc(doc(f, `${BIZ}/sales/s1`), { cashierUid: CASHIER, total: 1000, items: [{ n: 1 }] });
+      await setDoc(doc(f, `${BIZ}/journal/j1`), { day: '2026-12-20', at: 1, kind: 'sale', note: '', lines: [], wallets: [], by: CASHIER });
+      await setDoc(doc(f, `${BIZ}/dailySummary/2026-12-20`), { total: 1000, count: 1 });
+    });
+  it('pemilik bisa menghapus penjualan, jurnal, dan ringkasan harian', async () => {
+    await seed();
+    const f = db(OWNER);
+    await assertSucceeds(deleteDoc(doc(f, `${BIZ}/sales/s1`)));
+    await assertSucceeds(deleteDoc(doc(f, `${BIZ}/journal/j1`)));
+    await assertSucceeds(deleteDoc(doc(f, `${BIZ}/dailySummary/2026-12-20`)));
+  });
+  it('kasir TIDAK bisa menghapus apa pun', async () => {
+    await seed();
+    const f = db(CASHIER);
+    await assertFails(deleteDoc(doc(f, `${BIZ}/sales/s1`)));
+    await assertFails(deleteDoc(doc(f, `${BIZ}/journal/j1`)));
+    await assertFails(deleteDoc(doc(f, `${BIZ}/dailySummary/2026-12-20`)));
+  });
+  it('orang lain TIDAK bisa menghapus', async () => {
+    await seed();
+    await assertFails(deleteDoc(doc(db(STRANGER), `${BIZ}/sales/s1`)));
+  });
 });

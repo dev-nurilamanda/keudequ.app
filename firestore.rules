@@ -110,13 +110,14 @@ service cloud.firestore {
           && validPayment(request.resource.data)
           && (!('note' in request.resource.data)
               || (request.resource.data.note is string && request.resource.data.note.size() <= 200));
-        // ADR-008: isi transaksi tidak boleh diubah/dihapus. Salah catat = tandai BATAL
-        // (dan boleh dipulihkan); transaksi yang batal tetap terlihat sebagai jejak.
+        // ADR-008: isi transaksi tidak boleh diubah. Salah catat = tandai BATAL (dan boleh dipulihkan);
+        // transaksi yang batal tetap terlihat sebagai jejak. Menghapus hanya untuk data percobaan, oleh pemilik.
         allow update: if isMember(bizId)
           && onlyChanges(['voided', 'voidedAt', 'voidedBy'])
           && request.resource.data.voided is bool
           && request.resource.data.voidedBy == request.auth.uid;
-        allow delete: if false;
+        // Hapus data percobaan: hanya pemilik (Lainnya → Semua tersimpan di server → Hapus data).
+        allow delete: if isOwner(bizId);
 
         function validPayment(s) {
           return !('paymentMethod' in s)
@@ -189,7 +190,9 @@ service cloud.firestore {
           && (request.resource.data.kind in ['sale', 'void', 'unvoid', 'expense'] || isOwner(bizId))
           && (request.resource.data.kind != 'expense' || expenseLines(request.resource.data.lines))
           && balanced(request.resource.data.lines);
-        allow update, delete: if false;
+        allow update: if false;
+        // Hapus data percobaan: hanya pemilik. Kasir tidak pernah bisa menghapus jurnal.
+        allow delete: if isOwner(bizId);
       }
 
       match /dailySummary/{day} {
@@ -199,7 +202,7 @@ service cloud.firestore {
         // voided = jumlah transaksi yang dibatalkan hari itu (ditampilkan di Laporan sebagai jejak).
         // discount = jumlah diskon hari itu (pengurang pendapatan, untuk Laporan).
         allow update: if isMember(bizId) && onlyChanges(['total', 'count', 'profit', 'byMethod', 'voided', 'discount']);
-        allow delete: if false;
+        allow delete: if isOwner(bizId);
       }
     }
   }

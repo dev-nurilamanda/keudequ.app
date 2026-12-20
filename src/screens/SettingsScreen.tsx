@@ -15,6 +15,8 @@ import { expenseSummary, expenseTypes } from '../lib/expenses';
 import { signOut } from '../lib/firebase';
 import { formatNumber, formatRupiah } from '../lib/format';
 import { accountTitle } from '../lib/profile';
+import { RESET_OPTIONS, resetPlan, resetSummary, type ResetMode } from '../lib/reset';
+import { fetchResetData, runReset } from '../lib/resetStore';
 import { dayKey } from '../lib/sales';
 import type { SyncStatus } from '../lib/sync';
 import { useExpenseJournal } from '../lib/walletStore';
@@ -40,7 +42,7 @@ const SYNC_TEXT: Record<SyncStatus['state'], string> = {
  */
 export function SettingsScreen({ user, business, buildLabel, sync, wallets }: Props) {
   const [open, setOpen] = useState<'name' | 'export' | 'tariff' | 'discount' | null>(null);
-  const [page, setPage] = useState<'account' | 'expenses' | null>(null);
+  const [page, setPage] = useState<'account' | 'expenses' | 'data' | null>(null);
   const isOwner = business.members[user.uid] === 'owner';
   const t = business.adminTariff;
   const pending = sync.state === 'pending' ? sync.count : 0;
@@ -70,6 +72,9 @@ export function SettingsScreen({ user, business, buildLabel, sync, wallets }: Pr
 
   if (page === 'account') {
     return <AccountPage user={user} business={business} isOwner={isOwner} title={title} onSignOut={confirmSignOut} onBack={() => setPage(null)} />;
+  }
+  if (page === 'data') {
+    return <DataPage business={business} isOwner={isOwner} sync={sync} onBack={() => setPage(null)} />;
   }
   if (page === 'expenses') {
     return (
@@ -141,7 +146,12 @@ export function SettingsScreen({ user, business, buildLabel, sync, wallets }: Pr
 
         <Text style={[type.section, styles.sectionTitle]}>Data</Text>
         <Card>
-          <SettingsRow icon="cloud-outline" title={SYNC_TEXT[sync.state]} right={<SyncBadge status={sync} compact />} />
+          <SettingsRow
+            icon="cloud-outline"
+            title={SYNC_TEXT[sync.state]}
+            right={<SyncBadge status={sync} compact />}
+            onPress={() => setPage('data')}
+          />
           <Divider />
           <SettingsRow icon="download-outline" title="Ekspor data" value="CSV" onPress={() => setOpen('export')} />
         </Card>
@@ -234,6 +244,103 @@ function AccountPage({
   );
 }
 
+/**
+ * "Semua tersimpan di server": status sinkron + Hapus data percobaan (pemilik).
+ * Data dihitung langsung dari server, lalu satu konfirmasi sebelum dihapus.
+ */
+function DataPage({ business, isOwner, sync, onBack }: { business: Business; isOwner: boolean; sync: SyncStatus; onBack: () => void }) {
+  const insets = useSafeAreaInsets();
+  const [mode, setMode] = useState<ResetMode>('trx');
+  const [busy, setBusy] = useState('');
+  const [done, setDone] = useState('');
+  const pending = sync.state === 'pending' ? sync.count : 0;
+
+  const start = async () => {
+    if (busy) return;
+    setDone('');
+    setBusy('Menghitung data di server…');
+    try {
+      const data = await fetchResetData(business.id);
+      setBusy('');
+      const opt = RESET_OPTIONS.find((o) => o.mode === mode)!;
+      Alert.alert(`Hapus: ${opt.title}?`, `${resetSummary(mode, data)}.\n\nTidak bisa dibatalkan.`, [
+        { text: 'Batal', style: 'cancel' },
+        {
+          text: 'Hapus',
+          style: 'destructive',
+          onPress: async () => {
+            setBusy('Menghapus…');
+            try {
+              await runReset(business.id, resetPlan(mode, data));
+              setDone('Data percobaan sudah dihapus.');
+            } catch (e) {
+              Alert.alert('Gagal menghapus', (e as Error).message);
+            } finally {
+              setBusy('');
+            }
+          },
+        },
+      ]);
+    } catch (e) {
+      setBusy('');
+      Alert.alert('Gagal mengambil data', `Pastikan HP tersambung internet.\n\n${(e as Error).message}`);
+    }
+  };
+
+  return (
+    <View style={[styles.root, { paddingTop: insets.top }]}>
+      <View style={styles.head}>
+        <RoundButton name="chevron-back" label="Kembali" onPress={onBack} />
+        <Text style={[type.navTitle, styles.headTitle]} accessibilityRole="header">Data di server</Text>
+        <View style={{ width: 44 }} />
+      </View>
+      <ScrollView contentContainerStyle={styles.content}>
+        <Card style={styles.status}>
+          <SyncBadge status={sync} compact />
+          <View style={styles.flex}>
+            <Text style={font(700, 15)}>{SYNC_TEXT[sync.state]}</Text>
+            <Text style={type.caption}>{pending ? `${pending} data menunggu terkirim` : 'Data di HP ini sama dengan di server.'}</Text>
+          </View>
+        </Card>
+
+        {isOwner ? (
+          <>
+            <Text style={[type.section, styles.sectionTitle]}>Hapus data</Text>
+            {RESET_OPTIONS.map((o) => {
+              const on = o.mode === mode;
+              return (
+                <Pressable
+                  key={o.mode}
+                  onPress={() => setMode(o.mode)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: on }}
+                  style={[styles.option, on && styles.optionOn]}
+                >
+                  <View style={[styles.radio, on && styles.radioOn]} />
+                  <View style={[styles.flex, { gap: 3 }]}>
+                    <Text style={font(700, 15)}>{o.title}</Text>
+                    <Text style={font(500, 12.5, colors.loss)}>Dihapus: {o.deleted}</Text>
+                    <Text style={font(500, 12.5, colors.profit)}>Tetap: {o.kept}</Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+            {pending ? (
+              <Text style={[font(600, 13, colors.loss), styles.center]}>
+                Tunggu {pending} data terkirim dulu — kalau tidak, data itu muncul lagi setelah dihapus.
+              </Text>
+            ) : null}
+            {busy ? <Text style={[font(600, 13, colors.muted), styles.center]}>{busy}</Text> : null}
+            {done ? <Text style={[font(600, 13, colors.profit), styles.center]}>{done}</Text> : null}
+            <PillButton title="Hapus data" variant="danger" onPress={start} disabled={!!busy || !!pending} />
+            <Text style={[type.caption, styles.center]}>Hanya pemilik. Butuh internet. Ekspor CSV dulu bila masih ingin menyimpan datanya.</Text>
+          </>
+        ) : null}
+      </ScrollView>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12 },
@@ -249,4 +356,9 @@ const styles = StyleSheet.create({
   gap: { marginTop: 10 },
   input: { minHeight: 48, borderRadius: 16, backgroundColor: colors.field, paddingHorizontal: 14, paddingVertical: 12 },
   area: { minHeight: 84, textAlignVertical: 'top' },
+  status: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
+  option: { flexDirection: 'row', gap: 12, padding: 16, borderRadius: 24, backgroundColor: colors.card, borderWidth: 2, borderColor: colors.card },
+  optionOn: { borderColor: colors.ink },
+  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: '#B8BEC3', marginTop: 1 },
+  radioOn: { borderWidth: 7, borderColor: colors.ink },
 });

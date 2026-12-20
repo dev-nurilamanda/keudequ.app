@@ -521,3 +521,14 @@ Hasil analisis 1664 frame:
 - [ ] Given Catat → Jenis → "+ Tambah jenis" "Iuran keamanan" (pemilik), Then jenis tersedia & terpilih; "listrik" ditolak karena sudah ada.
 - [ ] Given ‹ Nov 2026 di kartu hitam, Then menampilkan pengeluaran November; › mati di bulan ini.
 - Lanjutan: Laporan untung bersih (penjualan − beban), pilihan bulan di Uang pemilik disamakan (di dalam kartu hitam).
+
+## Hapus data percobaan ✅ (keputusan Nuril: tanpa PIN, cepat)
+Letak: Lainnya → "Semua tersimpan di server" → halaman Data di server → Hapus data (pemilik saja).
+Rules: pemilik boleh menghapus sales/journal/dailySummary; kasir tetap tidak bisa (diuji).
+- [ ] Given pemilik, When Lainnya → Semua tersimpan di server, Then halaman "Data di server" berisi status sinkron & 3 pilihan hapus.
+- [ ] Given "Transaksi saja" → Hapus data → konfirmasi Hapus, Then Penjualan & Laporan kosong, Pengeluaran Rp0, saldo semua dompet 0 ("Atur saldo awal" muncul), produk tetap.
+- [ ] Given "Transaksi + stok produk", Then stok barang & terjual 0, daftar produk tetap.
+- [ ] Given "Semua data usaha", Then produk hilang, dompet selain Laci tunai hilang, Laci tunai saldo 0; nama usaha/tarif/diskon tetap.
+- [ ] Given ada data "belum terkirim", Then tombol Hapus data mati dengan peringatan.
+- [ ] Given tanpa internet, When Hapus data, Then muncul "Gagal mengambil data… tersambung internet" dan tidak ada yang terhapus.
+- [ ] Given kasir, Then halaman Data di server hanya menampilkan status sinkron.
