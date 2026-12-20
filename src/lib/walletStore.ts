@@ -26,6 +26,7 @@ import {
   openingLines,
   OWNER_KINDS,
   ownerLines,
+  opensOnOwnerMoney,
   type OwnerMode,
   walletDeltas,
   type Journal,
@@ -250,9 +251,13 @@ export function setOpening(bizId: string, uid: string, wallet: Wallet, amount: n
 
 /** Tambah modal / Ambil pribadi: satu jurnal + saldo dompet, satu batch (hanya pemilik — dijaga rules). */
 export function ownerMoney(bizId: string, uid: string, wallet: Wallet, mode: OwnerMode, amount: number, note: string) {
-  const batch = writeBatch(getFirestore());
+  const db = getFirestore();
+  const batch = writeBatch(db);
   const fallback = mode === 'capital' ? 'Uang pribadi masuk' : 'Keperluan pribadi';
-  addJournal(batch, bizId, uid, { kind: mode, note: note.trim() || fallback, lines: ownerLines(mode, wallet.id, amount) });
+  const open = opensOnOwnerMoney(wallet, mode);
+  // Satu tulisan ke dokumen dompet (opened + saldo sekaligus), seperti setOpening.
+  if (open) batch.update(doc(db, `businesses/${bizId}/wallets/${wallet.id}`), { opened: true, balance: increment(amount) });
+  addJournal(batch, bizId, uid, { kind: mode, note: note.trim() || fallback, lines: ownerLines(mode, wallet.id, amount) }, open ? [wallet.id] : []);
   return batch.commit();
 }
 

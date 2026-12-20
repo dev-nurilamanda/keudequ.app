@@ -41,7 +41,7 @@ const SYNC_TEXT: Record<SyncStatus['state'], string> = {
  * (Pengeluaran), Pengaturan, Data. Akun & Pengeluaran dibuka sebagai halaman sendiri.
  */
 export function SettingsScreen({ user, business, buildLabel, sync, wallets }: Props) {
-  const [open, setOpen] = useState<'name' | 'export' | 'tariff' | 'discount' | null>(null);
+  const [open, setOpen] = useState<'export' | 'tariff' | 'discount' | null>(null);
   const [page, setPage] = useState<'account' | 'expenses' | 'data' | null>(null);
   const isOwner = business.members[user.uid] === 'owner';
   const t = business.adminTariff;
@@ -121,12 +121,10 @@ export function SettingsScreen({ user, business, buildLabel, sync, wallets }: Pr
           />
         </Card>
 
-        <Text style={[type.section, styles.sectionTitle]}>Pengaturan</Text>
-        <Card>
-          <SettingsRow icon="storefront-outline" title="Nama usaha" value={business.name} onPress={() => setOpen('name')} />
-          {isOwner ? (
-            <>
-              <Divider />
+        {isOwner ? (
+          <>
+            <Text style={[type.section, styles.sectionTitle]}>Pengaturan</Text>
+            <Card>
               <SettingsRow
                 icon="swap-vertical-outline"
                 title="Tarif admin transfer"
@@ -140,9 +138,9 @@ export function SettingsScreen({ user, business, buildLabel, sync, wallets }: Pr
                 value={business.discounts.length ? `${business.discounts.length} pilihan` : 'Belum ada'}
                 onPress={() => setOpen('discount')}
               />
-            </>
-          ) : null}
-        </Card>
+            </Card>
+          </>
+        ) : null}
 
         <Text style={[type.section, styles.sectionTitle]}>Data</Text>
         <Card>
@@ -159,7 +157,6 @@ export function SettingsScreen({ user, business, buildLabel, sync, wallets }: Pr
         <Text style={[type.tiny, styles.center]}>{buildLabel}</Text>
       </ScrollView>
 
-      <BusinessNameSheet visible={open === 'name'} business={business} onClose={() => setOpen(null)} />
       <ExportSheet visible={open === 'export'} business={business} onClose={() => setOpen(null)} />
       <TariffSheet visible={open === 'tariff'} business={business} onClose={() => setOpen(null)} />
       <DiscountSheet visible={open === 'discount'} business={business} onClose={() => setOpen(null)} />
@@ -167,7 +164,7 @@ export function SettingsScreen({ user, business, buildLabel, sync, wallets }: Pr
   );
 }
 
-/** Halaman Akun: foto & akun Google, Nama pemilik + Alamat (pemilik), Simpan, Keluar. */
+/** Halaman Akun: foto & akun Google, Nama usaha, Nama pemilik + Alamat (pemilik), Simpan, Keluar. */
 function AccountPage({
   user,
   business,
@@ -187,6 +184,7 @@ function AccountPage({
   const [name, setName] = useState(business.ownerProfile.name || user.displayName || '');
   const [address, setAddress] = useState(business.ownerProfile.address);
   const [saved, setSaved] = useState('');
+  const [renaming, setRenaming] = useState(false);
 
   const save = () => {
     if (!name.trim()) return Alert.alert('Periksa lagi', 'Nama pemilik wajib diisi.');
@@ -208,6 +206,14 @@ function AccountPage({
           <Text style={font(800, 19)} numberOfLines={1}>{title}</Text>
           <Text style={type.caption} numberOfLines={1}>Akun Google · {user.email}</Text>
         </View>
+        <Card>
+          <SettingsRow
+            icon="storefront-outline"
+            title="Nama usaha"
+            value={business.name}
+            onPress={isOwner ? () => setRenaming(true) : undefined}
+          />
+        </Card>
         {isOwner ? (
           <>
             <Card style={styles.form}>
@@ -240,6 +246,7 @@ function AccountPage({
         <View style={{ height: 6 }} />
         <PillButton title="Keluar" variant="danger" onPress={onSignOut} />
       </ScrollView>
+      <BusinessNameSheet visible={renaming} business={business} onClose={() => setRenaming(false)} />
     </View>
   );
 }

@@ -397,6 +397,15 @@ describe('Dompet & jurnal double entry', () => {
     b2.set(doc(f, `${BIZ}/journal/0001766000000000_drw`), jr(OWNER, [{ acc: 'drawing', amt: 100000 }, { acc: 'w:bsi', amt: -100000 }], { kind: 'drawing', wallets: ['bsi'] }));
     await assertSucceeds(b2.commit());
   });
+  it('Tambah modal ke dompet yang saldo awalnya belum diisi ikut menandai opened, satu batch', async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), `${BIZ}/wallets/cash`), wal({ name: 'Laci tunai', kind: 'cash', balance: 0, opened: false, order: 0 })));
+    const f = db(OWNER);
+    const b = writeBatch(f);
+    b.update(doc(f, `${BIZ}/wallets/cash`), { opened: true, balance: increment(4000000) });
+    b.set(doc(f, `${BIZ}/journal/0001766000000000_cap0`), jr(OWNER, [{ acc: 'w:cash', amt: 4000000 }, { acc: 'equity', amt: -4000000 }], { kind: 'capital', wallets: ['cash'] }));
+    await assertSucceeds(b.commit());
+  });
   it('kasir TIDAK bisa Tambah modal / Ambil pribadi', async () => {
     await assertFails(setDoc(doc(db(CASHIER), `${BIZ}/journal/j9`), jr(CASHIER, [{ acc: 'w:cash', amt: 1 }, { acc: 'equity', amt: -1 }], { kind: 'capital' })));
     await assertFails(setDoc(doc(db(CASHIER), `${BIZ}/journal/j10`), jr(CASHIER, [{ acc: 'drawing', amt: 1 }, { acc: 'w:cash', amt: -1 }], { kind: 'drawing' })));

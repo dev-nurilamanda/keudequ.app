@@ -265,10 +265,10 @@ export function OpeningSheet({ visible, bizId, uid, wallet, onClose }: { visible
       visible={visible}
       title={`Saldo awal ${wallet?.name ?? ''}`}
       onClose={onClose}
-      footer={<PillButton title="Simpan saldo awal" onPress={save} />}
+      footer={<PillButton title={n > 0 ? 'Simpan saldo awal' : 'Kosong, mulai dari Rp0'} onPress={save} />}
     >
       <Card>
-        <FormRow label="Saldo sekarang" info="Hitung uangnya sekarang lalu isi sekali. Dicatat sebagai modal masuk, bukan pendapatan.">
+        <FormRow label="Saldo sekarang" info="Hitung uangnya sekarang lalu isi sekali. Dicatat sebagai modal masuk, bukan pendapatan. Kalau dompetnya memang kosong, biarkan Rp0.">
           <MoneyInput value={amt} onChangeText={setAmt} accessibilityLabel="Saldo awal" autoFocus />
         </FormRow>
       </Card>

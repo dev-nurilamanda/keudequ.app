@@ -116,6 +116,12 @@ export function ownerLines(mode: OwnerMode, walletId: string, amount: number): L
     : [{ acc: 'drawing', amt: amount }, { acc: wacc(walletId), amt: -amount }];
 }
 
+/**
+ * Tambah modal pertama ke dompet yang saldo awalnya belum diisi = mulai dari Rp0 (temuan Nuril 20 Des):
+ * dompet ikut ditandai sudah dibuka, jadi Total tidak lagi dianggap "belum lengkap".
+ */
+export const opensOnOwnerMoney = (w: Pick<Wallet, 'opened'>, mode: OwnerMode) => mode === 'capital' && !w.opened;
+
 export function validateOwner(wallet: Wallet | undefined, amount: number): string | null {
   if (!wallet) return 'Pilih dompet.';
   if (!(amount > 0)) return 'Isi jumlah.';

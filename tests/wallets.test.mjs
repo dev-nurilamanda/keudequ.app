@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   isBalanced,
   canSetOpening,
+  opensOnOwnerMoney,
   describe,
   ownerLines,
   ownerSummary,
@@ -201,4 +202,12 @@ test('ownerSummary: prive & modal masuk per bulan, prive sejak awal tahun, abaik
   assert.equal(ownerSummary(list, '2026-11').drawnYear, 200000);
   assert.equal(shiftMonth('2026-01', -1), '2025-12');
   assert.equal(shiftMonth('2026-12', 1), '2027-01');
+});
+
+test('tambah modal ke dompet yang saldo awalnya belum diisi = saldo awal Rp0 (temuan Nuril 20 Des)', () => {
+  // Given Laci tunai belum diisi saldo awal (mis. setelah Hapus data), When pemilik Tambah modal 4.000.000,
+  // Then dompet dianggap sudah dibuka: peringatan "Ada saldo awal yang belum diisi" hilang.
+  assert.equal(opensOnOwnerMoney({ opened: false }, 'capital'), true);
+  assert.equal(opensOnOwnerMoney({ opened: true }, 'capital'), false, 'sudah dibuka, tidak perlu ditulis lagi');
+  assert.equal(opensOnOwnerMoney({ opened: false }, 'drawing'), false, 'ambil pribadi bukan awal pencatatan');
 });

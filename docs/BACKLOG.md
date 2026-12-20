@@ -539,3 +539,13 @@ Rules: pemilik boleh menghapus sales/journal/dailySummary; kasir tetap tidak bis
 - [ ] Given ketuk "Paket Data", Then judul "Paket Data · N produk", hanya paket data, terlaris di atas; ketuk lagi → kembali Semua.
 - [ ] Given filter "Paket Data" + cari "by.u", Then hanya paket by.U.
 - [ ] Given hanya ada 1 kategori, Then baris chip tidak tampil.
+
+## Temuan Nuril 20 Des — "Ada saldo awal yang belum diisi" setelah Tambah modal (selesai)
+Tanda `opened` dompet hanya diubah oleh "Isi saldo awal". Setelah Hapus data, Laci tunai kembali `opened=false`;
+Tambah modal 4.000.000 tidak mengubahnya, jadi Total tetap dianggap "belum lengkap".
+- Given Laci tunai belum diisi saldo awal, When pemilik Tambah modal 4.000.000 ke Laci tunai,
+  Then saldo awal dianggap Rp0: peringatan di bawah kartu hitam hilang, "Isi saldo awal" tidak muncul lagi.
+- Given dompet belum diisi saldo awal, When pemilik Ambil pribadi, Then tanda tidak berubah.
+- Given lembar Isi saldo awal dengan jumlah kosong, Then tombolnya "Kosong, mulai dari Rp0" dan menyimpan saldo awal Rp0.
+- Nama usaha pindah dari Lainnya → Pengaturan ke halaman Akun (pemilik bisa ubah; kasir hanya melihat).
+  Bagian Pengaturan hanya tampil untuk pemilik.
