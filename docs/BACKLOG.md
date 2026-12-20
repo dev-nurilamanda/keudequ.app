@@ -503,3 +503,21 @@ Hasil analisis 1664 frame:
 - [ ] Given Jumlah 5.800.000, When ketuk kotak di bagian kiri angka lalu ketik 1, Then menjadi 58.000.001 (bukan 581.000.000).
 - [ ] Given Jumlah 5.800.000 tersorot hijau, When ketik 7, Then menjadi 7.
 - [ ] Given mengetik 5 → 5.000.000, When diamati, Then "Rp" dan tepi kotak tidak bergeser.
+
+## Pengeluaran + tab "Lainnya" + halaman Akun ✅ (draf-pengeluaran-3)
+- Jurnal `expense`: Beban `expense:<jenis>` (D) / Dompet (K). Kasir & pemilik boleh mencatat; rules memaksa
+  bentuk 2 baris (beban positif + satu dompet). Batal = jurnal balik `unexpense` (ref), hanya pemilik.
+- Biaya admin bank dari Pindah saldo (akun `fee`) ikut otomatis sebagai "Biaya admin bank".
+- Jenis bawaan 7 + "Lainnya"; pemilik bisa menambah (maks 12) → `business.expenseTypes` [{id,name}].
+- Profil pemilik `business.ownerProfile` {name, address}; judul bagian akun = nama tulisan pemilik.
+- [ ] Given tab bawah, Then tab ke-5 bernama "Lainnya" dengan ikon ⋯.
+- [ ] Given Lainnya, Then paling atas bagian berjudul nama pemilik berisi satu kartu akun (label Pemilik/Kasir).
+- [ ] Given ketuk kartu akun (pemilik), When isi Nama pemilik & Alamat lalu Simpan, Then judul bagian berganti ke nama itu; tombol Keluar ada di halaman Akun.
+- [ ] Given kasir membuka Akun, Then tidak ada kolom nama/alamat, hanya Keluar.
+- [ ] Given Lainnya → Pengeluaran → Catat: Listrik 300.000 dari Laci tunai, Then kartu hitam +300.000, batang Listrik muncul, saldo Laci tunai −300.000 (Dompet → mutasi "Listrik").
+- [ ] Given pindah saldo dengan biaya admin 2.500, Then Pengeluaran menampilkan "Biaya admin bank 2.500".
+- [ ] Given kasir mencatat pengeluaran, Then baris bertuliskan "oleh kasir"; rincian "Dicatat oleh: Kasir"; kasir tidak melihat tombol Batalkan.
+- [ ] Given pemilik → rincian → Batalkan pengeluaran, Then baris dicoret "Batal (salah catat)", total berkurang, uang kembali ke dompet.
+- [ ] Given Catat → Jenis → "+ Tambah jenis" "Iuran keamanan" (pemilik), Then jenis tersedia & terpilih; "listrik" ditolak karena sudah ada.
+- [ ] Given ‹ Nov 2026 di kartu hitam, Then menampilkan pengeluaran November; › mati di bulan ini.
+- Lanjutan: Laporan untung bersih (penjualan − beban), pilihan bulan di Uang pemilik disamakan (di dalam kartu hitam).

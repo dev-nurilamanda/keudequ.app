@@ -16,6 +16,7 @@ import {
   writeBatch,
 } from '@react-native-firebase/firestore';
 import { useEffect, useState } from 'react';
+import { EXPENSE_KINDS, expenseLines, unexpenseLines, type ExpenseType } from './expenses';
 import type { PaymentAccount } from './ledger';
 import {
   CASH_WALLET,
@@ -277,6 +278,7 @@ function toJournal(id: string, d: Record<string, unknown>, pending: boolean): Jo
     lines: (d.lines as Line[]) ?? [],
     wallets: (d.wallets as string[]) ?? [],
     meta: d.meta as Journal['meta'],
+    by: typeof d.by === 'string' ? d.by : undefined,
     pending,
   };
 }
@@ -342,4 +344,45 @@ export function renameWallets(bizId: string, renames: { id: string; name: string
   const batch = writeBatch(db);
   for (const r of renames) batch.update(doc(db, `businesses/${bizId}/wallets/${r.id}`), { name: r.name });
   return batch.commit();
+}
+
+/** Catat pengeluaran (kasir & pemilik): Beban (D) / Dompet (K). Nama jenis ikut disimpan sebagai jejak. */
+export function recordExpense(bizId: string, uid: string, type: ExpenseType, wallet: Wallet, amount: number, note: string) {
+  const batch = writeBatch(getFirestore());
+  addJournal(batch, bizId, uid, {
+    kind: 'expense',
+    note: note.trim(),
+    lines: expenseLines(type.id, wallet.id, amount),
+    meta: { cat: type.name },
+  });
+  return batch.commit();
+}
+
+/** Batalkan pengeluaran salah catat (pemilik): jurnal balik, uang kembali ke dompet. Jurnal asal tetap ada. */
+export function voidExpense(bizId: string, uid: string, j: Journal) {
+  const batch = writeBatch(getFirestore());
+  addJournal(batch, bizId, uid, {
+    kind: 'unexpense',
+    note: 'Salah catat',
+    lines: unexpenseLines(j),
+    ref: j.id,
+    meta: j.meta?.cat ? { cat: j.meta.cat } : undefined,
+  });
+  return batch.commit();
+}
+
+/** Jurnal pengeluaran + pindah saldo (biaya admin bank). */
+export function useExpenseJournal(bizId: string, enabled: boolean) {
+  const [rows, setRows] = useState<Journal[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!enabled) return;
+    return onSnapshot(
+      query(collection(getFirestore(), `businesses/${bizId}/journal`), where('kind', 'in', [...EXPENSE_KINDS])),
+      { includeMetadataChanges: true },
+      (snap) => setRows(snap.docs.map((d) => toJournal(d.id, d.data(), d.metadata.hasPendingWrites))),
+      (e) => setError(e.message),
+    );
+  }, [bizId, enabled]);
+  return { journals: rows, error };
 }

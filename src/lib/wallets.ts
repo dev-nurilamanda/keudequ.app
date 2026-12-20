@@ -33,7 +33,7 @@ export type Wallet = {
   pending?: boolean;
 };
 
-export type JournalKind = 'opening' | 'sale' | 'void' | 'unvoid' | 'move' | 'capital' | 'drawing';
+export type JournalKind = 'opening' | 'sale' | 'void' | 'unvoid' | 'move' | 'capital' | 'drawing' | 'expense' | 'unexpense';
 export type Line = { acc: string; amt: number };
 
 export type Journal = {
@@ -46,7 +46,9 @@ export type Journal = {
   lines: Line[];
   wallets: string[];
   /** Nama dompet asal/tujuan saat pindah saldo (nama boleh diganti kemudian, jurnal tidak). */
-  meta?: { from?: string; to?: string; trx?: 'transfer' | 'withdraw' };
+  meta?: { from?: string; to?: string; trx?: 'transfer' | 'withdraw'; cat?: string };
+  /** UID pencatat. */
+  by?: string;
   pending?: boolean;
 };
 
@@ -243,6 +245,10 @@ export function describe(j: Journal, walletId: string, amount: number): { title:
       return { title: 'Tambah modal', sub: j.note };
     case 'drawing':
       return { title: 'Ambil pribadi', sub: j.note };
+    case 'expense':
+      return { title: j.meta?.cat ?? 'Pengeluaran', sub: j.note ? `Pengeluaran · ${j.note}` : 'Pengeluaran' };
+    case 'unexpense':
+      return { title: `${j.meta?.cat ?? 'Pengeluaran'} dibatalkan`, sub: j.note };
     case 'void':
       return { title: `${j.meta?.trx ? 'Transaksi' : 'Penjualan'} dibatalkan`, sub: j.note };
     case 'unvoid':

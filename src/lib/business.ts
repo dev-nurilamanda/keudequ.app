@@ -2,6 +2,8 @@ import { doc, getFirestore, onSnapshot, serverTimestamp, setDoc, updateDoc } fro
 import { useEffect, useState } from 'react';
 import type { PaymentAccount } from './ledger';
 import { readDiscounts } from './discount';
+import { readExpenseTypes, type ExpenseType } from './expenses';
+import { cleanProfile, readOwnerProfile, type OwnerProfile } from './profile';
 import { readTariff, type AdminTariff } from './transfer';
 
 export type Business = {
@@ -15,6 +17,10 @@ export type Business = {
   adminTariff: AdminTariff;
   /** Daftar diskon siap pakai (rupiah), diatur pemilik di Pengaturan → Diskon. */
   discounts: number[];
+  /** Jenis pengeluaran tambahan buatan pemilik (bawaan tidak disimpan). */
+  expenseTypes: ExpenseType[];
+  /** Nama & alamat pemilik, ditulis sendiri di Lainnya → Akun. */
+  ownerProfile: OwnerProfile;
 };
 
 export type BusinessState =
@@ -50,7 +56,7 @@ export function useBusiness(uid: string): BusinessState & { retry: () => void } 
         const d = snap.data() as Omit<Business, 'id'>;
         setState({
           status: 'ready',
-          business: { ...d, id: snap.id, paymentAccounts: d.paymentAccounts ?? [], adminTariff: readTariff(d.adminTariff), discounts: readDiscounts(d.discounts) },
+          business: { ...d, id: snap.id, paymentAccounts: d.paymentAccounts ?? [], adminTariff: readTariff(d.adminTariff), discounts: readDiscounts(d.discounts), expenseTypes: readExpenseTypes(d.expenseTypes), ownerProfile: readOwnerProfile(d.ownerProfile) },
         });
       },
       (e) =>
@@ -98,4 +104,12 @@ export function setAdminTariff(bizId: string, t: AdminTariff) {
 
 export function setDiscounts(bizId: string, discounts: number[]) {
   return updateDoc(doc(getFirestore(), `businesses/${bizId}`), { discounts: readDiscounts(discounts) });
+}
+
+export function setExpenseTypes(bizId: string, list: ExpenseType[]) {
+  return updateDoc(doc(getFirestore(), `businesses/${bizId}`), { expenseTypes: readExpenseTypes(list) });
+}
+
+export function setOwnerProfile(bizId: string, p: OwnerProfile) {
+  return updateDoc(doc(getFirestore(), `businesses/${bizId}`), { ownerProfile: cleanProfile(p) });
 }

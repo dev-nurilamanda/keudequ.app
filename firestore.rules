@@ -11,6 +11,7 @@ rules_version = '2';
 //   dailySummary/{yyyy-mm-dd}   { total, count, profit, byMethod: { cash, debt, acc_<id>, … }, voided?, discount? }
 //   wallets/{walletId}          { name, kind, payable, source?, lowAt?, balance, opened, active, order, createdAt }
 //   journal/{ms_rand}           { day, at, kind, note, ref?, lines: [{ acc, amt }], wallets, meta?, by, createdAt }
+//                               kind expense: Beban expense:<jenis> (D) / w:<dompet> (K); unexpense = jurnal balik (pemilik)
 //                               double entry: amt + = debit, − = kredit; jumlah semua baris WAJIB 0.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -169,17 +170,24 @@ service cloud.firestore {
             && line(l, 0) && line(l, 1) && line(l, 2) && line(l, 3) && line(l, 4) && line(l, 5)
             && amt(l, 0) + amt(l, 1) + amt(l, 2) + amt(l, 3) + amt(l, 4) + amt(l, 5) == 0;
         }
+        function expenseLines(l) {
+          return l is list && l.size() == 2
+            && l[0].acc is string && l[0].acc.matches('expense:[a-z0-9]{1,20}') && l[0].amt is int && l[0].amt > 0
+            && l[1].acc is string && l[1].acc.matches('w:.+');
+        }
         allow read: if isMember(bizId);
         allow create: if isMember(bizId)
           && request.resource.data.keys().hasOnly(['day', 'at', 'kind', 'note', 'ref', 'lines', 'wallets', 'meta', 'by', 'createdAt'])
           && request.resource.data.by == request.auth.uid
-          && request.resource.data.kind in ['opening', 'sale', 'void', 'unvoid', 'move', 'capital', 'drawing']
+          && request.resource.data.kind in ['opening', 'sale', 'void', 'unvoid', 'move', 'capital', 'drawing', 'expense', 'unexpense']
           && request.resource.data.at is int
           && request.resource.data.day is string
           && request.resource.data.note is string && request.resource.data.note.size() <= 200
           && request.resource.data.wallets is list && request.resource.data.wallets.size() <= 6
-          // saldo awal & pindah saldo hanya oleh pemilik
-          && (request.resource.data.kind in ['sale', 'void', 'unvoid'] || isOwner(bizId))
+          // saldo awal, pindah saldo, uang pemilik, batal pengeluaran: hanya pemilik.
+          // Pengeluaran boleh dicatat kasir, tapi hanya berbentuk Beban (D) / satu Dompet (K).
+          && (request.resource.data.kind in ['sale', 'void', 'unvoid', 'expense'] || isOwner(bizId))
+          && (request.resource.data.kind != 'expense' || expenseLines(request.resource.data.lines))
           && balanced(request.resource.data.lines);
         allow update, delete: if false;
       }

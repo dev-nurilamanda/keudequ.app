@@ -399,5 +399,29 @@ describe('Dompet & jurnal double entry', () => {
     await assertFails(setDoc(doc(db(CASHIER), `${BIZ}/journal/j9`), jr(CASHIER, [{ acc: 'w:cash', amt: 1 }, { acc: 'equity', amt: -1 }], { kind: 'capital' })));
     await assertFails(setDoc(doc(db(CASHIER), `${BIZ}/journal/j10`), jr(CASHIER, [{ acc: 'drawing', amt: 1 }, { acc: 'w:cash', amt: -1 }], { kind: 'drawing' })));
   });
+  it('kasir & pemilik bisa mencatat pengeluaran (Beban D / Dompet K) bersama saldo dompet', async () => {
+    await seed();
+    for (const [uid, id] of [[CASHIER, 'ex1'], [OWNER, 'ex2']]) {
+      const f = db(uid);
+      const b = writeBatch(f);
+      b.update(doc(f, `${BIZ}/wallets/cash`), { balance: increment(-30000) });
+      b.set(doc(f, `${BIZ}/journal/0001766000000000_${id}`), jr(uid, [{ acc: 'expense:listrik', amt: 30000 }, { acc: 'w:cash', amt: -30000 }], { kind: 'expense', note: 'Token', meta: { cat: 'Listrik' } }));
+      await assertSucceeds(b.commit());
+    }
+  });
+  it('pengeluaran hanya boleh berbentuk Beban (D) / satu Dompet (K), jumlah positif', async () => {
+    const f = db(CASHIER);
+    // menyamar jadi pindah saldo
+    await assertFails(setDoc(doc(f, `${BIZ}/journal/ex3`), jr(CASHIER, [{ acc: 'w:bsi', amt: 5 }, { acc: 'w:cash', amt: -5 }], { kind: 'expense' })));
+    // beban negatif = menambah uang
+    await assertFails(setDoc(doc(f, `${BIZ}/journal/ex4`), jr(CASHIER, [{ acc: 'expense:listrik', amt: -5 }, { acc: 'w:cash', amt: 5 }], { kind: 'expense' })));
+    // tiga baris
+    await assertFails(setDoc(doc(f, `${BIZ}/journal/ex5`), jr(CASHIER, [{ acc: 'expense:listrik', amt: 5 }, { acc: 'w:cash', amt: -3 }, { acc: 'w:bsi', amt: -2 }], { kind: 'expense' })));
+  });
+  it('membatalkan pengeluaran (jurnal balik) hanya pemilik', async () => {
+    const lines = [{ acc: 'expense:listrik', amt: -30000 }, { acc: 'w:cash', amt: 30000 }];
+    await assertFails(setDoc(doc(db(CASHIER), `${BIZ}/journal/un1`), jr(CASHIER, lines, { kind: 'unexpense', ref: 'ex1' })));
+    await assertSucceeds(setDoc(doc(db(OWNER), `${BIZ}/journal/un2`), jr(OWNER, lines, { kind: 'unexpense', ref: 'ex1' })));
+  });
   it('orang lain TIDAK bisa membaca jurnal', () => assertFails(getDoc(doc(db(STRANGER), `${BIZ}/journal/j1`))));
 });

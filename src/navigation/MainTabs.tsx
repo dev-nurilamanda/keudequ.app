@@ -188,7 +188,7 @@ export function MainTabs({ user, business, buildLabel }: { user: User; business:
             }}
           />
         ) : (
-          <SettingsScreen user={user} business={business} buildLabel={buildLabel} sync={sync} />
+          <SettingsScreen user={user} business={business} buildLabel={buildLabel} sync={sync} wallets={wallets ?? []} />
         )}
       </Animated.View>
       <TabBar<Tab>
@@ -197,7 +197,7 @@ export function MainTabs({ user, business, buildLabel }: { user: User; business:
           { key: 'products', label: 'Produk', icon: 'cube-outline', iconOn: 'cube' },
           { key: 'wallets', label: 'Dompet', icon: 'wallet-outline', iconOn: 'wallet' },
           { key: 'reports', label: 'Laporan', icon: 'bar-chart-outline', iconOn: 'bar-chart' },
-          { key: 'settings', label: 'Pengaturan', icon: 'settings-outline', iconOn: 'settings' },
+          { key: 'settings', label: 'Lainnya', icon: 'ellipsis-horizontal-circle-outline', iconOn: 'ellipsis-horizontal-circle' },
         ]}
         active={tab}
         onChange={go}
