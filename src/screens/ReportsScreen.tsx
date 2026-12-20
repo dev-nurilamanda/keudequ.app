@@ -65,7 +65,7 @@ export function ReportsScreen({ bizId, todaySales, accounts, sync, onOpenDay }: 
   const profit30 = past.reduce((a, d) => a + d.profit, sum.profit);
 
   return (
-    <Screen title="Laporan" aside={<SyncBadge status={sync} />}>
+    <Screen title="Laporan" aside={<SyncBadge status={sync} quiet />}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.hero}>
           <Text style={font(500, 14, '#FFFFFF')}>Hari ini · {sum.count} transaksi</Text>

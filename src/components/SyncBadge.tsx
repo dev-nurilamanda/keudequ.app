@@ -5,7 +5,12 @@ import { colors, font } from '../theme';
 
 /** Penanda sinkron: pengguna offline-first harus tahu datanya sudah aman di server atau belum. */
 /** compact: ikon saja saat aman/offline, ikon + angka saat ada yang belum terkirim. */
-export function SyncBadge({ status, compact }: { status: SyncStatus; compact?: boolean }) {
+/**
+ * quiet: tidak tampil saat semua tersimpan (keputusan Nuril 20 Des: awan di kepala halaman mengganggu).
+ * Hanya muncul saat ada masalah (offline / belum terkirim) — saat itulah kasir perlu tahu.
+ */
+export function SyncBadge({ status, compact, quiet }: { status: SyncStatus; compact?: boolean; quiet?: boolean }) {
+  if (quiet && status.state === 'synced') return null;
   const v =
     status.state === 'synced'
       ? { icon: 'cloud-done-outline' as const, text: 'Tersimpan', color: colors.profit }

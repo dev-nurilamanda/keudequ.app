@@ -12,7 +12,7 @@ type Props = {
 };
 
 const LOOK: Record<Variant, { bg: string; fg: string }> = {
-  primary: { bg: colors.mint, fg: colors.ink }, // "Catat penjualan", "Simpan Rp…"
+  primary: { bg: colors.mint, fg: colors.ink }, // "Catat transaksi", "Simpan Rp…"
   dark: { bg: colors.ink, fg: '#FFFFFF' },
   secondary: { bg: colors.card, fg: colors.ink },
   danger: { bg: colors.card, fg: colors.loss }, // "Batalkan transaksi"

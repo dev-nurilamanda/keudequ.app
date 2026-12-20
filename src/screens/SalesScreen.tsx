@@ -31,7 +31,7 @@ type Props = {
 };
 
 /**
- * Layar utama: kartu untung + panel putih berisi kartu transaksi + tombol "Catat penjualan".
+ * Layar utama: kartu untung + panel putih berisi kartu transaksi + tombol "Catat transaksi".
  * Judul, kartu ringkasan, dan tombol diam; hanya daftar di dalam panel yang bergulir.
  * ‹ › di kepala membuka hari lain (riwayat); penjualan baru selalu tercatat hari ini.
  */
@@ -50,7 +50,7 @@ export function SalesScreen({ day, today, onChangeDay, sales, error, sync, cartC
       aside={
         <>
           <DayNav day={day} isToday={isToday} onChange={onChangeDay} />
-          <SyncBadge status={sync} compact />
+          <SyncBadge status={sync} compact quiet />
         </>
       }
     >
@@ -133,7 +133,7 @@ export function SalesScreen({ day, today, onChangeDay, sales, error, sync, cartC
             </Text>
           ) : null}
           <PillButton
-            title={cartCount ? `Lanjutkan penjualan (${cartCount} barang)` : 'Catat penjualan'}
+            title={cartCount ? `Lanjutkan penjualan (${cartCount} barang)` : 'Catat transaksi'}
             onPress={onStart}
           />
         </View>

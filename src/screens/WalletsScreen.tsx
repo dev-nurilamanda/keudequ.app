@@ -112,7 +112,7 @@ export function WalletsScreen({ bizId, uid, isOwner, wallets, error, sync }: Pro
   const inactive = list.filter((w) => !w.active);
 
   return (
-    <Screen title="Dompet" aside={<SyncBadge status={sync} />}>
+    <Screen title="Dompet" aside={<SyncBadge status={sync} quiet />}>
       <ScrollView contentContainerStyle={styles.content}>
         {error ? (
           <Text style={[font(600, 14, colors.loss), styles.pad]}>Dompet gagal dimuat: {error}</Text>

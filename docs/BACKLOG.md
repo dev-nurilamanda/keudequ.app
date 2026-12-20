@@ -202,6 +202,19 @@ Prinsip: catatan tidak pernah dihapus, hanya dipindah/ditutup. Buku harus sama d
       modal produk itu ikut jadi "Digipos" (pencocokan tanpa beda huruf besar/kecil).
 - Laci tunai tidak bisa dihapus (rules + aplikasi).
 
+## Masukan Nuril 20 Des (screenshot 42144–42150): awan, ⓘ, label, dropdown dompet
+- Awan "Tersimpan" di kepala Penjualan/Dompet/Laporan: hanya tampil bila ADA MASALAH (offline / belum terkirim);
+  status lengkap tetap di Pengaturan → Data. (SyncBadge `quiet`.)
+- Form Tambah/Ubah dompet: ⓘ dari 5 jadi 1 (hanya "Sumber modal" — satu-satunya yang salah pilih = saldo terpotong).
+  Pindah saldo: ⓘ "Biaya admin" dihapus. Aturan: ⓘ hanya untuk konsep yang kalau salah paham merusak data.
+- "Catat penjualan" → "Catat transaksi"; judul "Pilih produk" → "Catat transaksi"; cari → "Cari produk".
+  Tab "Penjualan" tetap (admin transfer = penjualan jasa).
+- Pilihan dompet = DROPDOWN (WalletSelect: baris "Label · nama, saldo ⇕", daftar terbuka di bawahnya), dipakai di
+  Transfer, Pindah saldo (Dari/Ke), dan "Sisa saldo ke" saat menonaktifkan. Deretan pil dompet dihapus.
+- Uang pemilik (tambah modal/prive): draf prive-draf2.png, MENUNGGU persetujuan (butuh ubah rules).
+- [ ] Given semua tersimpan, Then tidak ada awan di kepala 3 halaman; matikan data → muncul awan "Offline".
+- [ ] Given Transfer, When ketuk "Transfer dari", Then daftar dompet + saldo terbuka di bawah; pilih → tertutup.
+
 ## Temuan Nuril (screenshot 42138–42139, 20 Des): saldo awal tidak bisa diisi setelah dompet dibuat kosong — P1
 Sebab: `addWallet` selalu menulis `opened: true`, walau saldo awal dikosongkan → kartu "Isi saldo awal" (syarat
 `!opened`) tidak pernah muncul; satu-satunya jalan = Pindah saldo (salah: itu memindah uang dompet lain, bukan modal).

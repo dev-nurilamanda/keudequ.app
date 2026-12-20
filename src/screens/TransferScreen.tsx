@@ -6,6 +6,7 @@ import { FormRow, MoneyInput } from '../components/FormRow';
 import { PillButton } from '../components/PillButton';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { Sheet } from '../components/Sheet';
+import { WalletSelect } from '../components/WalletSelect';
 import { formatNumber, formatRupiah } from '../lib/format';
 import { lastPairFee, recordTransfer } from '../lib/sales';
 import {
@@ -192,35 +193,16 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
             <Mini value={cut} onChange={setCut} />
           </View>
           <Divider />
-          <View style={styles.pickBlock}>
-            <Text style={font(500, 13, colors.muted)}>{transfer ? 'Transfer dari' : 'Masuk ke'}</Text>
-            {choices.length ? (
-              <View style={styles.pills} accessibilityRole="radiogroup">
-                {choices.map((w) => {
-                  const on = w.id === walletId;
-                  return (
-                    <Pressable
-                      key={w.id}
-                      onPress={() => setWalletId(w.id)}
-                      accessibilityRole="radio"
-                      accessibilityState={{ selected: on }}
-                      style={[styles.pill, on && styles.pillOn]}
-                    >
-                      {on ? <Ionicons name="checkmark" size={17} color="#FFFFFF" /> : null}
-                      <Text style={font(600, 14, on ? '#FFFFFF' : colors.ink)} numberOfLines={1}>{w.name}</Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            ) : (
-              <Text style={font(500, 13.5, colors.loss)}>Belum ada dompet bank atau e-wallet. Tambahkan di tab Dompet.</Text>
-            )}
-            {short ? (
-              <Text style={font(600, 13, colors.loss)}>
-                Saldo {short.name} tidak cukup · sisa {formatRupiah(short.balance)}
-              </Text>
-            ) : null}
-          </View>
+          {choices.length ? (
+            <WalletSelect label={transfer ? 'Transfer dari' : 'Masuk ke'} wallets={choices} value={walletId} onChange={setWalletId} />
+          ) : (
+            <Text style={[font(500, 13.5, colors.loss), styles.warn]}>Belum ada dompet bank atau e-wallet. Tambahkan di tab Dompet.</Text>
+          )}
+          {short ? (
+            <Text style={[font(600, 13, colors.loss), styles.warn]}>
+              Saldo {short.name} tidak cukup · sisa {formatRupiah(short.balance)}
+            </Text>
+          ) : null}
           <Divider />
           <Pressable
             onPress={() => setPicking(true)}
@@ -326,10 +308,7 @@ function Mini({ value, onChange }: { value: boolean; onChange: (cut: boolean) =>
 const styles = StyleSheet.create({
   body: { paddingHorizontal: 16, paddingBottom: 24, gap: 12 },
   block: { paddingBottom: 14, gap: 2 },
-  pickBlock: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 16, gap: 10 },
-  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  pill: { height: 40, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 15, borderRadius: 20, backgroundColor: colors.field, maxWidth: '100%' },
-  pillOn: { backgroundColor: colors.ink },
+  warn: { paddingHorizontal: 16, paddingBottom: 14 },
   platformRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, minHeight: 60 },
   platformValue: { flex: 1, textAlign: 'right' },
   note: { height: 52, borderRadius: 26, backgroundColor: colors.card, paddingHorizontal: 20, paddingVertical: 0 },

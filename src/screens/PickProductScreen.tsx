@@ -39,7 +39,7 @@ type Props = {
 
 type SheetState = { kind: 'item'; productId: string } | { kind: 'checkout' } | null;
 
-/** "Pilih produk": cari, paling sering laku, lalu isi jumlah/modal/harga di lembar bawah. */
+/** "Catat transaksi" (dulu "Pilih produk"): Transfer/Tarik tunai, cari, paling sering laku, lalu isi jumlah/modal/harga di lembar bawah. */
 export function PickProductScreen(props: Props) {
   const { bizId, uid, products, accounts, wallets, tariff, cart, dispatch, onBack, onSaved, onGoToProducts } = props;
   const insets = useSafeAreaInsets();
@@ -103,10 +103,10 @@ export function PickProductScreen(props: Props) {
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <View style={styles.header}>
         <RoundButton name="chevron-back" label="Kembali ke penjualan" onPress={onBack} />
-        <Text style={[type.navTitle, styles.title]} accessibilityRole="header">Pilih produk</Text>
+        <Text style={[type.navTitle, styles.title]} accessibilityRole="header">Catat transaksi</Text>
         <View style={{ width: 44 }} />
       </View>
-      <SearchField value={q} onChangeText={setQ} placeholder="Cari nama, kategori, atau sumber" />
+      <SearchField value={q} onChangeText={setQ} placeholder="Cari produk" />
       {/* Jasa agen: bukan produk, punya halaman sendiri. Disembunyikan saat mencari supaya hasil lebih lega. */}
       {q.trim() ? null : (
         <View style={styles.trxRow}>

@@ -5,6 +5,7 @@ import { BottomSheet } from '../components/BottomSheet';
 import { Card, Divider } from '../components/Card';
 import { FormRow, MoneyInput } from '../components/FormRow';
 import { InfoLabel } from '../components/InfoTip';
+import { WalletSelect } from '../components/WalletSelect';
 import { PillButton } from '../components/PillButton';
 import { formatNumber, formatRupiah } from '../lib/format';
 import { addWallet, deleteWallet, moveBalance, setOpening, updateWallet } from '../lib/walletStore';
@@ -130,19 +131,18 @@ export function WalletFormSheet({
         {wallet ? null : (
           <>
             <Divider />
-            <FormRow label="Saldo awal" info="Uang yang ada di dompet ini sekarang. Dicatat sebagai modal masuk, bukan pendapatan.">
+            <FormRow label="Saldo awal">
               <MoneyInput value={opening} onChangeText={setOpeningAmt} accessibilityLabel="Saldo awal" />
             </FormRow>
           </>
         )}
         <Divider />
-        <FormRow label="Batas saldo tipis" info="Saldo di bawah angka ini ditandai merah, tanda perlu top-up.">
+        <FormRow label="Batas saldo tipis">
           <MoneyInput value={lowAt} onChangeText={setLowAt} accessibilityLabel="Batas saldo menipis" />
         </FormRow>
         <Divider />
         <ToggleRow
           title="Terima pembayaran"
-          info={isCash ? undefined : 'Muncul sebagai cara bayar saat menjual.'}
           value={isCash ? true : payable}
           onChange={isCash ? undefined : setPayable}
         />
@@ -162,7 +162,6 @@ export function WalletFormSheet({
             <Divider />
             <ToggleRow
               title="Aktif"
-              info="Dompet nonaktif disembunyikan. Riwayatnya tetap ada."
               value={active}
               onChange={setActive}
             />
@@ -171,7 +170,7 @@ export function WalletFormSheet({
       </Card>
       {needMove && cur ? (
         <Card>
-          <PillPick label={`Pindahkan sisa ${formatRupiah(cur.balance)} ke`} wallets={targets} value={moveTo} onChange={setMoveTo} />
+          <WalletSelect label={`Sisa ${formatRupiah(cur.balance)} ke`} wallets={targets} value={moveTo} onChange={setMoveTo} />
         </Card>
       ) : null}
       {cur && !isCash ? (
@@ -315,61 +314,20 @@ export function MoveSheet({
   return (
     <BottomSheet visible={visible} title="Pindah saldo" onClose={onClose} footer={<PillButton title="Pindahkan" onPress={save} />}>
       <Card>
-        <PillPick label="Dari" wallets={list} value={from} onChange={setFrom} showBalance />
+        <WalletSelect label="Dari" wallets={list} value={from} onChange={setFrom} />
         <Divider />
-        <PillPick label="Ke" wallets={list.filter((w) => w.id !== from)} value={to} onChange={setTo} />
+        <WalletSelect label="Ke" wallets={list.filter((w) => w.id !== from)} value={to} onChange={setTo} />
         <Divider />
         <FormRow label="Jumlah" info="Pindah saldo bukan pendapatan: uangmu hanya pindah tempat. Contoh: setor laci ke BSI, top-up Digipos.">
           <MoneyInput value={amt} onChangeText={setAmt} accessibilityLabel="Jumlah" />
         </FormRow>
         <Divider />
-        <FormRow label="Biaya admin" info="Dipotong dari dompet asal dan dicatat sebagai beban.">
+        <FormRow label="Biaya admin">
           <MoneyInput value={fee} onChangeText={setFee} accessibilityLabel="Biaya admin bank" />
         </FormRow>
       </Card>
       {preview ? <Text style={[type.caption, styles.note]}>{preview}</Text> : null}
     </BottomSheet>
-  );
-}
-
-function PillPick({
-  label,
-  wallets,
-  value,
-  onChange,
-  showBalance,
-}: {
-  label: string;
-  wallets: Wallet[];
-  value?: string;
-  onChange: (id: string) => void;
-  showBalance?: boolean;
-}) {
-  const sel = wallets.find((w) => w.id === value);
-  return (
-    <View style={styles.block}>
-      <View style={styles.pickHead}>
-        <Text style={font(500, 13, colors.muted)}>{label}</Text>
-        {showBalance && sel ? <Text style={font(500, 12.5, colors.muted)}>saldo {formatNumber(sel.balance)}</Text> : null}
-      </View>
-      <View style={styles.pills} accessibilityRole="radiogroup">
-        {wallets.map((w) => {
-          const on = w.id === value;
-          return (
-            <Pressable
-              key={w.id}
-              onPress={() => onChange(w.id)}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: on }}
-              style={[styles.pill, on && styles.pillOn]}
-            >
-              {on ? <Ionicons name="checkmark" size={17} color="#FFFFFF" /> : null}
-              <Text style={font(600, 14, on ? '#FFFFFF' : colors.ink)} numberOfLines={1}>{w.name}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-    </View>
   );
 }
 
@@ -383,8 +341,4 @@ const styles = StyleSheet.create({
   segOn: { backgroundColor: colors.ink },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
   note: { paddingHorizontal: 8 },
-  pickHead: { flexDirection: 'row', justifyContent: 'space-between' },
-  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  pill: { height: 40, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 15, borderRadius: 20, backgroundColor: colors.field, maxWidth: '100%' },
-  pillOn: { backgroundColor: colors.ink },
 });
