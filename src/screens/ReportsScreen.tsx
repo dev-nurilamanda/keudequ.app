@@ -18,9 +18,11 @@ type Props = {
   sync: SyncStatus;
   /** Ketuk baris hari → buka transaksi hari itu di tab Penjualan. */
   onOpenDay: (day: string) => void;
+  /** Dibuka dari Lainnya → ada tombol kembali. */
+  onBack?: () => void;
 };
 
-export function ReportsScreen({ bizId, todaySales, accounts, sync, onOpenDay }: Props) {
+export function ReportsScreen({ bizId, todaySales, accounts, sync, onOpenDay, onBack }: Props) {
   const { days, error } = useDailySummaries(bizId, 30);
   const sales = todaySales ?? [];
   const sum = summarize(sales); // hari ini dari data lokal: langsung benar walau offline
@@ -65,7 +67,7 @@ export function ReportsScreen({ bizId, todaySales, accounts, sync, onOpenDay }: 
   const profit30 = past.reduce((a, d) => a + d.profit, sum.profit);
 
   return (
-    <Screen title="Laporan" aside={<SyncBadge status={sync} quiet />}>
+    <Screen title="Laporan" aside={<SyncBadge status={sync} quiet />} onBack={onBack}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.hero}>
           <Text style={font(500, 14, '#FFFFFF')}>Hari ini · {sum.count} transaksi</Text>

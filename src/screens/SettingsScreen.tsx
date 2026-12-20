@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { User } from '@react-native-firebase/auth';
-import { useEffect, useState } from 'react';
-import { Alert, BackHandler, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useState, type ComponentProps } from 'react';
+import { Alert, BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '../components/Avatar';
 import { Card, Divider } from '../components/Card';
@@ -10,25 +10,31 @@ import { RoundButton } from '../components/RoundButton';
 import { Screen } from '../components/Screen';
 import { SettingsRow } from '../components/SettingsRow';
 import { SyncBadge } from '../components/SyncBadge';
-import { setOwnerProfile, type Business } from '../lib/business';
-import { expenseSummary, expenseTypes } from '../lib/expenses';
+import type { Business } from '../lib/business';
 import { signOut } from '../lib/firebase';
 import { formatNumber, formatRupiah } from '../lib/format';
 import { accountTitle } from '../lib/profile';
 import { RESET_OPTIONS, resetPlan, resetSummary, type ResetMode } from '../lib/reset';
 import { fetchResetData, runReset } from '../lib/resetStore';
-import { dayKey } from '../lib/sales';
+import { summarize, type PaymentAccount, type Sale } from '../lib/ledger';
 import type { SyncStatus } from '../lib/sync';
-import { useExpenseJournal } from '../lib/walletStore';
-import type { Wallet } from '../lib/wallets';
 import { colors, font, type } from '../theme';
-import { BusinessNameSheet } from './BusinessNameSheet';
+import { ProfileSheet } from './ProfileSheet';
 import { DiscountSheet } from './DiscountSheet';
-import { ExpensePage, monthShort } from './ExpenseScreens';
 import { ExportSheet } from './ExportSheet';
+import { ReportsScreen } from './ReportsScreen';
 import { TariffSheet } from './TariffSheet';
 
-type Props = { user: User; business: Business; buildLabel: string; sync: SyncStatus; wallets: Wallet[] };
+type Props = {
+  user: User;
+  business: Business;
+  buildLabel: string;
+  sync: SyncStatus;
+  todaySales: Sale[] | null;
+  reportAccounts: PaymentAccount[];
+  /** Ketuk baris hari di Laporan → tab Penjualan pada hari itu. */
+  onOpenDay: (day: string) => void;
+};
 
 const SYNC_TEXT: Record<SyncStatus['state'], string> = {
   synced: 'Semua tersimpan di server',
@@ -38,20 +44,18 @@ const SYNC_TEXT: Record<SyncStatus['state'], string> = {
 
 /**
  * Tab "Lainnya" (dulu Pengaturan): akun paling atas (judul bagian = nama pemilik), lalu Catatan usaha
- * (Pengeluaran), Pengaturan, Data. Akun & Pengeluaran dibuka sebagai halaman sendiri.
+ * (Laporan), Pengaturan, Data. Akun, Laporan & Data dibuka sebagai halaman sendiri; Pengeluaran jadi tab (Nuril 21 Des).
  */
-export function SettingsScreen({ user, business, buildLabel, sync, wallets }: Props) {
+export function SettingsScreen({ user, business, buildLabel, sync, todaySales, reportAccounts, onOpenDay }: Props) {
   const [open, setOpen] = useState<'export' | 'tariff' | 'discount' | null>(null);
-  const [page, setPage] = useState<'account' | 'expenses' | 'data' | null>(null);
+  const [page, setPage] = useState<'account' | 'reports' | 'data' | null>(null);
   const isOwner = business.members[user.uid] === 'owner';
   const t = business.adminTariff;
   const pending = sync.state === 'pending' ? sync.count : 0;
-  const { journals, error } = useExpenseJournal(business.id, true);
-  const month = dayKey().slice(0, 7);
-  const spent = journals ? expenseSummary(journals, month, expenseTypes(business.expenseTypes)).total : null;
+  const profit = todaySales ? summarize(todaySales).profit : null;
   const title = isOwner ? accountTitle(business.ownerProfile, user.displayName) : (user.displayName ?? 'Akun');
 
-  // Tombol kembali HP: tutup halaman Akun / Pengeluaran dulu, bukan keluar aplikasi.
+  // Tombol kembali HP: tutup halaman Akun / Laporan / Data dulu, bukan keluar aplikasi.
   useEffect(() => {
     if (!page) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -76,15 +80,14 @@ export function SettingsScreen({ user, business, buildLabel, sync, wallets }: Pr
   if (page === 'data') {
     return <DataPage business={business} isOwner={isOwner} sync={sync} onBack={() => setPage(null)} />;
   }
-  if (page === 'expenses') {
+  if (page === 'reports') {
     return (
-      <ExpensePage
-        business={business}
-        uid={user.uid}
-        isOwner={isOwner}
-        journals={journals}
-        error={error}
-        wallets={wallets}
+      <ReportsScreen
+        bizId={business.id}
+        todaySales={todaySales}
+        accounts={reportAccounts}
+        sync={sync}
+        onOpenDay={onOpenDay}
         onBack={() => setPage(null)}
       />
     );
@@ -114,10 +117,10 @@ export function SettingsScreen({ user, business, buildLabel, sync, wallets }: Pr
         <Text style={[type.section, styles.sectionTitle]}>Catatan usaha</Text>
         <Card>
           <SettingsRow
-            icon="receipt-outline"
-            title="Pengeluaran"
-            value={spent === null ? '' : `${monthShort(month).split(' ')[0]} · ${spent ? formatRupiah(spent) : 'Rp0'}`}
-            onPress={() => setPage('expenses')}
+            icon="bar-chart-outline"
+            title="Laporan"
+            value={profit === null ? '' : `Hari ini · ${formatRupiah(profit)}`}
+            onPress={() => setPage('reports')}
           />
         </Card>
 
@@ -164,7 +167,7 @@ export function SettingsScreen({ user, business, buildLabel, sync, wallets }: Pr
   );
 }
 
-/** Halaman Akun: foto & akun Google, Nama usaha, Nama pemilik + Alamat (pemilik), Simpan, Keluar. */
+/** Halaman Akun: foto & akun Google, kartu Profil usaha (ketuk → ubah, pemilik), Keluar. */
 function AccountPage({
   user,
   business,
@@ -181,17 +184,8 @@ function AccountPage({
   onBack: () => void;
 }) {
   const insets = useSafeAreaInsets();
-  const [name, setName] = useState(business.ownerProfile.name || user.displayName || '');
-  const [address, setAddress] = useState(business.ownerProfile.address);
-  const [saved, setSaved] = useState('');
-  const [renaming, setRenaming] = useState(false);
-
-  const save = () => {
-    if (!name.trim()) return Alert.alert('Periksa lagi', 'Nama pemilik wajib diisi.');
-    setOwnerProfile(business.id, { name, address }).catch((e: Error) => Alert.alert('Gagal menyimpan', e.message));
-    setSaved('Tersimpan');
-    setTimeout(() => setSaved(''), 2000);
-  };
+  const [editing, setEditing] = useState(false);
+  const p = business.ownerProfile;
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
@@ -200,53 +194,54 @@ function AccountPage({
         <Text style={[type.navTitle, styles.headTitle]} accessibilityRole="header">Akun</Text>
         <View style={{ width: 44 }} />
       </View>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.big}>
           <Avatar name={title} photoURL={user.photoURL} size={72} />
           <Text style={font(800, 19)} numberOfLines={1}>{title}</Text>
           <Text style={type.caption} numberOfLines={1}>Akun Google · {user.email}</Text>
         </View>
         <Card>
-          <SettingsRow
-            icon="storefront-outline"
-            title="Nama usaha"
-            value={business.name}
-            onPress={isOwner ? () => setRenaming(true) : undefined}
-          />
+          <Pressable
+            onPress={isOwner ? () => setEditing(true) : undefined}
+            disabled={!isOwner}
+            accessibilityRole={isOwner ? 'button' : undefined}
+            accessibilityLabel="Profil usaha"
+            style={({ pressed }) => pressed && { backgroundColor: colors.field }}
+          >
+            <View style={styles.profileHead}>
+              <Text style={[font(700, 13, colors.profit), styles.flex]}>Profil usaha</Text>
+              {isOwner ? (
+                <View style={styles.edit}>
+                  <Ionicons name="create-outline" size={16} color={colors.profit} />
+                  <Text style={font(600, 13, colors.profit)}>Ubah</Text>
+                </View>
+              ) : null}
+            </View>
+            <ProfileRow icon="storefront-outline" label="Nama usaha" value={business.name} />
+            <Divider />
+            <ProfileRow icon="person-outline" label="Nama pemilik" value={p.name} />
+            <Divider />
+            <ProfileRow icon="location-outline" label="Alamat" value={p.address} />
+          </Pressable>
         </Card>
-        {isOwner ? (
-          <>
-            <Card style={styles.form}>
-              <Text style={font(600, 13, colors.muted)}>Nama pemilik</Text>
-              <TextInput
-                value={name}
-                onChangeText={setName}
-                placeholder="Nama lengkap pemilik"
-                placeholderTextColor={colors.muted}
-                maxLength={60}
-                style={[font(500, 15), styles.input]}
-              />
-              <Text style={[font(600, 13, colors.muted), styles.gap]}>Alamat</Text>
-              <TextInput
-                value={address}
-                onChangeText={setAddress}
-                placeholder="Jalan, RT/RW, kecamatan, kabupaten"
-                placeholderTextColor={colors.muted}
-                maxLength={200}
-                multiline
-                style={[font(500, 15), styles.input, styles.area]}
-              />
-            </Card>
-            {saved ? <Text style={[font(600, 13, colors.profit), styles.center]}>{saved}</Text> : null}
-            <PillButton title="Simpan" onPress={save} />
-          </>
-        ) : (
-          <Text style={[type.caption, styles.center]}>Nama & alamat pemilik diisi oleh pemilik usaha.</Text>
-        )}
         <View style={{ height: 6 }} />
         <PillButton title="Keluar" variant="danger" onPress={onSignOut} />
       </ScrollView>
-      <BusinessNameSheet visible={renaming} business={business} onClose={() => setRenaming(false)} />
+      <ProfileSheet visible={editing} business={business} fallbackName={user.displayName ?? ''} onClose={() => setEditing(false)} />
+    </View>
+  );
+}
+
+function ProfileRow({ icon, label, value }: { icon: ComponentProps<typeof Ionicons>['name']; label: string; value: string }) {
+  return (
+    <View style={styles.profileRow}>
+      <View style={styles.profileIcon}>
+        <Ionicons name={icon} size={19} color={colors.ink} />
+      </View>
+      <View style={styles.flex}>
+        <Text style={font(500, 12.5, colors.muted)}>{label}</Text>
+        <Text style={font(600, 15, value ? colors.ink : colors.muted)}>{value || 'Belum diisi'}</Text>
+      </View>
     </View>
   );
 }
@@ -359,10 +354,10 @@ const styles = StyleSheet.create({
   sectionTitle: { paddingHorizontal: 16, paddingTop: 12 },
   center: { textAlign: 'center' },
   big: { alignItems: 'center', gap: 6, paddingVertical: 8 },
-  form: { padding: 16, gap: 6 },
-  gap: { marginTop: 10 },
-  input: { minHeight: 48, borderRadius: 16, backgroundColor: colors.field, paddingHorizontal: 14, paddingVertical: 12 },
-  area: { minHeight: 84, textAlignVertical: 'top' },
+  profileHead: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 14, paddingBottom: 2 },
+  edit: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  profileRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
+  profileIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.field, alignItems: 'center', justifyContent: 'center' },
   status: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
   option: { flexDirection: 'row', gap: 12, padding: 16, borderRadius: 24, backgroundColor: colors.card, borderWidth: 2, borderColor: colors.card },
   optionOn: { borderColor: colors.ink },

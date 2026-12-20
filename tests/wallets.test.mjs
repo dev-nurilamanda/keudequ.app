@@ -211,3 +211,17 @@ test('tambah modal ke dompet yang saldo awalnya belum diisi = saldo awal Rp0 (te
   assert.equal(opensOnOwnerMoney({ opened: true }, 'capital'), false, 'sudah dibuka, tidak perlu ditulis lagi');
   assert.equal(opensOnOwnerMoney({ opened: false }, 'drawing'), false, 'ambil pribadi bukan awal pencatatan');
 });
+
+test('pindah saldo: catatan sendiri tampil di kedua dompet (permintaan Nuril 21 Des)', () => {
+  const mv = (note, fee = 0) => ({
+    id: 'm', at: 1, day: 'x', kind: 'move', note, wallets: [],
+    lines: moveLines('cash', 'bsi', 2500000, fee), meta: { from: 'Laci tunai', to: 'Bank Syariah Indonesia (BSI)' },
+  });
+  // Given catatan "Setor hasil jualan minggu ini", Then tampil di BSI (masuk) dan Laci tunai (keluar).
+  assert.deepEqual(describe(mv('Setor hasil jualan minggu ini'), 'bsi', 2500000), { title: 'Dari Laci tunai', sub: 'Setor hasil jualan minggu ini' });
+  assert.deepEqual(describe(mv('Setor hasil jualan minggu ini'), 'cash', -2500000), { title: 'Ke Bank Syariah Indonesia (BSI)', sub: 'Setor hasil jualan minggu ini' });
+  assert.deepEqual(describe(mv('Setor', 2500), 'cash', -2502500), { title: 'Ke Bank Syariah Indonesia (BSI)', sub: 'Setor · + biaya admin' });
+  // Catatan kosong & jurnal lama ("Biaya admin 2500" otomatis) → tetap seperti dulu.
+  assert.deepEqual(describe(mv(''), 'bsi', 2500000), { title: 'Dari Laci tunai', sub: 'Pindah saldo' });
+  assert.deepEqual(describe(mv('Biaya admin 2500', 2500), 'cash', -2502500), { title: 'Ke Bank Syariah Indonesia (BSI)', sub: 'Pindah saldo + biaya admin' });
+});

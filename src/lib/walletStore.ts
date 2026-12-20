@@ -261,11 +261,11 @@ export function ownerMoney(bizId: string, uid: string, wallet: Wallet, mode: Own
   return batch.commit();
 }
 
-export function moveBalance(bizId: string, uid: string, from: Wallet, to: Wallet, amount: number, fee: number) {
+export function moveBalance(bizId: string, uid: string, from: Wallet, to: Wallet, amount: number, fee: number, note = '') {
   const batch = writeBatch(getFirestore());
   addJournal(batch, bizId, uid, {
     kind: 'move',
-    note: fee ? `Biaya admin ${fee}` : '',
+    note: note.trim(),
     lines: moveLines(from.id, to.id, amount, fee),
     meta: { from: from.name, to: to.name },
   });

@@ -9,19 +9,19 @@ import type { PaymentAccount, Sale } from '../lib/ledger';
 import { useProducts } from '../lib/products';
 import { dayKey, useDaySales } from '../lib/sales';
 import { useSyncStatus } from '../lib/sync';
-import { createDefaultWallets, renameWallets, useWallets } from '../lib/walletStore';
+import { createDefaultWallets, renameWallets, useExpenseJournal, useWallets } from '../lib/walletStore';
 import { isSource, walletRenames } from '../lib/wallets';
+import { ExpensePage } from '../screens/ExpenseScreens';
 import { PickProductScreen } from '../screens/PickProductScreen';
 import { ProductsScreen } from '../screens/ProductsScreen';
-import { ReportsScreen } from '../screens/ReportsScreen';
 import { SaleDetailSheet } from '../screens/SaleDetailSheet';
 import { SalesScreen } from '../screens/SalesScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import { WalletsScreen } from '../screens/WalletsScreen';
 import { colors } from '../theme';
 
-type Tab = 'sales' | 'products' | 'wallets' | 'reports' | 'settings';
-const TAB_ORDER: Tab[] = ['sales', 'products', 'wallets', 'reports', 'settings'];
+type Tab = 'sales' | 'products' | 'wallets' | 'expenses' | 'settings';
+const TAB_ORDER: Tab[] = ['sales', 'products', 'wallets', 'expenses', 'settings'];
 
 /**
  * Masuk tab: memudar + geser sedikit dari arah tab yang diketuk (kanan → dari kanan). Pendek (±220 ms)
@@ -67,6 +67,7 @@ export function MainTabs({ user, business, buildLabel }: { user: User; business:
   const sync = useSyncStatus(business.id);
   const { wallets, empty: noWallets, error: walletError } = useWallets(business.id);
   const isOwner = business.members[user.uid] === 'owner';
+  const expenses = useExpenseJournal(business.id, tab === 'expenses');
 
   // Pertama kali: Laci tunai + akun pembayaran lama menjadi dompet (hanya pemilik, sekali).
   const seeded = useRef(false);
@@ -176,19 +177,28 @@ export function MainTabs({ user, business, buildLabel }: { user: User; business:
             error={walletError}
             sync={sync}
           />
-        ) : tab === 'reports' ? (
-          <ReportsScreen
-            bizId={business.id}
-            todaySales={todayData.sales}
-            accounts={reportAccounts}
+        ) : tab === 'expenses' ? (
+          <ExpensePage
+            business={business}
+            uid={user.uid}
+            isOwner={isOwner}
+            journals={expenses.journals}
+            error={expenses.error}
+            wallets={wallets ?? []}
+          />
+        ) : (
+          <SettingsScreen
+            user={user}
+            business={business}
+            buildLabel={buildLabel}
             sync={sync}
+            todaySales={todayData.sales}
+            reportAccounts={reportAccounts}
             onOpenDay={(d) => {
               setDay(d);
               go('sales');
             }}
           />
-        ) : (
-          <SettingsScreen user={user} business={business} buildLabel={buildLabel} sync={sync} wallets={wallets ?? []} />
         )}
       </Animated.View>
       <TabBar<Tab>
@@ -196,7 +206,7 @@ export function MainTabs({ user, business, buildLabel }: { user: User; business:
           { key: 'sales', label: 'Penjualan', icon: 'receipt-outline', iconOn: 'receipt' },
           { key: 'products', label: 'Produk', icon: 'cube-outline', iconOn: 'cube' },
           { key: 'wallets', label: 'Dompet', icon: 'wallet-outline', iconOn: 'wallet' },
-          { key: 'reports', label: 'Laporan', icon: 'bar-chart-outline', iconOn: 'bar-chart' },
+          { key: 'expenses', label: 'Pengeluaran', icon: 'cash-outline', iconOn: 'cash' },
           { key: 'settings', label: 'Lainnya', icon: 'ellipsis-horizontal-circle-outline', iconOn: 'ellipsis-horizontal-circle' },
         ]}
         active={tab}

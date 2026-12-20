@@ -549,3 +549,15 @@ Tambah modal 4.000.000 tidak mengubahnya, jadi Total tetap dianggap "belum lengk
 - Given lembar Isi saldo awal dengan jumlah kosong, Then tombolnya "Kosong, mulai dari Rp0" dan menyimpan saldo awal Rp0.
 - Nama usaha pindah dari Lainnya → Pengaturan ke halaman Akun (pemilik bisa ubah; kasir hanya melihat).
   Bagian Pengaturan hanya tampil untuk pemilik.
+
+## Permintaan Nuril 21 Des — navbar, Profil usaha, catatan Pindah saldo (selesai)
+Draf: navbar Pengeluaran, Lainnya + Laporan, kartu Profil usaha, Pindah saldo + Catatan.
+- Given navbar, Then urutannya Penjualan · Produk · Dompet · Pengeluaran · Lainnya (Laporan keluar dari navbar).
+- Given Lainnya → Catatan usaha, Then ada baris "Laporan · Hari ini · Rp<untung>"; ketuk → halaman Laporan dengan tombol kembali;
+  ketuk baris hari → tab Penjualan hari itu.
+- Given Akun, Then kartu "Profil usaha" berisi Nama usaha, Nama pemilik, Alamat (ikon; kosong = "Belum diisi").
+  When pemilik mengetuk kartu → lembar "Profil usaha" berisi 3 kolom, Simpan → kartu langsung terisi.
+- Given Pindah saldo dengan catatan "Setor hasil jualan minggu ini", Then riwayat kedua dompet menampilkan catatan itu
+  menggantikan "Pindah saldo" (+ " · + biaya admin" di dompet asal bila ada biaya). Catatan kosong / jurnal lama → tetap "Pindah saldo".
+- Catatan: peran kasir belum bisa dipakai (tidak ada fitur undang anggota); jangan merancang aturan khusus kasir
+  sampai fitur itu benar-benar dibutuhkan.

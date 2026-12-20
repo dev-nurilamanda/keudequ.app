@@ -243,10 +243,15 @@ export function describe(j: Journal, walletId: string, amount: number): { title:
   switch (j.kind) {
     case 'opening':
       return { title: 'Saldo awal', sub: 'Modal masuk, bukan pendapatan' };
-    case 'move':
+    case 'move': {
+      // Catatan pemilik (Nuril 21 Des) menggantikan "Pindah saldo"; catatan otomatis lama "Biaya admin N" diabaikan.
+      const note = /^Biaya admin \d+$/.test(j.note) ? '' : j.note.trim();
+      const fee = amount < 0 && j.lines.some((l) => l.acc === 'fee');
+      const sub = note ? (fee ? `${note} · + biaya admin` : note) : fee ? 'Pindah saldo + biaya admin' : 'Pindah saldo';
       return amount > 0
-        ? { title: `Dari ${shown(j.meta?.from) ?? 'dompet lain'}`, sub: 'Pindah saldo' }
-        : { title: `Ke ${shown(j.meta?.to) ?? 'dompet lain'}`, sub: j.lines.some((l) => l.acc === 'fee') ? 'Pindah saldo + biaya admin' : 'Pindah saldo' };
+        ? { title: `Dari ${shown(j.meta?.from) ?? 'dompet lain'}`, sub }
+        : { title: `Ke ${shown(j.meta?.to) ?? 'dompet lain'}`, sub };
+    }
     case 'capital':
       return { title: 'Tambah modal', sub: j.note };
     case 'drawing':

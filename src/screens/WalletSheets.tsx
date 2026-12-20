@@ -299,6 +299,7 @@ export function MoveSheet({
   const [to, setTo] = useState<string | undefined>();
   const [amt, setAmt] = useState('');
   const [fee, setFee] = useState('');
+  const [note, setNote] = useState('');
 
   useEffect(() => {
     if (!visible) return;
@@ -306,6 +307,7 @@ export function MoveSheet({
     setTo(undefined);
     setAmt('');
     setFee('');
+    setNote('');
   }, [visible, initialFrom]);
 
   const a = Number(amt || 0);
@@ -316,7 +318,7 @@ export function MoveSheet({
   const save = () => {
     const err = validateMove(fw, tw, a, f);
     if (err || !fw || !tw) return Alert.alert('Periksa lagi', err ?? 'Pilih dompet.');
-    moveBalance(bizId, uid, fw, tw, a, f).catch(warn('Gagal memindah saldo'));
+    moveBalance(bizId, uid, fw, tw, a, f, note).catch(warn('Gagal memindah saldo'));
     onDone(`${formatRupiah(a)} dipindah dari ${fw.name} ke ${tw.name}`);
   };
 
@@ -339,6 +341,15 @@ export function MoveSheet({
           <MoneyInput value={fee} onChangeText={setFee} accessibilityLabel="Biaya admin bank" />
         </FormRow>
       </Card>
+      <TextInput
+        value={note}
+        onChangeText={setNote}
+        placeholder="Catatan (opsional), mis. Setor hasil jualan"
+        placeholderTextColor={colors.muted}
+        maxLength={200}
+        accessibilityLabel="Catatan pindah saldo"
+        style={[font(500, 15), styles.noteInput]}
+      />
       <Text style={[type.caption, styles.note]}>{preview}</Text>
     </BottomSheet>
   );

@@ -1,12 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomSheet } from '../components/BottomSheet';
 import { Card, Divider } from '../components/Card';
 import { FormRow, MoneyInput } from '../components/FormRow';
 import { PillButton } from '../components/PillButton';
-import { RoundButton } from '../components/RoundButton';
+import { Screen } from '../components/Screen';
 import { Select } from '../components/Select';
 import { WalletSelect } from '../components/WalletSelect';
 import { setExpenseTypes, type Business } from '../lib/business';
@@ -39,7 +38,7 @@ const ICON: Record<string, IconName> = {
 };
 const iconOf = (typeId: string): IconName => ICON[typeId] ?? 'receipt-outline';
 
-/** Lainnya → Pengeluaran: kartu hitam (bulan di dalamnya), batang per jenis, baris per hari. */
+/** Tab Pengeluaran: kartu hitam (bulan di dalamnya), batang per jenis, baris per hari. */
 export function ExpensePage({
   business,
   uid,
@@ -47,7 +46,6 @@ export function ExpensePage({
   journals,
   error,
   wallets,
-  onBack,
 }: {
   business: Business;
   uid: string;
@@ -55,9 +53,7 @@ export function ExpensePage({
   journals: Journal[] | null;
   error: string | null;
   wallets: Wallet[];
-  onBack: () => void;
 }) {
-  const insets = useSafeAreaInsets();
   const thisMonth = dayKey().slice(0, 7);
   const [month, setMonth] = useState(thisMonth);
   const [adding, setAdding] = useState(false);
@@ -81,12 +77,7 @@ export function ExpensePage({
   };
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top }]}>
-      <View style={styles.head}>
-        <RoundButton name="chevron-back" label="Kembali" onPress={onBack} />
-        <Text style={[type.navTitle, styles.headTitle]} accessibilityRole="header">Pengeluaran</Text>
-        <View style={{ width: 44 }} />
-      </View>
+    <Screen title="Pengeluaran">
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.hero}>
           <View style={styles.heroTop}>
@@ -211,7 +202,7 @@ export function ExpensePage({
           say(msg);
         }}
       />
-    </View>
+    </Screen>
   );
 }
 
@@ -421,9 +412,6 @@ function KV({ k, v }: { k: string; v: string }) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.background },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12 },
-  headTitle: { flex: 1, textAlign: 'center' },
   content: { paddingHorizontal: 16, paddingBottom: 24, gap: 10 },
   hero: { borderRadius: radius.card, backgroundColor: colors.ink, paddingVertical: 18, paddingHorizontal: 20, gap: 6 },
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
