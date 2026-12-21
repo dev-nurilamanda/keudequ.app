@@ -255,7 +255,7 @@ export function WalletsScreen({ bizId, uid, isOwner, wallets, error, sync }: Pro
       {/* Dipaku di bawah (keputusan Nuril 20 Des): rapi, posisinya sama dengan rincian dompet. */}
       {isOwner && wallets ? (
         <View style={[styles.buttons, styles.footer]}>
-          <ActionButton icon="swap-horizontal" title="Pindah saldo" dark onPress={() => setSheet({ kind: 'move' })} />
+          <ActionButton icon="swap-horizontal" title="Pindah saldo" primary onPress={() => setSheet({ kind: 'move' })} />
           <ActionButton icon="person-outline" title="Uang pemilik" onPress={() => setSheet({ kind: 'owner' })} />
         </View>
       ) : null}
@@ -287,15 +287,16 @@ function WalletRow({ wallet: w, onPress, dim }: { wallet: Wallet; onPress: () =>
   );
 }
 
-function ActionButton({ icon, title, dark, onPress }: { icon: keyof typeof Ionicons.glyphMap; title: string; dark?: boolean; onPress: () => void }) {
+/** primary = hijau mint seperti tombol utama tab lain (Nuril 21 Des, draf B); tanpa = putih. */
+function ActionButton({ icon, title, primary, onPress }: { icon: keyof typeof Ionicons.glyphMap; title: string; primary?: boolean; onPress: () => void }) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      style={({ pressed }) => [styles.action, dark && styles.actionDark, pressed && { opacity: 0.8 }]}
+      style={({ pressed }) => [styles.action, primary && styles.actionPrimary, pressed && { opacity: 0.8 }]}
     >
-      <Ionicons name={icon} size={18} color={dark ? '#FFFFFF' : colors.ink} />
-      <Text style={font(700, 14.5, dark ? '#FFFFFF' : colors.ink)}>{title}</Text>
+      <Ionicons name={icon} size={18} color={colors.ink} />
+      <Text style={font(700, 14.5, colors.ink)}>{title}</Text>
     </Pressable>
   );
 }
@@ -414,7 +415,7 @@ function WalletDetail({
       {/* Dipaku di bawah, di luar daftar: tidak melompat saat mutasi selesai dimuat (temuan video 42040). */}
       {isOwner && w.active ? (
         <View style={[styles.buttons, styles.footer]}>
-          <ActionButton icon="swap-horizontal" title="Pindah saldo" dark onPress={onMove} />
+          <ActionButton icon="swap-horizontal" title="Pindah saldo" primary onPress={onMove} />
           <ActionButton icon="person-outline" title="Uang pemilik" onPress={onOwner} />
         </View>
       ) : null}
@@ -545,7 +546,7 @@ function OwnerDetail({
         <Text style={[type.caption, styles.center]}>Prive tidak mengurangi untung, tapi mengurangi uang usaha.</Text>
       </ScrollView>
       <View style={[styles.buttons, styles.footer]}>
-        <ActionButton icon="person-outline" title="Tambah modal / ambil pribadi" dark onPress={onOwner} />
+        <ActionButton icon="person-outline" title="Tambah modal / ambil pribadi" primary onPress={onOwner} />
       </View>
     </View>
   );
@@ -580,7 +581,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
   },
-  actionDark: { backgroundColor: colors.ink },
+  actionPrimary: { backgroundColor: colors.mint },
   detailHead: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12 },
   detailTitle: { flex: 1, textAlign: 'center' },
   openCard: { padding: 18, gap: 8 },

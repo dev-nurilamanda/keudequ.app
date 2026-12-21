@@ -116,9 +116,10 @@ function toDoc(p: ProductInput) {
  * data lokal tersimpan seketika; Promise selesai saat server menerima,
  * atau gagal bila server menolak — tangkap untuk peringatan.
  */
-export function addProduct(bizId: string, p: ProductInput) {
-  const ref = doc(productsCol(bizId)); // ID dibuat di perangkat → aman offline
-  return setDoc(ref, { ...toDoc(p), createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+/** ID dibuat di perangkat → aman offline, dan langsung bisa dipakai (mis. masuk keranjang). */
+export function addProduct(bizId: string, p: ProductInput): { id: string; saved: Promise<void> } {
+  const ref = doc(productsCol(bizId));
+  return { id: ref.id, saved: setDoc(ref, { ...toDoc(p), createdAt: serverTimestamp(), updatedAt: serverTimestamp() }) };
 }
 
 export function updateProduct(bizId: string, id: string, p: ProductInput) {

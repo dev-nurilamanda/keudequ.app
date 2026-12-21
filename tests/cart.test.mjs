@@ -113,3 +113,13 @@ test('countText: transaksi batal tetap disebut sebagai jejak', () => {
   assert.equal(countText(2, 0), '2 transaksi');
   assert.equal(countText(0, 1), '0 transaksi · 1 dibatalkan');
 });
+
+test('tambah produk cepat dari Catat transaksi: produk baru langsung masuk keranjang, jumlah 1 (Nuril 21 Des)', async () => {
+  const { newProductLine } = await import('../src/lib/cart.ts');
+  // Given produk baru "Pulsa XL 25rb" modal 24.700 jual 27.000, When disimpan, Then 1 baris keranjang.
+  const l = newProductLine('p1', { name: 'Pulsa XL 25rb', type: 'digital', price: 27000, cost: 24700, source: 'Digipos' });
+  assert.deepEqual(l, { productId: 'p1', name: 'Pulsa XL 25rb', type: 'digital', price: 27000, cost: 24700, qty: 1, source: 'Digipos' });
+  assert.equal(cartTotal(cartReducer([], { type: 'upsert', line: l })), 27000);
+  // Modal dikosongkan (diisi saat menjual) → 0 di keranjang, bisa diubah lewat baris keranjang.
+  assert.equal(newProductLine('p2', { name: 'Servis', type: 'service', price: 50000 }).cost, 0);
+});

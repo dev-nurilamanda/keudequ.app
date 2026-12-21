@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useState } from 'react';
-import type { Wallet } from '../lib/wallets';
+import { isSource, type Wallet } from '../lib/wallets';
 import { Alert, BackHandler, Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SheetModal } from '../components/BottomSheet';
@@ -10,7 +10,7 @@ import { PillButton } from '../components/PillButton';
 import { ProductRow } from '../components/ProductRow';
 import { RoundButton } from '../components/RoundButton';
 import { SearchField } from '../components/SearchField';
-import { cartCount, cartTotal, type Cart, type CartAction, type CartLine } from '../lib/cart';
+import { cartCount, cartTotal, newProductLine, type Cart, type CartAction, type CartLine } from '../lib/cart';
 import { formatRupiah } from '../lib/format';
 import type { Payment, PaymentAccount } from '../lib/ledger';
 import type { Product } from '../lib/products';
@@ -21,6 +21,7 @@ import type { AdminTariff, TrxKind } from '../lib/transfer';
 import { colors, font, radius, type } from '../theme';
 import { CheckoutPanel } from './CheckoutPanel';
 import { ItemPanel } from './ItemPanel';
+import { ProductFormModal } from './ProductFormModal';
 import { TransferScreen } from './TransferScreen';
 
 type Props = {
@@ -38,19 +39,20 @@ type Props = {
   dispatch: (a: CartAction) => void;
   onBack: () => void;
   onSaved: (message: string) => void;
-  onGoToProducts: () => void;
 };
 
 type SheetState = { kind: 'item'; productId: string } | { kind: 'checkout' } | null;
 
 /** "Catat transaksi" (dulu "Pilih produk"): Transfer/Tarik tunai, cari, paling sering laku, lalu isi jumlah/modal/harga di lembar bawah. */
 export function PickProductScreen(props: Props) {
-  const { bizId, uid, products, accounts, wallets, tariff, discounts, cart, dispatch, onBack, onSaved, onGoToProducts } = props;
+  const { bizId, uid, products, accounts, wallets, tariff, discounts, cart, dispatch, onBack, onSaved } = props;
   const insets = useSafeAreaInsets();
   const [q, setQ] = useState('');
   const [category, setCategory] = useState<string | null>(null);
   const [sheet, setSheet] = useState<SheetState>(null);
   const [trx, setTrx] = useState<TrxKind | null>(null);
+  // Tambah produk cepat (Nuril 21 Des): null = tertutup; string = nama awal (teks pencarian).
+  const [adding, setAdding] = useState<string | null>(null);
 
   // Tombol kembali Android: tutup layar ini, bukan keluar aplikasi.
   useEffect(() => {
@@ -101,7 +103,7 @@ export function PickProductScreen(props: Props) {
       <View style={styles.header}>
         <RoundButton name="chevron-back" label="Kembali ke penjualan" onPress={onBack} />
         <Text style={[type.navTitle, styles.title]} accessibilityRole="header">Catat transaksi</Text>
-        <View style={{ width: 44 }} />
+        <RoundButton name="add" label="Tambah produk" onPress={() => setAdding(q.trim())} />
       </View>
       <SearchField value={q} onChangeText={setQ} placeholder="Cari produk" />
       {/* Jasa agen: bukan produk, punya halaman sendiri. Disembunyikan saat mencari supaya hasil lebih lega. */}
@@ -121,7 +123,8 @@ export function PickProductScreen(props: Props) {
         <View style={styles.pad}>
           <Card style={styles.empty}>
             <Text style={font(700, 15)}>Belum ada produk</Text>
-            <PillButton title="Ke halaman Produk" variant="dark" onPress={onGoToProducts} />
+            <Text style={type.caption}>Ketuk + untuk menambah produk tanpa pindah tab.</Text>
+            <PillButton title="Tambah produk" onPress={() => setAdding(q.trim())} />
           </Card>
         </View>
       ) : (
@@ -152,9 +155,8 @@ export function PickProductScreen(props: Props) {
           ListEmptyComponent={
             <View style={styles.notFound}>
               <Text style={font(700, 15)}>Produk tidak ditemukan</Text>
-              <Text style={[type.caption, { textAlign: 'center' }]}>
-                Periksa ejaannya, atau tambahkan dulu di halaman Produk.
-              </Text>
+              <Text style={[type.caption, { textAlign: 'center' }]}>Periksa ejaannya, atau tambahkan sekarang.</Text>
+              <PillButton title={`Tambah “${q.trim()}”`} onPress={() => setAdding(q.trim())} style={styles.addFound} />
             </View>
           }
         />
@@ -183,6 +185,21 @@ export function PickProductScreen(props: Props) {
           setTrx(null);
           onSaved(msg);
         }}
+      />
+
+      <ProductFormModal
+        bizId={bizId}
+        visible={adding !== null}
+        product={null}
+        allProducts={all}
+        walletNames={(wallets ?? []).filter(isSource).map((w) => w.name)}
+        initialName={adding ?? ''}
+        onAdded={(id, p) => {
+          // Langsung masuk keranjang (jumlah 1); pencarian dikosongkan supaya produknya terlihat.
+          dispatch({ type: 'upsert', line: newProductLine(id, p) });
+          setQ('');
+        }}
+        onClose={() => setAdding(null)}
       />
 
       <SheetModal visible={sheet !== null} onClose={() => setSheet(null)}>
@@ -250,5 +267,6 @@ const styles = StyleSheet.create({
   top: { borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card },
   bottom: { borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card },
   notFound: { alignItems: 'center', gap: 6, paddingTop: 48, paddingHorizontal: 24 },
+  addFound: { alignSelf: 'stretch', marginTop: 10 },
   bottomBar: { paddingHorizontal: 16, paddingTop: 10 },
 });

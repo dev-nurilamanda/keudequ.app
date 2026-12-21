@@ -134,10 +134,6 @@ export function MainTabs({ user, business, buildLabel }: { user: User; business:
           setDay(today); // penjualan baru selalu tercatat hari ini
           say(msg);
         }}
-        onGoToProducts={() => {
-          setPicking(false);
-          go('products');
-        }}
       />
     );
   }

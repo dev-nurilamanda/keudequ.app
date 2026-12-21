@@ -561,3 +561,11 @@ Draf: navbar Pengeluaran, Lainnya + Laporan, kartu Profil usaha, Pindah saldo + 
   menggantikan "Pindah saldo" (+ " · + biaya admin" di dompet asal bila ada biaya). Catatan kosong / jurnal lama → tetap "Pindah saldo".
 - Catatan: peran kasir belum bisa dipakai (tidak ada fitur undang anggota); jangan merancang aturan khusus kasir
   sampai fitur itu benar-benar dibutuhkan.
+
+## Permintaan Nuril 21 Des — tombol hijau & tambah produk cepat (selesai)
+Draf: hijau.png (pilihan B), cepat.png.
+- Given tab Dompet, Then "Pindah saldo" hijau mint (tombol utama), "Uang pemilik" tetap putih; halaman mutasi & Uang pemilik ikut.
+- Given tab Pengeluaran, Then "Catat pengeluaran" hijau mint, sama dengan "Catat transaksi"/"Tambah produk".
+- Given Catat transaksi, When ketuk + di kanan atas, Then form Tambah produk (sama dengan tab Produk) terbuka di layar itu.
+- Given cari "Pulsa XL 25rb" tidak ketemu, When ketuk Tambah "Pulsa XL 25rb", Then form terbuka dengan nama terisi.
+- When produk baru disimpan, Then langsung masuk keranjang (jumlah 1, modal kosong = 0) dan tombol Bayar muncul.

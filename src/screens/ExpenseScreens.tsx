@@ -172,8 +172,8 @@ export function ExpensePage({
       </ScrollView>
       <View style={styles.footer}>
         <Pressable onPress={() => setAdding(true)} accessibilityRole="button" style={({ pressed }) => [styles.action, pressed && { opacity: 0.8 }]}>
-          <Ionicons name="receipt-outline" size={18} color="#FFFFFF" />
-          <Text style={font(700, 14.5, '#FFFFFF')}>Catat pengeluaran</Text>
+          <Ionicons name="receipt-outline" size={18} color={colors.ink} />
+          <Text style={font(700, 14.5, colors.ink)}>Catat pengeluaran</Text>
         </Pressable>
       </View>
 
@@ -434,7 +434,7 @@ const styles = StyleSheet.create({
   icon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.field, alignItems: 'center', justifyContent: 'center' },
   right: { alignItems: 'flex-end' },
   footer: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 10 },
-  action: { height: 50, borderRadius: 25, backgroundColor: colors.ink, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  action: { height: 50, borderRadius: 25, backgroundColor: colors.mint, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   addRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingBottom: 12 },
   addInput: { flex: 1, height: 44, borderRadius: 22, backgroundColor: colors.field, paddingHorizontal: 16, paddingVertical: 0 },
   addBtn: { height: 44, borderRadius: 22, backgroundColor: colors.profit, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },

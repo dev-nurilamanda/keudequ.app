@@ -46,6 +46,10 @@ type Props = {
   allProducts: Product[];
   /** Nama dompet (bukan tunai): sumber modal yang cocok dengan dompet ikut mengurangi saldonya saat terjual. */
   walletNames?: string[];
+  /** Tambah baru: nama awal (teks pencarian di Catat transaksi). */
+  initialName?: string;
+  /** Tambah baru dari Catat transaksi: dipanggil dengan ID produk baru, untuk langsung masuk keranjang. */
+  onAdded?: (id: string, p: ProductInput) => void;
   onClose: () => void;
 };
 
@@ -75,7 +79,7 @@ const warnIfRejected = (p: Promise<unknown>) =>
   p.catch((e: Error) => Alert.alert('Server menolak perubahan', e.message));
 
 /** Tambah / ubah produk (desain Nuril): kartu pilihan, kartu harga, untung/rugi, "Masih dijual". */
-export function ProductFormModal({ bizId, visible, product, allProducts, walletNames = [], onClose }: Props) {
+export function ProductFormModal({ bizId, visible, product, allProducts, walletNames = [], initialName = '', onAdded, onClose }: Props) {
   const [kind, setKind] = useState<ProductType>('goods');
   const [name, setName] = useState('');
   const [category, setCategory] = useState('');
@@ -105,7 +109,7 @@ export function ProductFormModal({ bizId, visible, product, allProducts, walletN
     if (!visible) return;
     const t = product?.type ?? 'goods';
     setKind(t);
-    setName(product?.name ?? '');
+    setName(product?.name ?? initialName);
     setCategory(product?.category ?? DEFAULT_CATEGORY_FOR[t]);
     setProvider(product?.provider ?? '');
     setSource(officialName(product?.source) ?? '');
@@ -116,7 +120,7 @@ export function ProductFormModal({ bizId, visible, product, allProducts, walletN
     setActive(product?.active !== false);
     setAdded({ category: [], provider: [], source: [] });
     setMenu(null);
-  }, [visible, product]);
+  }, [visible, product, initialName]);
 
   const withProvider = showProvider(category, provider);
   const goods = tracksStock({ type: kind });
@@ -161,7 +165,12 @@ export function ProductFormModal({ bizId, visible, product, allProducts, walletN
   const save = () => {
     const err = validateProduct(input);
     if (err) return Alert.alert('Periksa lagi', err);
-    warnIfRejected(product ? updateProduct(bizId, product.id, input) : addProduct(bizId, input));
+    if (product) warnIfRejected(updateProduct(bizId, product.id, input));
+    else {
+      const { id, saved } = addProduct(bizId, input);
+      warnIfRejected(saved);
+      onAdded?.(id, input);
+    }
     onClose(); // langsung tutup: data lokal sudah tersimpan walau offline
   };
 

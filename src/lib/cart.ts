@@ -24,6 +24,19 @@ export type CartAction =
   | { type: 'remove'; productId: string }
   | { type: 'clear' };
 
+/**
+ * Produk yang baru ditambah dari Catat transaksi (tombol +, Nuril 21 Des) langsung masuk keranjang, jumlah 1.
+ * Modal kosong → 0; bisa diubah dengan mengetuk baris keranjang.
+ */
+export function newProductLine(
+  id: string,
+  p: { name: string; type: ProductType; price: number; cost?: number; source?: string },
+): CartLine {
+  const line: CartLine = { productId: id, name: p.name, type: p.type, price: p.price, cost: p.cost ?? 0, qty: 1 };
+  if (p.source) line.source = p.source;
+  return line;
+}
+
 const clean = (l: CartLine): CartLine => ({
   ...l,
   price: Math.max(0, Math.round(l.price)),
