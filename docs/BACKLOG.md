@@ -569,3 +569,11 @@ Draf: hijau.png (pilihan B), cepat.png.
 - Given Catat transaksi, When ketuk + di kanan atas, Then form Tambah produk (sama dengan tab Produk) terbuka di layar itu.
 - Given cari "Pulsa XL 25rb" tidak ketemu, When ketuk Tambah "Pulsa XL 25rb", Then form terbuka dengan nama terisi.
 - When produk baru disimpan, Then langsung masuk keranjang (jumlah 1, modal kosong = 0) dan tombol Bayar muncul.
+
+## Permintaan Nuril 21 Des — navbar mengembang, slide penuh, ikon Pengeluaran (selesai)
+Draf: draf-navbar-transisi.mp4 (pilihan X).
+- Given navbar, Then tab aktif = pil hitam ikon + nama yang melebar halus (280 ms), tab lain hanya ikon.
+- Given ketuk tab di kanan, Then layar lama keluar ke kiri dan layar baru masuk dari kanan (320 ms, slide penuh);
+  ke kiri sebaliknya. Kedua layar tetap ter-mount selama animasi, animasi di UI thread. "Kurangi animasi" dihormati.
+- Ikon Pengeluaran: tas belanja (bag-handle), juga di tombol "Catat pengeluaran".
+- Belum teruji di HP: kehalusan slide penuh di Xiaomi Nuril — cek semua tab (terutama Dompet & Lainnya).

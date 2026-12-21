@@ -1,7 +1,7 @@
 import type { User } from '@react-native-firebase/auth';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import Animated, { Easing, withTiming } from 'react-native-reanimated';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import Animated, { Easing, ReduceMotion, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { TabBar } from '../components/TabBar';
 import type { Business } from '../lib/business';
 import { cartCount, cartReducer } from '../lib/cart';
@@ -24,18 +24,14 @@ type Tab = 'sales' | 'products' | 'wallets' | 'expenses' | 'settings';
 const TAB_ORDER: Tab[] = ['sales', 'products', 'wallets', 'expenses', 'settings'];
 
 /**
- * Masuk tab: memudar + geser sedikit dari arah tab yang diketuk (kanan → dari kanan). Pendek (±220 ms)
- * supaya terasa halus tanpa membuat kasir menunggu. "Kurangi animasi" di HP dihormati (ReduceMotion.System).
+ * Pindah tab = slide penuh (Nuril 21 Des, draf video X): layar lama keluar ke samping, layar baru masuk
+ * dari arah tab yang diketuk. Kedua layar tetap ter-mount selama animasi (tidak di-mount ulang) dan
+ * animasinya di UI thread, jadi halus. "Kurangi animasi" di HP dihormati (ReduceMotion.System).
  */
-const enterFrom = (dx: number) => () => {
-  'worklet';
-  return {
-    initialValues: { opacity: 0, transform: [{ translateX: dx }] },
-    animations: {
-      opacity: withTiming(1, { duration: 200 }),
-      transform: [{ translateX: withTiming(0, { duration: 220, easing: Easing.out(Easing.cubic) }) }],
-    },
-  };
+const SLIDE = {
+  duration: 320,
+  easing: Easing.out(Easing.cubic),
+  reduceMotion: ReduceMotion.System,
 };
 
 /**
@@ -44,11 +40,32 @@ const enterFrom = (dx: number) => () => {
  */
 export function MainTabs({ user, business, buildLabel }: { user: User; business: Business; buildLabel: string }) {
   const [tab, setTab] = useState<Tab>('sales');
-  const [dir, setDir] = useState(0);
+  const [dir, setDir] = useState(1);
+  // Tab yang sedang keluar selama animasi; null = tidak ada animasi.
+  const [leaving, setLeaving] = useState<Tab | null>(null);
+  const { width } = useWindowDimensions();
+  const progress = useSharedValue(1);
+  const [run, setRun] = useState(0);
   const go = (t: Tab) => {
+    if (t === tab) return;
+    progress.value = 0; // sebelum render: layar baru mulai di luar layar, tidak berkedip di tengah
     setDir(Math.sign(TAB_ORDER.indexOf(t) - TAB_ORDER.indexOf(tab)));
+    setLeaving(tab);
     setTab(t);
+    setRun((n) => n + 1);
   };
+  useEffect(() => {
+    if (!run) return;
+    progress.value = withTiming(1, SLIDE, (done) => {
+      if (done) runOnJS(setLeaving)(null);
+    });
+  }, [run, progress]);
+  const inStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: dir * width * (1 - progress.value) }],
+  }));
+  const outStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: -dir * width * progress.value }],
+  }));
   const [picking, setPicking] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [toast, setToast] = useState('');
@@ -115,6 +132,56 @@ export function MainTabs({ user, business, buildLabel }: { user: User; business:
   const detail: Sale | null = shown.sales?.find((s) => s.id === detailId) ?? null;
   const closePick = useCallback(() => setPicking(false), []);
 
+  const renderTab = (t: Tab) =>
+    t === 'sales' ? (
+      <SalesScreen
+        day={day}
+        today={today}
+        onChangeDay={setDay}
+        sales={shown.sales}
+        error={shown.error}
+        sync={sync}
+        cartCount={cartCount(cart)}
+        toast={toast}
+        onStart={() => {
+          setToast('');
+          setPicking(true);
+        }}
+        onOpenSale={(s) => setDetailId(s.id)}
+      />
+    ) : t === 'products' ? (
+      <ProductsScreen
+        bizId={business.id}
+        products={products}
+        error={error}
+        walletNames={(wallets ?? []).filter(isSource).map((w) => w.name)}
+      />
+    ) : t === 'wallets' ? (
+      <WalletsScreen bizId={business.id} uid={user.uid} isOwner={isOwner} wallets={wallets} error={walletError} sync={sync} />
+    ) : t === 'expenses' ? (
+      <ExpensePage
+        business={business}
+        uid={user.uid}
+        isOwner={isOwner}
+        journals={expenses.journals}
+        error={expenses.error}
+        wallets={wallets ?? []}
+      />
+    ) : (
+      <SettingsScreen
+        user={user}
+        business={business}
+        buildLabel={buildLabel}
+        sync={sync}
+        todaySales={todayData.sales}
+        reportAccounts={reportAccounts}
+        onOpenDay={(d) => {
+          setDay(d);
+          go('sales');
+        }}
+      />
+    );
+
   if (picking) {
     return (
       <PickProductScreen
@@ -140,70 +207,49 @@ export function MainTabs({ user, business, buildLabel }: { user: User; business:
 
   return (
     <View style={styles.root}>
-      <Animated.View key={tab} entering={enterFrom(dir * 14)} style={styles.root}>
-        {tab === 'sales' ? (
-          <SalesScreen
-            day={day}
-            today={today}
-            onChangeDay={setDay}
-            sales={shown.sales}
-            error={shown.error}
-            sync={sync}
-            cartCount={cartCount(cart)}
-            toast={toast}
-            onStart={() => {
-              setToast('');
-              setPicking(true);
-            }}
-            onOpenSale={(s) => setDetailId(s.id)}
-          />
-        ) : tab === 'products' ? (
-          <ProductsScreen
-            bizId={business.id}
-            products={products}
-            error={error}
-            walletNames={(wallets ?? []).filter(isSource).map((w) => w.name)}
-          />
-        ) : tab === 'wallets' ? (
-          <WalletsScreen
-            bizId={business.id}
-            uid={user.uid}
-            isOwner={isOwner}
-            wallets={wallets}
-            error={walletError}
-            sync={sync}
-          />
-        ) : tab === 'expenses' ? (
-          <ExpensePage
-            business={business}
-            uid={user.uid}
-            isOwner={isOwner}
-            journals={expenses.journals}
-            error={expenses.error}
-            wallets={wallets ?? []}
-          />
-        ) : (
-          <SettingsScreen
-            user={user}
-            business={business}
-            buildLabel={buildLabel}
-            sync={sync}
-            todaySales={todayData.sales}
-            reportAccounts={reportAccounts}
-            onOpenDay={(d) => {
-              setDay(d);
-              go('sales');
-            }}
-          />
-        )}
-      </Animated.View>
+      <View style={styles.stage}>
+        {(leaving ? [leaving, tab] : [tab]).map((t) => (
+          <Animated.View
+            key={t}
+            style={[styles.page, leaving && (t === tab ? inStyle : outStyle)]}
+            pointerEvents={t === tab ? 'auto' : 'none'}
+          >
+            {renderTab(t)}
+          </Animated.View>
+        ))}
+      </View>
       <TabBar<Tab>
         tabs={[
-          { key: 'sales', label: 'Penjualan', icon: 'receipt-outline', iconOn: 'receipt' },
-          { key: 'products', label: 'Produk', icon: 'cube-outline', iconOn: 'cube' },
-          { key: 'wallets', label: 'Dompet', icon: 'wallet-outline', iconOn: 'wallet' },
-          { key: 'expenses', label: 'Pengeluaran', icon: 'cash-outline', iconOn: 'cash' },
-          { key: 'settings', label: 'Lainnya', icon: 'ellipsis-horizontal-circle-outline', iconOn: 'ellipsis-horizontal-circle' },
+          {
+            key: 'sales',
+            label: 'Penjualan',
+            icon: 'receipt-outline',
+            iconOn: 'receipt',
+          },
+          {
+            key: 'products',
+            label: 'Produk',
+            icon: 'cube-outline',
+            iconOn: 'cube',
+          },
+          {
+            key: 'wallets',
+            label: 'Dompet',
+            icon: 'wallet-outline',
+            iconOn: 'wallet',
+          },
+          {
+            key: 'expenses',
+            label: 'Pengeluaran',
+            icon: 'bag-handle-outline',
+            iconOn: 'bag-handle',
+          },
+          {
+            key: 'settings',
+            label: 'Lainnya',
+            icon: 'ellipsis-horizontal-circle-outline',
+            iconOn: 'ellipsis-horizontal-circle',
+          },
         ]}
         active={tab}
         onChange={go}
@@ -226,4 +272,9 @@ export function MainTabs({ user, business, buildLabel }: { user: User; business:
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
+  stage: { flex: 1, overflow: 'hidden' },
+  page: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: colors.background,
+  },
 });

@@ -172,7 +172,7 @@ export function ExpensePage({
       </ScrollView>
       <View style={styles.footer}>
         <Pressable onPress={() => setAdding(true)} accessibilityRole="button" style={({ pressed }) => [styles.action, pressed && { opacity: 0.8 }]}>
-          <Ionicons name="receipt-outline" size={18} color={colors.ink} />
+          <Ionicons name="bag-handle-outline" size={18} color={colors.ink} />
           <Text style={font(700, 14.5, colors.ink)}>Catat pengeluaran</Text>
         </Pressable>
       </View>
