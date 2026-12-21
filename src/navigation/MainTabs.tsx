@@ -39,7 +39,7 @@ const SLIDE = {
  * Data yang dipakai banyak layar (produk, penjualan hari ini, keranjang, status sinkron)
  * dipegang di sini: satu listener untuk semua tab, dan keranjang tidak hilang saat pindah tab.
  */
-export function MainTabs({ user, business, buildLabel }: { user: User; business: Business; buildLabel: string }) {
+export function MainTabs({ user, business }: { user: User; business: Business }) {
   const [tab, setTab] = useState<Tab>('sales');
   // Tab yang pernah dibuka tetap ter-mount (hanya digeser): pindah tab tidak membangun layar dari nol,
   // jadi slide tidak tersendat di tengah (video 42330: satu frame beku di tengah slide).
@@ -114,11 +114,6 @@ export function MainTabs({ user, business, buildLabel }: { user: User; business:
         : business.paymentAccounts,
     [wallets, business.paymentAccounts],
   );
-  // Label Laporan: semua dompet non-tunai (termasuk yang nonaktif) + akun lama.
-  const reportAccounts: PaymentAccount[] = useMemo(() => {
-    const ws = (wallets ?? []).filter((w) => w.kind !== 'cash').map((w) => ({ id: w.id, name: w.name }));
-    return [...ws, ...business.paymentAccounts.filter((a) => !ws.some((w) => w.id === a.id))];
-  }, [wallets, business.paymentAccounts]);
 
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const say = useCallback((msg: string) => {
@@ -172,10 +167,9 @@ export function MainTabs({ user, business, buildLabel }: { user: User; business:
       <SettingsScreen
         user={user}
         business={business}
-        buildLabel={buildLabel}
         sync={sync}
         todaySales={todayData.sales}
-        reportAccounts={reportAccounts}
+        wallets={wallets}
         onOpenDay={(d) => {
           setDay(d);
           go('sales');

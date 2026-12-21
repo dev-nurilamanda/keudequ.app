@@ -26,7 +26,7 @@ import {
   type Wallet,
 } from '../lib/wallets';
 import { useTabActive } from '../navigation/tabActive';
-import { colors, font, radius, type } from '../theme';
+import { colors, font, pressedBg, pressedScale, radius, type } from '../theme';
 import { KIND_ICON, MoveSheet, OpeningSheet, OwnerMoneySheet, WalletFormSheet } from './WalletSheets';
 
 type Props = {
@@ -296,7 +296,7 @@ function ActionButton({ icon, title, primary, onPress }: { icon: keyof typeof Io
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      style={({ pressed }) => [styles.action, primary && styles.actionPrimary, pressed && { opacity: 0.8 }]}
+      style={({ pressed }) => [styles.action, primary && styles.actionPrimary, pressed && { backgroundColor: pressedBg(primary ? colors.mint : colors.card), ...pressedScale }]}
     >
       <Ionicons name={icon} size={18} color={colors.ink} />
       <Text style={font(700, 14.5, colors.ink)}>{title}</Text>

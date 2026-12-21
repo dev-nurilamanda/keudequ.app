@@ -1,3 +1,5 @@
+import { buildLabel } from './src/lib/buildInfo';
+import { BUILD } from './src/lib/currentBuild';
 import type { User } from '@react-native-firebase/auth';
 import {
   PlusJakartaSans_500Medium,
@@ -11,7 +13,6 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import appConfig from './app.json';
 import { Card } from './src/components/Card';
 import { InfoHost } from './src/components/InfoTip';
 import { Intro, SPLASH_BG } from './src/components/Intro';
@@ -29,11 +30,10 @@ SplashScreen.preventAutoHideAsync().catch(() => undefined);
 SplashScreen.setOptions({ fade: true, duration: 250 });
 
 /**
- * Mis. "v1.0.0 (build 16) · 7e60233" — sebutkan ini setiap melaporkan bug:
- * versi = rilis, build = nomor run "Build Android" di GitHub Actions, kode = commit.
+ * Mis. "v1.1.0-uji.65 (build 65) · 7e60233" — sebutkan ini setiap melaporkan bug.
+ * Rilis/uji ditentukan workflow (tag v<versi> = rilis), lihat src/lib/buildInfo.ts.
  */
-const BUILD_NUMBER = process.env.EXPO_PUBLIC_BUILD_NUMBER;
-const BUILD_LABEL = `v${appConfig.expo.version}${BUILD_NUMBER ? ` (build ${BUILD_NUMBER})` : ''} · ${process.env.EXPO_PUBLIC_BUILD_ID ?? 'dev'}`;
+const BUILD_LABEL = buildLabel(BUILD);
 
 export default function App() {
   // Font dimuat dari aset lokal (bukan internet), jadi cepat & tetap jalan offline.
@@ -133,7 +133,7 @@ function SignedIn({ user, onReady }: { user: User; onReady: () => void }) {
       </Page>
     );
   }
-  return <MainTabs user={user} business={biz.business} buildLabel={BUILD_LABEL} />;
+  return <MainTabs user={user} business={biz.business} />;
 }
 
 /** Halaman sederhana (sebelum masuk aplikasi utama) yang menghormati safe area. */

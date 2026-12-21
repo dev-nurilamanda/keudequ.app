@@ -92,10 +92,12 @@ test('produk: urut nama, stok hanya untuk barang', () => {
   assert.equal(b, 'Telkomsel 10rb;Digital;Pulsa;Telkomsel;;12000;10400;;;9;Ya');
 });
 
-test('periode: bulan ini, bulan lalu (melewati pergantian tahun), semua', () => {
+test('periode: bulan ini, bulan lalu (melewati pergantian tahun), semua — mulai 04.00 hari usaha', () => {
   const jan = new Date(2027, 0, 15, 12);
-  assert.deepEqual(periodRange('thisMonth', jan), { from: at(2027, 1, 1, 0) });
-  assert.deepEqual(periodRange('lastMonth', jan), { from: at(2026, 12, 1, 0), to: at(2027, 1, 1, 0) });
+  assert.deepEqual(periodRange('thisMonth', jan), { from: at(2027, 1, 1, 4) });
+  assert.deepEqual(periodRange('lastMonth', jan), { from: at(2026, 12, 1, 4), to: at(2027, 1, 1, 4) });
+  // 1 Jan 02.00 masih hari usaha 31 Des → "bulan ini" = Desember
+  assert.deepEqual(periodRange('thisMonth', new Date(2027, 0, 1, 2)), { from: at(2026, 12, 1, 4) });
   assert.deepEqual(periodRange('all', jan), { from: 0 });
   assert.equal(periodSlug('lastMonth', jan), '2026-12');
   assert.equal(periodSlug('thisMonth', jan), '2027-01');

@@ -606,3 +606,37 @@ tepat di tengah animasi.
   Copilot ditolak: bisa membuat 7 baris dan ditolak server.
 - Catatan Pindah saldo: catatan yang persis berbunyi "Biaya admin <angka>" tidak ditampilkan
   (dianggap catatan lama buatan sistem).
+
+## Rilis 1.0.0 = build #63 (`736e8c9`) — keputusan Nuril 21 Des
+- Keystore baru lolos: APK #63 bertanda tangan SHA-256 `3A:40:92:A8:…:6E:53:EE:9E`, login Google & data utuh (video 42355).
+- Slide antar tab (build #62) lolos uji Nuril.
+- [ ] Nuril membuat Release `v1.0.0` di GitHub dengan **target commit `736e8c9`** (proxy sesi Claude menolak push tag).
+
+## 1.1.0 — permintaan Nuril 21 Des (video 42355, draf tekan.png, tentang.png, rekap.png)
+- **Tombol tidak pucat saat ditekan**: semua tombol (pil, Dompet, bulat, stepper, +, Transfer/Tarik tunai,
+  Catat pengeluaran) memakai warna sedikit lebih gelap + mengecil 3%, bukan transparansi.
+  - Given tombol hijau "Pindah saldo", When ditekan-tahan, Then tetap hijau padat (lebih gelap), latar abu tidak tembus.
+- **Hari usaha 04.00–03.59** (kios tutup ±01.00): `src/lib/day.ts` dipakai Penjualan, Laporan, Pengeluaran, Dompet, ekspor.
+  - Given penjualan Sel 22 Des 00.30, Then masuk Penjualan & rekap **Sen 21 Des**.
+  - Given penjualan Sel 22 Des 04.05, Then masuk Sel 22 Des.
+  - Ekspor "Bulan ini" dimulai tgl 1 pukul 04.00; kolom Tanggal = hari usaha.
+  - Catatan: transaksi lama yang tercatat 00.00–03.59 sebelum 1.1.0 tetap memakai tanggal lamanya.
+- **Laporan = rekap tutup kios** (+ tombol Salin untuk Google Sheet).
+  - Given Laporan, Then: ‹ hari › · untung bersih · Hasil (Pendapatan, HPP, Untung kotor, Pengeluaran, Untung bersih)
+    · Posisi uang saat tutup per dompet (Laci → Server → E-wallet → Bank) + Total kas · Salin rekap · riwayat 30 hari.
+  - Saldo = saldo dompet dikurangi mutasi sesudah akhir hari usaha → rekap kemarin tetap tepat walau disalin besok.
+  - When "Salin rekap untuk Google Sheet" → tempel di Sheet, Then satu baris masuk ke kolom: Tanggal (dd/mm/yyyy),
+    tiap dompet, Total kas, Pendapatan, HPP, Untung kotor, Pengeluaran, Untung bersih (angka tanpa titik).
+  - "Pertama kali? Salin bersama judul kolom" → dua baris (judul + nilai).
+  - Ketuk hari di riwayat → rekap hari itu; "Lihat transaksi" → tab Penjualan.
+  - Syarat: setiap aplikasi server & e-wallet dibuat sebagai dompet sendiri di tab Dompet.
+  - Urutan malam: hitung laci → cocokkan → catat kulakan (Pindah saldo) → salin rekap.
+- **Versi semantik**: app.json `1.1.0`; build dari tag `v1.1.0` = **Rilis**, build lain = **Uji** (`1.1.0-uji.<build>`).
+- **Tentang aplikasi** (Lainnya → Aplikasi): logo, Versi, Build, Kode versi (salin), Tanggal build,
+  "Salin info versi untuk laporan bug", teks pilihan C.
+
+## Backlog: keuangan pemilik (dicatat 21 Des, belum dibangun)
+- Kekayaan RILCELL akhir bulan = total kas + nilai stok fisik + piutang − utang.
+- Investasi khusus RILCELL — tunggu rekap harian berjalan sebulan.
+- Buku pribadi Nuril di Google Sheet; "Investasi ke RILCELL" = Tambah modal, "Pemasukan dari RILCELL" = Ambil pribadi;
+  direkonsiliasi tiap akhir bulan dengan Dompet → Uang pemilik.

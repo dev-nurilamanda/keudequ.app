@@ -10,7 +10,7 @@ import { SyncBadge } from '../components/SyncBadge';
 import { formatNumber, formatRupiah } from '../lib/format';
 import { summarize, type Sale } from '../lib/ledger';
 import { formatDay } from '../lib/reports';
-import { dayKey, fromDayKey, shiftDay } from '../lib/sales';
+import { calendarKey, dayKey, fromDayKey, shiftDay } from '../lib/day';
 import type { SyncStatus } from '../lib/sync';
 import { colors, font, radius, type } from '../theme';
 
@@ -157,9 +157,10 @@ function DayNav({ day, isToday, onChange }: { day: string; isToday: boolean; onC
           DateTimePickerAndroid.open({
             value: fromDayKey(day),
             mode: 'date',
-            maximumDate: new Date(),
+            maximumDate: fromDayKey(dayKey()),
             onChange: (e, d) => {
-              if (e.type === 'set' && d) onChange(dayKey(d));
+              // Kalender memberi tanggal kalender; hari usaha bertanggal sama (mulai 04.00).
+              if (e.type === 'set' && d) onChange(calendarKey(d));
             },
           })
         }

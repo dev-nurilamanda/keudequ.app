@@ -21,6 +21,19 @@ export const colors = {
   overlay: 'rgba(16,20,24,0.45)',
 } as const;
 
+/**
+ * Warna saat ditekan (Nuril, video 42355): tombol TIDAK dibuat transparan — latar abu tembus
+ * dan tombol terlihat luntur. Gantinya warna sedikit lebih gelap + mengecil 3%.
+ */
+const PRESSED: Record<string, string> = {
+  [colors.mint]: '#2FC584',
+  [colors.card]: '#E6E9EB',
+  [colors.field]: '#E1E5E8',
+  [colors.ink]: '#2A3038',
+};
+export const pressedBg = (bg: string) => PRESSED[bg] ?? bg;
+export const pressedScale = { transform: [{ scale: 0.97 }] } as const;
+
 export const radius = {
   card: 28,
   sheet: 36,

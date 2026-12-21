@@ -15,7 +15,7 @@ import { formatDay } from '../lib/reports';
 import { dayKey } from '../lib/sales';
 import { recordExpense, voidExpense } from '../lib/walletStore';
 import { shiftMonth, type Journal, type Wallet } from '../lib/wallets';
-import { colors, font, radius, type } from '../theme';
+import { colors, font, pressedBg, pressedScale, radius, type } from '../theme';
 
 const warn = (title: string) => (e: Error) => Alert.alert(title, e.message);
 const TIME = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit' });
@@ -171,7 +171,7 @@ export function ExpensePage({
         <Text style={[type.caption, styles.center]}>Biaya admin bank dari Pindah saldo masuk otomatis — tidak perlu dicatat dua kali.</Text>
       </ScrollView>
       <View style={styles.footer}>
-        <Pressable onPress={() => setAdding(true)} accessibilityRole="button" style={({ pressed }) => [styles.action, pressed && { opacity: 0.8 }]}>
+        <Pressable onPress={() => setAdding(true)} accessibilityRole="button" style={({ pressed }) => [styles.action, pressed && { backgroundColor: pressedBg(colors.mint), ...pressedScale }]}>
           <Ionicons name="bag-handle-outline" size={18} color={colors.ink} />
           <Text style={font(700, 14.5, colors.ink)}>Catat pengeluaran</Text>
         </Pressable>

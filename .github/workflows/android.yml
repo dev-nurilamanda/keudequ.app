@@ -124,7 +124,12 @@ jobs:
           PY
 
       - name: Identitas build
-        run: echo "EXPO_PUBLIC_BUILD_ID=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+        # Kanal: build dari tag v<versi> = rilis, selain itu = uji (src/lib/buildInfo.ts).
+        run: |
+          echo "EXPO_PUBLIC_BUILD_ID=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+          echo "EXPO_PUBLIC_BUILD_TIME=$(date +%s)000" >> "$GITHUB_ENV"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then CH=rilis; else CH=uji; fi
+          echo "EXPO_PUBLIC_CHANNEL=$CH" >> "$GITHUB_ENV"
 
       # APK uji: hanya arm64-v8a (hampir semua HP Android modern) → jauh lebih kecil.
       - name: Build APK (arm64-v8a)

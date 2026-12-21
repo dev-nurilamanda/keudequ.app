@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
-import { colors } from '../theme';
+import { colors, pressedBg, pressedScale } from '../theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -25,7 +25,7 @@ export function RoundButton({
       accessibilityLabel={label}
       onPress={onPress}
       hitSlop={6}
-      style={({ pressed }) => [styles.btn, { backgroundColor: bg }, pressed && { opacity: 0.6 }]}
+      style={({ pressed }) => [styles.btn, { backgroundColor: pressed ? pressedBg(bg) : bg }, pressed && pressedScale]}
     >
       <Ionicons name={name} size={22} color={color} />
     </Pressable>

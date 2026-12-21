@@ -19,6 +19,7 @@ import { trxLines, trxMoney, trxTitle, type Platform, type TrxInput } from './tr
 import { findPlatform } from './platforms';
 import { addJournal } from './walletStore';
 import { CASH_WALLET, reverseLines, saleLines, type Wallet } from './wallets';
+import { dayKey, dayRange } from './day';
 
 export type { Payment, PaymentMethod, Sale, SaleItem } from './ledger';
 
@@ -30,14 +31,7 @@ export type { Payment, PaymentMethod, Sale, SaleItem } from './ledger';
  *  - Salah catat → BATALKAN (ADR-008), bukan hapus: jejak tetap terlihat.
  */
 
-export function dayKey(d = new Date()) {
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
-
-export function startOfDay(d = new Date()) {
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-}
+export { dayKey, fromDayKey, shiftDay, startOfDay } from './day';
 
 export type RecordSaleInput = {
   businessId: string;
@@ -331,19 +325,6 @@ export function toSale(id: string, d: Record<string, unknown>, pending: boolean)
   };
 }
 
-/** "2026-12-17" → Date lokal 17 Des 00.00. */
-export function fromDayKey(day: string) {
-  const [y, m, d] = day.split('-').map(Number);
-  return new Date(y, m - 1, d);
-}
-
-/** Geser kunci hari: shiftDay("2026-12-18", -1) → "2026-12-17". */
-export function shiftDay(day: string, by: number) {
-  const d = fromDayKey(day);
-  d.setDate(d.getDate() + by);
-  return dayKey(d);
-}
-
 /**
  * Penjualan satu hari (`day` = yyyy-mm-dd), terbaru dulu, termasuk yang belum tersinkron.
  * `day` null = tidak mendengarkan apa pun. Gagal membaca → `error` diisi, BUKAN daftar kosong
@@ -356,8 +337,7 @@ export function useDaySales(bizId: string, day: string | null, max = 500) {
     setSales(null);
     setError(null);
     if (!day) return;
-    const from = fromDayKey(day).getTime();
-    const to = fromDayKey(shiftDay(day, 1)).getTime();
+    const { from, to } = dayRange(day);
     return onSnapshot(
       query(
         collection(getFirestore(), `businesses/${bizId}/sales`),

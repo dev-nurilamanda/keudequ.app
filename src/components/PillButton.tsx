@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
-import { colors, font, radius } from '../theme';
+import { colors, font, pressedBg, pressedScale, radius } from '../theme';
 
 type Variant = 'primary' | 'dark' | 'secondary' | 'danger' | 'success';
 
@@ -30,8 +30,9 @@ export function PillButton({ title, onPress, variant = 'primary', disabled, styl
       disabled={disabled}
       style={({ pressed }) => [
         styles.base,
-        { backgroundColor: look.bg },
-        (pressed || disabled) && { opacity: disabled ? 0.45 : 0.75 },
+        { backgroundColor: pressed && !disabled ? pressedBg(look.bg) : look.bg },
+        pressed && !disabled && pressedScale,
+        disabled && { opacity: 0.45 },
         style,
       ]}
     >

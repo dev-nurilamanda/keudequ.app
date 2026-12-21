@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, font } from '../theme';
+import { colors, font, pressedBg, pressedScale } from '../theme';
 
 /** − jumlah + (tombol bulat 44). */
 export function Stepper({ value, onChange, min = 1, max = 999 }: { value: number; onChange: (n: number) => void; min?: number; max?: number }) {
@@ -20,7 +20,7 @@ function Btn({ label, a11y, onPress, disabled }: { label: string; a11y: string; 
       onPress={onPress}
       disabled={disabled}
       hitSlop={4}
-      style={({ pressed }) => [styles.btn, (pressed || disabled) && { opacity: 0.4 }]}
+      style={({ pressed }) => [styles.btn, pressed && !disabled && { backgroundColor: pressedBg(colors.field), ...pressedScale }, disabled && { opacity: 0.4 }]}
     >
       <Text style={font(700, 22)}>{label}</Text>
     </Pressable>

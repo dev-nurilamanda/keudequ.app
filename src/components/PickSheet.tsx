@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, font, radius, type } from '../theme';
+import { colors, font, pressedBg, pressedScale, radius, type } from '../theme';
 import { useKeyboardOpen } from '../lib/useKeyboardOpen';
 import { RoundButton } from './RoundButton';
 
@@ -83,7 +83,7 @@ export function PickSheet({ title, options, value, onPick, onClose, addPlacehold
                 onPress={add}
                 accessibilityRole="button"
                 accessibilityLabel={`Tambah ${addPlaceholder?.toLowerCase() ?? ''}`}
-                style={({ pressed }) => [styles.addButton, pressed && { opacity: 0.75 }]}
+                style={({ pressed }) => [styles.addButton, pressed && { backgroundColor: pressedBg(colors.ink), ...pressedScale }]}
               >
                 <Ionicons name="add" size={26} color="#FFFFFF" />
               </Pressable>

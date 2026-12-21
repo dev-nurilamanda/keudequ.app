@@ -1,3 +1,4 @@
+import { dayKey } from './day';
 import {
   collection,
   deleteDoc,
@@ -44,11 +45,7 @@ import {
 type Batch = ReturnType<typeof writeBatch>;
 
 const rand = () => Math.random().toString(36).slice(2, 8);
-const dayOf = (ms: number) => {
-  const d = new Date(ms);
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-};
+const dayOf = (ms: number) => dayKey(new Date(ms));
 
 function toWallet(id: string, d: Record<string, unknown>, pending: boolean): Wallet {
   return {
@@ -389,5 +386,26 @@ export function useExpenseJournal(bizId: string, enabled: boolean) {
       (e) => setError(e.message),
     );
   }, [bizId, enabled]);
+  return { journals: rows, error };
+}
+
+/**
+ * Semua jurnal sejak `fromMs` (ID jurnal = waktu → rentang documentId, indeks bawaan).
+ * Untuk rekap Laporan: pengeluaran hari itu + mutasi sesudah tutup buku (saldo akhir hari).
+ */
+export function useJournalSince(bizId: string, fromMs: number | null) {
+  const [rows, setRows] = useState<Journal[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    setRows(null);
+    setError(null);
+    if (fromMs === null) return;
+    return onSnapshot(
+      query(collection(getFirestore(), `businesses/${bizId}/journal`), where(documentId(), '>=', journalId(fromMs, '')), orderBy(documentId())),
+      { includeMetadataChanges: true },
+      (snap) => setRows(snap.docs.map((d) => toJournal(d.id, d.data(), d.metadata.hasPendingWrites))),
+      (e) => setError(e.message),
+    );
+  }, [bizId, fromMs]);
   return { journals: rows, error };
 }

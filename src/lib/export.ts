@@ -5,6 +5,7 @@
  * jadi file berpemisah koma akan terbaca satu kolom panjang. Google Sheets mengenali ; otomatis.
  * Diawali BOM UTF-8 supaya huruf seperti "×" dan "é" tidak rusak di Excel.
  */
+import { CLOSE_HOUR, dayKey } from './day.ts';
 import { paymentLabel, type Sale } from './ledger.ts';
 import type { Product, ProductType } from './products';
 
@@ -21,18 +22,18 @@ export const PERIOD_LABEL: Record<Period, string> = {
 
 /** Rentang waktu [from, to) dalam milidetik; `to` kosong = sampai sekarang. */
 export function periodRange(p: Period, now = new Date()): { from: number; to?: number } {
-  const y = now.getFullYear();
-  const m = now.getMonth();
-  if (p === 'thisMonth') return { from: new Date(y, m, 1).getTime() };
-  if (p === 'lastMonth') return { from: new Date(y, m - 1, 1).getTime(), to: new Date(y, m, 1).getTime() };
+  // Bulan mengikuti hari usaha: dimulai tgl 1 pukul 04.00 (src/lib/day.ts).
+  const [y, m] = dayKey(now).split('-').map(Number);
+  const start = (mm: number) => new Date(y, mm - 1, 1, CLOSE_HOUR).getTime();
+  if (p === 'thisMonth') return { from: start(m) };
+  if (p === 'lastMonth') return { from: start(m - 1), to: start(m) };
   return { from: 0 };
 }
 
 /** Bagian nama file: 2026-12, 2026-11, atau "semua". */
 export function periodSlug(p: Period, now = new Date()) {
   if (p === 'all') return 'semua';
-  const d = new Date(periodRange(p, now).from);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  return dayKey(new Date(periodRange(p, now).from)).slice(0, 7);
 }
 
 /** Satu sel CSV: dikutip bila mengandung pemisah, kutip, atau baris baru. */
@@ -49,10 +50,6 @@ const csv = (header: string[], rows: (string | number | undefined | null)[][]) =
   BOM + [header.join(SEP), ...rows.map(row)].join('\r\n') + '\r\n';
 
 const p2 = (n: number) => String(n).padStart(2, '0');
-const date = (ms: number) => {
-  const d = new Date(ms);
-  return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
-};
 const time = (ms: number) => {
   const d = new Date(ms);
   return `${p2(d.getHours())}:${p2(d.getMinutes())}`;
@@ -90,7 +87,7 @@ export function salesCsv(sales: Sale[]) {
       s.items.map((i) => {
         const hasCost = i.cost !== undefined;
         return [
-          date(s.clientCreatedAt),
+          s.day || dayKey(new Date(s.clientCreatedAt)), // tanggal = hari usaha
           time(s.clientCreatedAt),
           s.id.slice(0, 8),
           s.voided ? 'Batal' : 'Sah',

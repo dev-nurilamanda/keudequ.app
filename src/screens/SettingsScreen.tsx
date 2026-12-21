@@ -16,12 +16,16 @@ import { formatNumber, formatRupiah } from '../lib/format';
 import { accountTitle } from '../lib/profile';
 import { RESET_OPTIONS, resetPlan, resetSummary, type ResetMode } from '../lib/reset';
 import { fetchResetData, runReset } from '../lib/resetStore';
-import { summarize, type PaymentAccount, type Sale } from '../lib/ledger';
+import { summarize, type Sale } from '../lib/ledger';
+import type { Wallet } from '../lib/wallets';
+import { displayVersion } from '../lib/buildInfo';
+import { BUILD } from '../lib/currentBuild';
 import type { SyncStatus } from '../lib/sync';
 import { useTabActive } from '../navigation/tabActive';
 import { colors, font, type } from '../theme';
 import { ProfileSheet } from './ProfileSheet';
 import { DiscountSheet } from './DiscountSheet';
+import { AboutPage } from './AboutPage';
 import { ExportSheet } from './ExportSheet';
 import { ReportsScreen } from './ReportsScreen';
 import { TariffSheet } from './TariffSheet';
@@ -29,10 +33,9 @@ import { TariffSheet } from './TariffSheet';
 type Props = {
   user: User;
   business: Business;
-  buildLabel: string;
   sync: SyncStatus;
   todaySales: Sale[] | null;
-  reportAccounts: PaymentAccount[];
+  wallets: Wallet[] | null;
   /** Ketuk baris hari di Laporan → tab Penjualan pada hari itu. */
   onOpenDay: (day: string) => void;
 };
@@ -47,9 +50,9 @@ const SYNC_TEXT: Record<SyncStatus['state'], string> = {
  * Tab "Lainnya" (dulu Pengaturan): akun paling atas (judul bagian = nama pemilik), lalu Catatan usaha
  * (Laporan), Pengaturan, Data. Akun, Laporan & Data dibuka sebagai halaman sendiri; Pengeluaran jadi tab (Nuril 21 Des).
  */
-export function SettingsScreen({ user, business, buildLabel, sync, todaySales, reportAccounts, onOpenDay }: Props) {
+export function SettingsScreen({ user, business, sync, todaySales, wallets, onOpenDay }: Props) {
   const [open, setOpen] = useState<'export' | 'tariff' | 'discount' | null>(null);
-  const [page, setPage] = useState<'account' | 'reports' | 'data' | null>(null);
+  const [page, setPage] = useState<'account' | 'reports' | 'data' | 'about' | null>(null);
   const isOwner = business.members[user.uid] === 'owner';
   const t = business.adminTariff;
   const pending = sync.state === 'pending' ? sync.count : 0;
@@ -80,6 +83,9 @@ export function SettingsScreen({ user, business, buildLabel, sync, todaySales, r
   if (page === 'account') {
     return <AccountPage user={user} business={business} isOwner={isOwner} title={title} onSignOut={confirmSignOut} onBack={() => setPage(null)} />;
   }
+  if (page === 'about') {
+    return <AboutPage build={BUILD} onBack={() => setPage(null)} />;
+  }
   if (page === 'data') {
     return <DataPage business={business} isOwner={isOwner} sync={sync} onBack={() => setPage(null)} />;
   }
@@ -88,7 +94,7 @@ export function SettingsScreen({ user, business, buildLabel, sync, todaySales, r
       <ReportsScreen
         bizId={business.id}
         todaySales={todaySales}
-        accounts={reportAccounts}
+        wallets={wallets}
         sync={sync}
         onOpenDay={onOpenDay}
         onBack={() => setPage(null)}
@@ -160,7 +166,10 @@ export function SettingsScreen({ user, business, buildLabel, sync, todaySales, r
           <SettingsRow icon="download-outline" title="Ekspor data" value="CSV" onPress={() => setOpen('export')} />
         </Card>
 
-        <Text style={[type.tiny, styles.center]}>{buildLabel}</Text>
+        <Text style={[type.section, styles.sectionTitle]}>Aplikasi</Text>
+        <Card>
+          <SettingsRow icon="information-circle-outline" title="Tentang aplikasi" value={`v${displayVersion(BUILD)}`} onPress={() => setPage('about')} />
+        </Card>
       </ScrollView>
 
       <ExportSheet visible={open === 'export'} business={business} onClose={() => setOpen(null)} />

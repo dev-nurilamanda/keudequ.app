@@ -18,7 +18,7 @@ import { recordSale } from '../lib/sales';
 import { DEFAULT_CATEGORIES } from '../lib/categories';
 import { pickSections, usedCategories } from '../lib/search';
 import type { AdminTariff, TrxKind } from '../lib/transfer';
-import { colors, font, radius, type } from '../theme';
+import { colors, font, pressedBg, pressedScale, radius, type } from '../theme';
 import { CheckoutPanel } from './CheckoutPanel';
 import { ItemPanel } from './ItemPanel';
 import { ProductFormModal } from './ProductFormModal';
@@ -244,7 +244,7 @@ function TrxButton({ icon, label, onPress }: { icon: 'arrow-up' | 'arrow-down'; 
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      style={({ pressed }) => [styles.trxButton, pressed && { opacity: 0.75 }]}
+      style={({ pressed }) => [styles.trxButton, pressed && { backgroundColor: pressedBg(colors.card), ...pressedScale }]}
     >
       <Ionicons name={icon} size={19} color={colors.ink} />
       <Text style={font(700, 14.5)}>{label}</Text>
