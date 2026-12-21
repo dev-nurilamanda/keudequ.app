@@ -215,7 +215,7 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
             onPress={() => setPicking(true)}
             accessibilityRole="button"
             accessibilityLabel={transfer ? 'Pilih tujuan' : 'Pilih asal uang'}
-            style={({ pressed }) => [styles.platformRow, pressed && { backgroundColor: colors.field }]}
+            style={({ pressed }) => [styles.platformRow, pressed && { backgroundColor: colors.pressed }]}
           >
             <Text style={font(600, 15)}>{transfer ? 'Tujuan' : 'Dari'}</Text>
             <Text

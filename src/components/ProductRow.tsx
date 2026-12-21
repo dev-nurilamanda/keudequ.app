@@ -28,7 +28,7 @@ export function ProductRow({
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      style={({ pressed }) => [styles.row, !first && styles.border, pressed && { backgroundColor: colors.field }]}
+      style={({ pressed }) => [styles.row, !first && styles.border, pressed && { backgroundColor: colors.pressed }]}
     >
       <View style={styles.flex}>
         {/* Nama panjang ("Paket data Telkomsel Combo Sakti 14GB 30 hari") boleh 2 baris, tidak terpotong. */}

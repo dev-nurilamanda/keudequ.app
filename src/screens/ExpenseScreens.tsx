@@ -146,7 +146,7 @@ export function ExpensePage({
                         <Pressable
                           onPress={() => setDetail(r)}
                           accessibilityRole="button"
-                          style={({ pressed }) => [styles.row, r.voided && styles.voided, pressed && { backgroundColor: colors.field }]}
+                          style={({ pressed }) => [styles.row, r.voided && styles.voided, pressed && { backgroundColor: colors.pressed }]}
                         >
                           <View style={styles.icon}>
                             <Ionicons name={iconOf(r.typeId)} size={18} color={colors.ink} />

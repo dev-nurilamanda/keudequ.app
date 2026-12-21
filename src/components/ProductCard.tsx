@@ -33,7 +33,7 @@ export function ProductCard({ product, first, dim, onPress }: { product: Product
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={spoken}
-      style={({ pressed }) => [styles.card, !first && styles.border, pressed && { backgroundColor: colors.field }]}
+      style={({ pressed }) => [styles.card, !first && styles.border, pressed && { backgroundColor: colors.pressed }]}
     >
       <View style={[styles.inner, dim && styles.dim]}>
         <Text style={font(600, 15)}>{product.name}</Text>

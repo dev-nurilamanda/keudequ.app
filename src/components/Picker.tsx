@@ -15,7 +15,7 @@ export const PickerRow = forwardRef<ViewHandle, { label: string; value: string; 
         onPress={onPress}
         accessibilityRole="button"
         accessibilityLabel={`${label}, ${value || 'belum dipilih'}`}
-        style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.field }]}
+        style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.pressed }]}
       >
         <Text style={[font(500, 16), styles.label]}>{label}</Text>
         <Text style={font(700, 16, value ? colors.ink : colors.muted)} numberOfLines={1}>

@@ -94,7 +94,7 @@ export function CheckoutPanel({ cart, accounts, balanceOf, discounts, onEditLine
               onPress={() => onEditLine(l.productId)}
               accessibilityRole="button"
               accessibilityHint="Ubah jumlah atau harga"
-              style={({ pressed }) => [styles.line, pressed && { backgroundColor: colors.field }]}
+              style={({ pressed }) => [styles.line, pressed && { backgroundColor: colors.pressed }]}
             >
               <View style={styles.flex}>
                 <Text style={font(600, 14)} numberOfLines={1}>

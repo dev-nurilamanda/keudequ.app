@@ -113,7 +113,7 @@ const styles = StyleSheet.create({
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   pill: { height: 42, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, borderRadius: 21, backgroundColor: colors.field, maxWidth: '100%' },
   pillOn: { backgroundColor: colors.ink },
-  pillPressed: { backgroundColor: '#E2E6E9' },
+  pillPressed: { backgroundColor: colors.pressed },
   addRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   addInput: { flex: 1, height: 52, borderRadius: 26, backgroundColor: colors.card, paddingHorizontal: 18, paddingVertical: 0 },
   addButton: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center' },

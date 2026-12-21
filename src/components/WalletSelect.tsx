@@ -78,7 +78,7 @@ export function WalletSelect({ label, wallets, value, onChange, placeholder = 'P
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, minHeight: 64, paddingVertical: 10 },
   value: { flex: 1, alignItems: 'flex-end' },
-  pressed: { backgroundColor: colors.field },
+  pressed: { backgroundColor: colors.pressed },
   list: { backgroundColor: colors.field, marginHorizontal: 12, marginBottom: 12, borderRadius: 20, overflow: 'hidden' },
   item: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, minHeight: 56 },
   flex: { flex: 1 },

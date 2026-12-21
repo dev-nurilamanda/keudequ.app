@@ -231,7 +231,7 @@ export function WalletsScreen({ bizId, uid, isOwner, wallets, error, sync }: Pro
                     onPress={() => setOwnerOpen(true)}
                     accessibilityRole="button"
                     accessibilityLabel={`Uang pemilik, diambil bulan ini ${formatNumber(ownerNow?.drawn ?? 0)}`}
-                    style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.field }]}
+                    style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.pressed }]}
                   >
                     <View style={styles.icon}>
                       <Ionicons name="person-outline" size={19} color={colors.ink} />
@@ -275,7 +275,7 @@ function WalletRow({ wallet: w, onPress, dim }: { wallet: Wallet; onPress: () =>
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${w.name}, saldo ${formatNumber(w.balance)}, ${sub}`}
-      style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.field }, dim && { opacity: 0.55 }]}
+      style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.pressed }, dim && { opacity: 0.55 }]}
     >
       <View style={styles.icon}>
         <Ionicons name={KIND_ICON[w.kind]} size={19} color={colors.ink} />

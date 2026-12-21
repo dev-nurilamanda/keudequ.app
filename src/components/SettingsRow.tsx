@@ -25,7 +25,7 @@ export function SettingsRow({
       disabled={!onPress}
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={value ? `${title}, ${value}` : title}
-      style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.field }]}
+      style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.pressed }]}
     >
       <View style={styles.icon}>
         <Ionicons name={icon} size={18} color={colors.ink} />

@@ -93,7 +93,7 @@ export function PlatformSelect({ label, kind, value, onChange }: Props) {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, minHeight: 56 },
   value: { flex: 1, textAlign: 'right' },
-  pressed: { backgroundColor: colors.field },
+  pressed: { backgroundColor: colors.pressed },
   list: { backgroundColor: colors.field, marginHorizontal: 12, marginBottom: 12, borderRadius: 20, overflow: 'hidden' },
   search: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, height: 48 },
   searchInput: { flex: 1, paddingVertical: 0 },

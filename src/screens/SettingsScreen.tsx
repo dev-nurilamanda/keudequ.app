@@ -111,7 +111,7 @@ export function SettingsScreen({ user, business, sync, todaySales, wallets, onOp
             onPress={() => setPage('account')}
             accessibilityRole="button"
             accessibilityLabel={`Akun ${title}`}
-            style={({ pressed }) => [styles.profile, pressed && { backgroundColor: colors.field }]}
+            style={({ pressed }) => [styles.profile, pressed && { backgroundColor: colors.pressed }]}
           >
             <Avatar name={title} photoURL={user.photoURL} size={48} />
             <View style={styles.flex}>
@@ -218,7 +218,7 @@ function AccountPage({
             disabled={!isOwner}
             accessibilityRole={isOwner ? 'button' : undefined}
             accessibilityLabel="Profil usaha"
-            style={({ pressed }) => pressed && { backgroundColor: colors.field }}
+            style={({ pressed }) => pressed && { backgroundColor: colors.pressed }}
           >
             <View style={styles.profileHead}>
               <Text style={[font(700, 13, colors.profit), styles.flex]}>Profil usaha</Text>

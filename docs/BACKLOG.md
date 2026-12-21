@@ -640,3 +640,11 @@ tepat di tengah animasi.
 - Investasi khusus RILCELL — tunggu rekap harian berjalan sebulan.
 - Buku pribadi Nuril di Google Sheet; "Investasi ke RILCELL" = Tambah modal, "Pemasukan dari RILCELL" = Ambil pribadi;
   direkonsiliasi tiap akhir bulan dengan Dompet → Uang pemilik.
+
+## Temuan Nuril 21 Des, build #64 (video 42424): baris & kartu masih hilang saat ditahan
+- Sebab: warna tekan baris memakai `colors.field` (#F1F3F4), sama persis dengan `colors.background`.
+  Perbaikan di build #64 hanya menyentuh tombol; baris dan kartu terlewat padahal sudah terlihat di video 42355.
+- Perbaikan: satu token `colors.pressed` untuk semua baris, kartu, dan item daftar.
+- [ ] Given tab Lainnya, Produk, Dompet, Pengeluaran, When baris/kartu ditahan, Then berubah abu lebih gelap dari latar,
+  bentuk kartu dan lingkaran ikon tetap terlihat.
+- Dijaga `tests/theme.test.mjs`: gagal bila gaya tekan memakai warna latar atau opacity.

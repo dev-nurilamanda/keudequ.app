@@ -14,6 +14,7 @@ export const colors = {
   heroMuted: '#C3CAD0', // label di kartu hitam
   line: '#E6E9EB', // garis pemisah baris
   field: '#F1F3F4', // latar input di dalam kartu putih
+  pressed: '#E1E5E8', // baris & kartu saat ditekan: wajib beda dari background, card, field, line
   mint: '#3DDC97', // tombol utama, angka untung di kartu hitam
   profit: '#0B7A4B', // untung, judul bagian, toast
   loss: '#B3261E', // rugi, error, batal
@@ -24,11 +25,13 @@ export const colors = {
 /**
  * Warna saat ditekan (Nuril, video 42355): tombol TIDAK dibuat transparan — latar abu tembus
  * dan tombol terlihat luntur. Gantinya warna sedikit lebih gelap + mengecil 3%.
+ * Baris & kartu (video 42424) memakai colors.pressed; dulu colors.field, yang sama persis dengan
+ * warna latar sehingga kartu seperti hilang. Dijaga tests/theme.test.mjs.
  */
 const PRESSED: Record<string, string> = {
   [colors.mint]: '#2FC584',
-  [colors.card]: '#E6E9EB',
-  [colors.field]: '#E1E5E8',
+  [colors.card]: colors.pressed,
+  [colors.field]: colors.pressed,
   [colors.ink]: '#2A3038',
 };
 export const pressedBg = (bg: string) => PRESSED[bg] ?? bg;

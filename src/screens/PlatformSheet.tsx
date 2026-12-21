@@ -118,5 +118,5 @@ const styles = StyleSheet.create({
   sectionTitle: { paddingHorizontal: 16 },
   card: { backgroundColor: colors.card, borderRadius: radius.card, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, minHeight: 54 },
-  pressed: { backgroundColor: colors.field },
+  pressed: { backgroundColor: colors.pressed },
 });

@@ -321,7 +321,7 @@ const styles = StyleSheet.create({
   group: { paddingHorizontal: 16, paddingTop: 12, letterSpacing: 0.4 },
   flex: { flex: 1 },
   right: { alignItems: 'flex-end' },
-  pressed: { backgroundColor: colors.field },
+  pressed: { backgroundColor: colors.pressed },
   loading: { padding: 16 },
   note: { paddingHorizontal: 16 },
   link: { flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-start', paddingHorizontal: 16, paddingVertical: 4 },

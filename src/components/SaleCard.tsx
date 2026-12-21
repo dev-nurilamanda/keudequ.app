@@ -5,7 +5,6 @@ import { formatTime } from '../lib/reports';
 import { colors, font } from '../theme';
 
 const CARD = '#F1F3F4';
-const PRESSED = '#E7EBED';
 const RULE = 'rgba(16,20,24,0.10)';
 
 /**
@@ -46,7 +45,7 @@ export function SaleCard({ sale, onPress }: { sale: Sale; onPress: () => void })
         onPress={onPress}
         accessibilityRole="button"
         accessibilityLabel={`${title}, ${formatTime(sale.clientCreatedAt)}, ${debt ? 'Utang' : method}${pending}, ${trx ? 'admin' : 'jual'} ${formatNumber(sale.total)}, ${loss ? 'rugi' : 'untung'} ${formatNumber(Math.abs(sale.profit))}`}
-        style={({ pressed }) => [styles.card, pressed && { backgroundColor: PRESSED }]}
+        style={({ pressed }) => [styles.card, pressed && { backgroundColor: colors.pressed }]}
       >
         <Text style={[font(600, 15, ink), strike]} numberOfLines={2}>
           {title}
