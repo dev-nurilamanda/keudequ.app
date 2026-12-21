@@ -3,6 +3,18 @@
 Prioritas: **P1** rusak/salah/wajib · **P2** alur inti · **P3** fitur · **P4** poles tampilan.
 Setiap laporan bug menyertakan label build dari tab Pengaturan, mis. `v1.0.0 (build 16) · b638f7c`.
 
+## Prinsip tetap: anggaran ketukan alur penjualan (keputusan Nuril, 21 Des)
+
+> Pelajaran dari Private POS: alur berbelit lahir dari "satu ketukan lagi masih aman" yang diulang terus.
+
+Mencatat **satu penjualan tunai** dihitung dari tab Penjualan sampai tersimpan (mengetik pencarian tidak dihitung).
+
+- **Target 3 ketukan · batas toleransi 4 · 5 atau lebih DITOLAK.**
+- Kondisi 21 Des (`5e72376`): **4 ketukan**: Catat penjualan → ketuk produk → Bayar → Simpan.
+- Setiap usulan fitur (dari Nuril, Claude, atau Copilot) yang menyentuh alur penjualan wajib menyebut
+  jumlah ketukan sebelum dan sesudah. Fitur yang menambah ketukan baru boleh masuk hanya jika ada
+  ketukan lain yang dihapus.
+
 ## Syarat sebelum Play Store (P1, semuanya wajib)
 
 > Kebijakan privasi hanya boleh menjanjikan apa yang aplikasi SUDAH lakukan.
@@ -585,3 +597,12 @@ tepat di tengah animasi.
 - Perbaikan: tab yang pernah dibuka tetap ter-mount dan hanya digeser (posisi dihitung di UI thread dari shared value);
   Catat transaksi jadi lapisan di atas tab (tidak membongkar tab); tombol kembali HP hanya ditanggapi tab yang terlihat.
 - Given rekaman layar pindah tab berikutnya, Then tidak ada frame beku di tengah slide setelah kunjungan pertama tiap tab.
+
+## Catatan batasan yang disengaja (diputuskan Nuril, 21 Des — tidak diperbaiki)
+- `saleLines` (src/lib/wallets.ts): satu penjualan memotong paling banyak 3 dompet modal (2 jika ada diskon);
+  sumber ke-4 dst. digabung ke akun stok, karena jurnal maksimal 6 baris (rules menolak lebih). Total modal
+  dan keseimbangan jurnal tetap benar, hanya saldo dompet sumber ke-4 dst. tidak terpotong.
+  Aman karena penjualan multi-sumber tidak pernah terjadi (Nuril mengendalikan pengisian). Usulan "perbaikan"
+  Copilot ditolak: bisa membuat 7 baris dan ditolak server.
+- Catatan Pindah saldo: catatan yang persis berbunyi "Biaya admin <angka>" tidak ditampilkan
+  (dianggap catatan lama buatan sistem).
