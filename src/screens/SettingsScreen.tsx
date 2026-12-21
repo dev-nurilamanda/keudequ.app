@@ -18,6 +18,7 @@ import { RESET_OPTIONS, resetPlan, resetSummary, type ResetMode } from '../lib/r
 import { fetchResetData, runReset } from '../lib/resetStore';
 import { summarize, type PaymentAccount, type Sale } from '../lib/ledger';
 import type { SyncStatus } from '../lib/sync';
+import { useTabActive } from '../navigation/tabActive';
 import { colors, font, type } from '../theme';
 import { ProfileSheet } from './ProfileSheet';
 import { DiscountSheet } from './DiscountSheet';
@@ -55,15 +56,17 @@ export function SettingsScreen({ user, business, buildLabel, sync, todaySales, r
   const profit = todaySales ? summarize(todaySales).profit : null;
   const title = isOwner ? accountTitle(business.ownerProfile, user.displayName) : (user.displayName ?? 'Akun');
 
+  const tabActive = useTabActive();
   // Tombol kembali HP: tutup halaman Akun / Laporan / Data dulu, bukan keluar aplikasi.
+  // Hanya bila tab ini yang terlihat (tab lain tetap ter-mount di belakang).
   useEffect(() => {
-    if (!page) return;
+    if (!tabActive || !page) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       setPage(null);
       return true;
     });
     return () => sub.remove();
-  }, [page]);
+  }, [page, tabActive]);
 
   const confirmSignOut = () => {
     // Data yang belum terkirim tetap aman di HP, tapi pengguna perlu tahu.

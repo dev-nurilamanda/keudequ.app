@@ -1,7 +1,7 @@
 import type { User } from '@react-native-firebase/auth';
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
-import Animated, { Easing, ReduceMotion, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { TabBar } from '../components/TabBar';
 import type { Business } from '../lib/business';
 import { cartCount, cartReducer } from '../lib/cart';
@@ -19,6 +19,7 @@ import { SalesScreen } from '../screens/SalesScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import { WalletsScreen } from '../screens/WalletsScreen';
 import { colors } from '../theme';
+import { TabActive } from './tabActive';
 
 type Tab = 'sales' | 'products' | 'wallets' | 'expenses' | 'settings';
 const TAB_ORDER: Tab[] = ['sales', 'products', 'wallets', 'expenses', 'settings'];
@@ -40,32 +41,32 @@ const SLIDE = {
  */
 export function MainTabs({ user, business, buildLabel }: { user: User; business: Business; buildLabel: string }) {
   const [tab, setTab] = useState<Tab>('sales');
-  const [dir, setDir] = useState(1);
-  // Tab yang sedang keluar selama animasi; null = tidak ada animasi.
-  const [leaving, setLeaving] = useState<Tab | null>(null);
+  // Tab yang pernah dibuka tetap ter-mount (hanya digeser): pindah tab tidak membangun layar dari nol,
+  // jadi slide tidak tersendat di tengah (video 42330: satu frame beku di tengah slide).
+  const [visited, setVisited] = useState<Tab[]>(['sales']);
   const { width } = useWindowDimensions();
+  // Posisi semua tab dihitung di UI thread dari nilai-nilai ini saja (tanpa state React).
   const progress = useSharedValue(1);
+  const fromIdx = useSharedValue(0);
+  const toIdx = useSharedValue(0);
+  const dir = useSharedValue(1);
   const [run, setRun] = useState(0);
   const go = (t: Tab) => {
     if (t === tab) return;
-    progress.value = 0; // sebelum render: layar baru mulai di luar layar, tidak berkedip di tengah
-    setDir(Math.sign(TAB_ORDER.indexOf(t) - TAB_ORDER.indexOf(tab)));
-    setLeaving(tab);
+    const a = TAB_ORDER.indexOf(tab);
+    const b = TAB_ORDER.indexOf(t);
+    fromIdx.value = a;
+    toIdx.value = b;
+    dir.value = Math.sign(b - a);
+    progress.value = 0; // layar tujuan menunggu di luar layar sampai animasi mulai
+    setVisited((v) => (v.includes(t) ? v : [...v, t]));
     setTab(t);
     setRun((n) => n + 1);
   };
+  // Mulai setelah render (layar tujuan pasti sudah ada, termasuk saat pertama kali dibuka).
   useEffect(() => {
-    if (!run) return;
-    progress.value = withTiming(1, SLIDE, (done) => {
-      if (done) runOnJS(setLeaving)(null);
-    });
+    if (run) progress.value = withTiming(1, SLIDE);
   }, [run, progress]);
-  const inStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: dir * width * (1 - progress.value) }],
-  }));
-  const outStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: -dir * width * progress.value }],
-  }));
   const [picking, setPicking] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [toast, setToast] = useState('');
@@ -84,7 +85,7 @@ export function MainTabs({ user, business, buildLabel }: { user: User; business:
   const sync = useSyncStatus(business.id);
   const { wallets, empty: noWallets, error: walletError } = useWallets(business.id);
   const isOwner = business.members[user.uid] === 'owner';
-  const expenses = useExpenseJournal(business.id, tab === 'expenses');
+  const expenses = useExpenseJournal(business.id, visited.includes('expenses'));
 
   // Pertama kali: Laci tunai + akun pembayaran lama menjadi dompet (hanya pemilik, sekali).
   const seeded = useRef(false);
@@ -182,40 +183,22 @@ export function MainTabs({ user, business, buildLabel }: { user: User; business:
       />
     );
 
-  if (picking) {
-    return (
-      <PickProductScreen
-        bizId={business.id}
-        uid={user.uid}
-        products={products}
-        accounts={payAccounts}
-        wallets={wallets}
-        tariff={business.adminTariff}
-        discounts={business.discounts}
-        cart={cart}
-        dispatch={dispatch}
-        onBack={closePick}
-        onSaved={(msg) => {
-          setPicking(false);
-          go('sales');
-          setDay(today); // penjualan baru selalu tercatat hari ini
-          say(msg);
-        }}
-      />
-    );
-  }
-
   return (
     <View style={styles.root}>
       <View style={styles.stage}>
-        {(leaving ? [leaving, tab] : [tab]).map((t) => (
-          <Animated.View
+        {visited.map((t) => (
+          <TabPage
             key={t}
-            style={[styles.page, leaving && (t === tab ? inStyle : outStyle)]}
-            pointerEvents={t === tab ? 'auto' : 'none'}
+            index={TAB_ORDER.indexOf(t)}
+            active={t === tab}
+            width={width}
+            progress={progress}
+            fromIdx={fromIdx}
+            toIdx={toIdx}
+            dir={dir}
           >
             {renderTab(t)}
-          </Animated.View>
+          </TabPage>
         ))}
       </View>
       <TabBar<Tab>
@@ -266,7 +249,68 @@ export function MainTabs({ user, business, buildLabel }: { user: User; business:
           say(msg);
         }}
       />
+      {/* Catat transaksi menutupi tab (bukan menggantikannya), supaya tab tidak dibangun ulang sesudahnya. */}
+      {picking ? (
+        <View style={StyleSheet.absoluteFill}>
+          <PickProductScreen
+            bizId={business.id}
+            uid={user.uid}
+            products={products}
+            accounts={payAccounts}
+            wallets={wallets}
+            tariff={business.adminTariff}
+            discounts={business.discounts}
+            cart={cart}
+            dispatch={dispatch}
+            onBack={closePick}
+            onSaved={(msg) => {
+              setPicking(false);
+              go('sales');
+              setDay(today); // penjualan baru selalu tercatat hari ini
+              say(msg);
+            }}
+          />
+        </View>
+      ) : null}
     </View>
+  );
+}
+
+/** Satu tab: posisinya dihitung di UI thread. Tab yang tidak terlibat menunggu di luar layar. */
+function TabPage({
+  index,
+  active,
+  width,
+  progress,
+  fromIdx,
+  toIdx,
+  dir,
+  children,
+}: {
+  index: number;
+  active: boolean;
+  width: number;
+  progress: SharedValue<number>;
+  fromIdx: SharedValue<number>;
+  toIdx: SharedValue<number>;
+  dir: SharedValue<number>;
+  children: ReactNode;
+}) {
+  const style = useAnimatedStyle(() => {
+    const p = progress.value;
+    let x = 2 * width;
+    if (index === toIdx.value) x = dir.value * width * (1 - p);
+    else if (index === fromIdx.value && p < 1) x = -dir.value * width * p;
+    return { transform: [{ translateX: x }] };
+  });
+  return (
+    <Animated.View
+      style={[styles.page, style]}
+      pointerEvents={active ? 'auto' : 'none'}
+      importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}
+    >
+      <TabActive.Provider value={active}>{children}</TabActive.Provider>
+    </Animated.View>
   );
 }
 

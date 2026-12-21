@@ -577,3 +577,11 @@ Draf: draf-navbar-transisi.mp4 (pilihan X).
   ke kiri sebaliknya. Kedua layar tetap ter-mount selama animasi, animasi di UI thread. "Kurangi animasi" dihormati.
 - Ikon Pengeluaran: tas belanja (bag-handle), juga di tombol "Catat pengeluaran".
 - Belum teruji di HP: kehalusan slide penuh di Xiaomi Nuril — cek semua tab (terutama Dompet & Lainnya).
+
+## Video 42330 — slide antar tab masih "lag" (perbaikan, menunggu bukti video berikutnya)
+Analisis 386 frame: arah & durasi slide benar, tapi hampir setiap perpindahan punya 1 frame beku di tengah slide
+(mis. posisi 65% → 36% → 36% → 9%), lalu melompat. Dugaan: layar tujuan dibangun dari nol + data datang
+tepat di tengah animasi.
+- Perbaikan: tab yang pernah dibuka tetap ter-mount dan hanya digeser (posisi dihitung di UI thread dari shared value);
+  Catat transaksi jadi lapisan di atas tab (tidak membongkar tab); tombol kembali HP hanya ditanggapi tab yang terlihat.
+- Given rekaman layar pindah tab berikutnya, Then tidak ada frame beku di tengah slide setelah kunjungan pertama tiap tab.

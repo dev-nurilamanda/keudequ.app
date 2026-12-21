@@ -25,6 +25,7 @@ import {
   type Journal,
   type Wallet,
 } from '../lib/wallets';
+import { useTabActive } from '../navigation/tabActive';
 import { colors, font, radius, type } from '../theme';
 import { KIND_ICON, MoveSheet, OpeningSheet, OwnerMoneySheet, WalletFormSheet } from './WalletSheets';
 
@@ -64,16 +65,18 @@ export function WalletsScreen({ bizId, uid, isOwner, wallets, error, sync }: Pro
     if (gone) setOpenId(null);
   }, [gone]);
 
+  const tabActive = useTabActive();
   // Tombol kembali HP: tutup mutasi / Uang pemilik dulu, bukan keluar aplikasi.
+  // Hanya bila tab ini yang terlihat (tab lain tetap ter-mount di belakang).
   useEffect(() => {
-    if (!openId && !ownerOpen) return;
+    if (!tabActive || (!openId && !ownerOpen)) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       setOpenId(null);
       setOwnerOpen(false);
       return true;
     });
     return () => sub.remove();
-  }, [openId, ownerOpen]);
+  }, [openId, ownerOpen, tabActive]);
 
   const done = (msg: string) => {
     setSheet(null);
