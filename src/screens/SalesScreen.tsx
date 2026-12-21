@@ -74,7 +74,7 @@ export function SalesScreen({ day, today, onChangeDay, sales, error, sync, cartC
           <View style={styles.heroGrid}>
             <Stat label="Pendapatan" value={sum.revenue} />
             <Stat label="Modal" value={sum.cost} />
-            <Stat label="Masih utang" value={sum.debt} />
+            <Stat label="Bon" value={sum.debt} />
           </View>
         </View>
       </View>

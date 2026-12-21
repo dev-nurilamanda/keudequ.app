@@ -9,17 +9,20 @@ import { Screen } from '../components/Screen';
 import { SyncBadge } from '../components/SyncBadge';
 import { CLOSE_HOUR, dayKey, dayRange, shiftDay } from '../lib/day';
 import { formatNumber, formatRupiah } from '../lib/format';
-import { countText, summarize, type Sale } from '../lib/ledger';
-import { balancesAt, buildRecap, expenseOn, recapTsv } from '../lib/recap';
+import { openBons, type Bon } from '../lib/bon';
+import { countText, saleTitle, summarize, type Sale } from '../lib/ledger';
+import { balancesAt, buildRecap, isDigipos, isWekios, recapTsv, type RecapWallet } from '../lib/recap';
 import { formatDay, formatShortDay, useDailySummaries, windowStart } from '../lib/reports';
-import { useDaySales } from '../lib/sales';
+import { useDaySales, useDebtSales } from '../lib/sales';
 import type { SyncStatus } from '../lib/sync';
-import { useJournalSince } from '../lib/walletStore';
-import { KIND_LABEL, type Wallet, type WalletKind } from '../lib/wallets';
+import { useJournalSince, useSettlements } from '../lib/walletStore';
+import { CASH_WALLET, type Wallet } from '../lib/wallets';
 import { colors, font, radius, type } from '../theme';
+import { CountSheet, SettleSheet } from './ReportSheets';
 
 type Props = {
   bizId: string;
+  uid: string;
   todaySales: Sale[] | null;
   wallets: Wallet[] | null;
   sync: SyncStatus;
@@ -34,9 +37,9 @@ const hh = (h: number) => `${pad(h)}.00`;
 
 /**
  * Laporan = rekap tutup kios (Nuril 21 Des, draf rekap.png): satu hari usaha (04.00–03.59),
- * hasil hari itu, posisi uang per dompet saat tutup, lalu "Salin rekap" → satu baris Google Sheet.
+ * hasil hari itu, bon, hitung fisik laci, posisi uang saat tutup, lalu "Salin rekap" → Google Sheet.
  */
-export function ReportsScreen({ bizId, todaySales, wallets, sync, onOpenDay, onBack }: Props) {
+export function ReportsScreen({ bizId, uid, todaySales, wallets, sync, onOpenDay, onBack }: Props) {
   const today = dayKey();
   const [day, setDay] = useState(today);
   const isToday = day === today;
@@ -49,19 +52,29 @@ export function ReportsScreen({ bizId, todaySales, wallets, sync, onOpenDay, onB
 
   const sum = summarize(sales ?? []);
   const ready = sales !== null && journals !== null && wallets !== null;
-  const recap = ready ? buildRecap(day, sum, expenseOn(journals, day), balancesAt(wallets, journals, to)) : null;
+  const recap = ready ? buildRecap(day, sales, journals, balancesAt(wallets, journals, to)) : null;
+  const opened = wallets?.find((w) => w.id === CASH_WALLET)?.opened === true;
+  // Hari lama tidak bisa dihitung lagi bila laci sudah dihitung sesudahnya: saldo yang sudah cocok akan rusak.
+  const countedLater = (journals ?? []).some((j) => j.at >= to && j.meta?.act === 'count');
+  const canCount = opened && !countedLater;
+
+  const debts = useDebtSales(bizId);
+  const settlements = useSettlements(bizId);
+  const bonError = debts.error ?? settlements.error;
+  const bons = debts.sales && settlements.journals ? openBons(debts.sales, settlements.journals) : null;
+  const [counting, setCounting] = useState(false);
+  const [paying, setPaying] = useState<Bon | null>(null);
 
   // Tanda "disalin" milik hari yang disalin; pindah hari → tanda hilang sendiri.
-  const [copiedAt, setCopiedAt] = useState<{ what: 'row' | 'header'; day: string } | null>(null);
-  const copied = copiedAt?.day === day ? copiedAt.what : null;
+  const [copiedDay, setCopiedDay] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
-  const copy = async (withHeader: boolean) => {
-    if (!recap) return;
-    await Clipboard.setStringAsync(recapTsv(recap, withHeader));
-    setCopiedAt({ what: withHeader ? 'header' : 'row', day });
+  const copy = async () => {
+    if (!recap?.counted) return;
+    await Clipboard.setStringAsync(recapTsv(recap));
+    setCopiedDay(day);
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => setCopiedAt(null), 2500);
+    timer.current = setTimeout(() => setCopiedDay(null), 2500);
   };
 
   return (
@@ -114,13 +127,21 @@ export function ReportsScreen({ bizId, todaySales, wallets, sync, onOpenDay, onB
             <ActivityIndicator style={styles.loading} color={colors.ink} />
           ) : (
             <>
-              <Row label="Pendapatan" sub={countText(sum.count, (sales ?? []).filter((s) => s.voided).length)} value={formatNumber(recap.revenue)} />
+              <Row label="Penjualan produk" value={formatNumber(recap.productRevenue)} />
+              <Divider />
+              <Row label="Pendapatan jasa" sub="Admin transfer + tarik tunai" value={formatNumber(recap.serviceRevenue)} />
+              <Divider />
+              <Row label="Total pendapatan" sub={countText(sum.count, (sales ?? []).filter((s) => s.voided).length)} value={formatNumber(recap.revenue)} bold />
               <Divider />
               <Row label="HPP (modal terjual)" value={minus(recap.cost)} />
               <Divider />
-              <Row label="Untung kotor" value={formatNumber(recap.grossProfit)} bold />
+              <Row
+                label="Pengeluaran"
+                sub={recap.bankFee ? `Termasuk biaya bank transfer ${formatNumber(recap.bankFee)}` : undefined}
+                value={minus(recap.expense)}
+              />
               <Divider />
-              <Row label="Pengeluaran" value={minus(recap.expense)} />
+              <Row label="Selisih laci" sub={recap.counted ? undefined : 'Laci belum dihitung'} value={signed(recap.drawerDiff)} />
               <Divider />
               <Row
                 label="Untung bersih"
@@ -131,9 +152,6 @@ export function ReportsScreen({ bizId, todaySales, wallets, sync, onOpenDay, onB
             </>
           )}
         </Card>
-        {recap?.debt ? (
-          <Text style={[type.caption, styles.note]}>Masih utang {isToday ? 'hari ini' : 'hari itu'}: {formatNumber(recap.debt)} (sudah termasuk pendapatan, belum jadi uang)</Text>
-        ) : null}
         {sum.count ? (
           <Pressable onPress={() => onOpenDay(day)} hitSlop={6} accessibilityRole="button" style={styles.link}>
             <Text style={font(600, 13.5, colors.profit)}>Lihat transaksi {isToday ? 'hari ini' : 'hari itu'}</Text>
@@ -141,60 +159,160 @@ export function ReportsScreen({ bizId, todaySales, wallets, sync, onOpenDay, onB
           </Pressable>
         ) : null}
 
+        <Text style={[type.section, styles.sectionTitle]}>Bon pelanggan (piutang)</Text>
+        <Card>
+          {bonError ? (
+            <Text style={[font(600, 13, colors.loss), styles.row]}>Bon gagal dimuat: {bonError}</Text>
+          ) : !bons ? (
+            <ActivityIndicator style={styles.loading} color={colors.ink} />
+          ) : (
+            <>
+              <Row
+                label="Belum dibayar"
+                sub={recap?.saleDebt ? `Bon baru ${isToday ? 'hari ini' : 'hari itu'} ${formatNumber(recap.saleDebt)}` : undefined}
+                value={formatNumber(bons.reduce((a, b) => a + b.remaining, 0))}
+                bold
+              />
+              {bons.map((b) => (
+                <View key={b.sale.id}>
+                  <Divider />
+                  <Pressable
+                    onPress={() => setPaying(b)}
+                    accessibilityRole="button"
+                    accessibilityHint="Catat pelunasan bon ini"
+                    style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+                  >
+                    <View style={styles.flex}>
+                      <Text style={font(600, 14.5)} numberOfLines={1}>{b.sale.debtor || 'Tanpa nama'}</Text>
+                      <Text style={type.tiny} numberOfLines={1}>{formatShortDay(b.sale.day)} · {saleTitle(b.sale.items)}</Text>
+                    </View>
+                    <Text style={font(600, 14.5)}>{formatNumber(b.remaining)}</Text>
+                    <Ionicons name="chevron-forward" size={16} color={colors.muted} />
+                  </Pressable>
+                </View>
+              ))}
+            </>
+          )}
+        </Card>
+
         <View style={styles.sectionRow}>
           <InfoLabel
-            label={isToday ? 'Posisi uang sekarang' : 'Posisi uang saat tutup'}
+            label="Uang di laci"
             style={type.section}
-            info={`Saldo tiap dompet pada akhir hari usaha (${pad(CLOSE_HOUR - 1)}.59), dihitung dari catatan. Hitung laci, cocokkan, dan catat kulakan dulu sebelum menyalin rekap.`}
+            info="Hitung uang di laci saat tutup, lalu isi di sini. Selisihnya ikut mengubah untung bersih, dan saldo laci disamakan dengan hitunganmu supaya besok mulai dari angka yang benar."
           />
         </View>
         <Card>
           {!recap ? (
             <ActivityIndicator style={styles.loading} color={colors.ink} />
-          ) : recap.wallets.length === 0 ? (
-            <Text style={[type.caption, styles.row]}>Belum ada dompet aktif.</Text>
           ) : (
             <>
-              {recap.wallets.map((w, i) => {
-                const head = i === 0 || recap.wallets[i - 1].kind !== w.kind;
-                return (
-                  <View key={w.id}>
-                    {head ? <Text style={[font(600, 11.5, colors.muted), styles.group]}>{GROUP[w.kind]}</Text> : null}
-                    <Row label={w.name} value={formatNumber(w.balance)} tight />
-                  </View>
-                );
-              })}
+              <Row label="Laci menurut catatan" value={formatNumber(recap.drawerBook)} />
               <Divider />
-              <Row label="Total kas" value={formatNumber(recap.totalCash)} bold />
+              <Row label="Laci hitung fisik" value={recap.counted ? formatNumber(recap.drawerCount) : 'Belum dihitung'} />
+              <Divider />
+              <Row
+                label="Selisih"
+                value={recap.counted ? signed(recap.drawerDiff) : '—'}
+                bold
+                color={recap.drawerDiff < 0 ? colors.loss : undefined}
+              />
+            </>
+          )}
+        </Card>
+        {recap && !canCount ? (
+          <Text style={[type.caption, styles.note]}>
+            {opened
+              ? 'Laci sudah dihitung pada hari sesudahnya, jadi hari ini tidak bisa dihitung lagi.'
+              : 'Isi saldo awal Laci tunai dulu di tab Dompet.'}
+          </Text>
+        ) : (
+          <PillButton
+            title={recap?.counted ? 'Hitung ulang laci' : 'Isi hitungan laci'}
+            variant="secondary"
+            onPress={() => setCounting(true)}
+            disabled={!recap}
+          />
+        )}
+
+        <View style={styles.sectionRow}>
+          <InfoLabel
+            label={isToday ? 'Posisi uang sekarang' : 'Posisi uang saat tutup'}
+            style={type.section}
+            info={`Saldo tiap dompet pada akhir hari usaha (${pad(CLOSE_HOUR - 1)}.59), dihitung dari catatan. Deposit server tidak ikut Total uang karena hanya bisa dipakai untuk jualan pulsa.`}
+          />
+        </View>
+        <Card>
+          {!recap ? (
+            <ActivityIndicator style={styles.loading} color={colors.ink} />
+          ) : (
+            <>
+              {recap.wallets.filter((w) => w.kind !== 'server').map((w) => (
+                <Row key={w.id} label={w.name} value={formatNumber(w.balance)} tight />
+              ))}
+              <Divider />
+              <Row
+                label="Total uang (laci + bank)"
+                sub={recap.wallets.some((w) => w.kind === 'ewallet') ? 'Termasuk e-wallet' : undefined}
+                value={formatNumber(recap.totalMoney)}
+                bold
+              />
+              <Divider />
+              <Text style={[font(600, 11.5, colors.muted), styles.group]}>DEPOSIT SERVER</Text>
+              <Deposits wallets={recap.wallets} />
             </>
           )}
         </Card>
 
         <PillButton
-          title={copied === 'row' ? 'Rekap disalin ✓' : 'Salin rekap untuk Google Sheet'}
-          onPress={() => copy(false)}
-          disabled={!recap}
+          title={copiedDay === day ? 'Rekap disalin ✓' : 'Salin rekap untuk Google Sheet'}
+          onPress={copy}
+          disabled={!recap?.counted}
           style={styles.copy}
         />
-        <Pressable onPress={() => copy(true)} disabled={!recap} hitSlop={6} accessibilityRole="button" style={styles.copyHeader}>
-          <Text style={font(600, 13, colors.muted)}>
-            {copied === 'header' ? 'Disalin bersama judul kolom ✓' : 'Pertama kali? Salin bersama judul kolom'}
-          </Text>
-        </Pressable>
+        {recap && !recap.counted ? <Text style={[type.caption, styles.center]}>Isi hitungan laci dulu supaya rekapnya lengkap.</Text> : null}
+        {recap?.uncovered.length ? (
+          <Text style={[font(600, 13, colors.loss), styles.note]}>Tidak ada kolomnya di Sheet: {recap.uncovered.join(', ')}</Text>
+        ) : null}
 
         <History days={days} error={error} today={today} selected={day} todaySales={todaySales} onPick={setDay} />
       </ScrollView>
+      {recap ? (
+        <CountSheet
+          visible={counting}
+          bizId={bizId}
+          uid={uid}
+          book={recap.drawerBook}
+          current={recap.drawerCount}
+          at={isToday ? undefined : to - 1}
+          onClose={() => setCounting(false)}
+        />
+      ) : null}
+      <SettleSheet bon={paying} bizId={bizId} uid={uid} wallets={wallets ?? []} onClose={() => setPaying(null)} />
     </Screen>
   );
 }
 
-const GROUP: Record<WalletKind, string> = {
-  cash: 'LACI',
-  server: 'SERVER',
-  ewallet: KIND_LABEL.ewallet.toUpperCase(),
-  bank: 'BANK',
-};
+/** WeKios & Digipos selalu tampil; yang dompetnya belum ada disebut, bukan ditulis Rp0. */
+function Deposits({ wallets }: { wallets: RecapWallet[] }) {
+  const servers = wallets.filter((w) => w.kind === 'server');
+  const missing = [
+    ...(servers.some((w) => isWekios(w.name)) ? [] : ['WeKios']),
+    ...(servers.some((w) => isDigipos(w.name)) ? [] : ['Digipos']),
+  ];
+  return (
+    <>
+      {servers.map((w) => (
+        <Row key={w.id} label={w.name} value={formatNumber(w.balance)} tight />
+      ))}
+      {missing.map((name) => (
+        <Row key={name} label={name} sub="Buat dompet Server di tab Dompet" value="Belum ada" tight />
+      ))}
+    </>
+  );
+}
 
+const signed = (n: number) => (n > 0 ? `+${formatNumber(n)}` : formatNumber(n));
 const minus = (n: number) => (n ? `−${formatNumber(n)}` : '0');
 
 function Row({ label, sub, value, bold, color, tight }: { label: string; sub?: string; value: string; bold?: boolean; color?: string; tight?: boolean }) {
@@ -326,5 +444,4 @@ const styles = StyleSheet.create({
   note: { paddingHorizontal: 16 },
   link: { flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-start', paddingHorizontal: 16, paddingVertical: 4 },
   copy: { marginTop: 12 },
-  copyHeader: { alignSelf: 'center', paddingVertical: 6 },
 });

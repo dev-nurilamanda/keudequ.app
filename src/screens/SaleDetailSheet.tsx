@@ -5,7 +5,9 @@ import { PillButton } from '../components/PillButton';
 import { formatRupiah } from '../lib/format';
 import { paymentLabel, saleCost, saleTitle, type Sale } from '../lib/ledger';
 import { formatDay, formatTime } from '../lib/reports';
+import { settledFor } from '../lib/bon';
 import { setSaleVoided } from '../lib/sales';
+import { unsettleBon, useSettlements } from '../lib/walletStore';
 import { colors, font } from '../theme';
 
 type Props = {
@@ -19,11 +21,15 @@ type Props = {
 
 /** Detail transaksi + Batalkan / Pulihkan (ADR-008). */
 export function SaleDetailSheet({ bizId, uid, sale, productExists, onClose, onDone }: Props) {
+  const debt = sale?.paymentMethod === 'debt';
+  const { journals: settlements, error: settleError } = useSettlements(bizId, debt);
   if (!sale) return <BottomSheet visible={false} title="" onClose={onClose}>{null}</BottomSheet>;
 
   const cost = saleCost(sale);
   const title = saleTitle(sale.items);
   const sources = [...new Set(sale.items.map((i) => i.source).filter(Boolean))].join(', ');
+
+  const settled = debt && settlements ? settledFor(settlements, sale.id) : 0;
 
   const t = sale.trx;
   const info: [string, string][] = t
@@ -49,6 +55,9 @@ export function SaleDetailSheet({ bizId, uid, sale, productExists, onClose, onDo
       : [['Harga jual', formatRupiah(sale.total)] as [string, string]]),
     [sale.profit < 0 ? 'Rugi' : 'Untung', formatRupiah(Math.abs(sale.profit))],
     ['Cara bayar', paymentLabel(sale)],
+    ...(debt && settlements && !sale.voided
+      ? [(settled >= sale.total ? ['Bon', 'Lunas'] : ['Sisa bon', formatRupiah(sale.total - settled)]) as [string, string]]
+      : []),
     ...(sale.paymentMethod === 'cash' && sale.change > 0
       ? ([
           ['Uang diterima', formatRupiah(sale.paid)],
@@ -66,6 +75,25 @@ export function SaleDetailSheet({ bizId, uid, sale, productExists, onClose, onDo
       onDone(`${title} ${sale.voided ? 'dipulihkan' : 'dibatalkan'}`);
     };
     if (sale.voided) return run();
+    // Bon yang sudah menerima uang tidak boleh langsung dibatalkan: uangnya akan tertinggal tanpa asal.
+    if (debt && !settlements) return Alert.alert('Tunggu sebentar', settleError ?? 'Data pelunasan bon belum dimuat.');
+    if (settled > 0) {
+      return Alert.alert(
+        'Batalkan pelunasannya dulu',
+        `Bon ini sudah menerima ${formatRupiah(settled)}. Pelunasan dibatalkan dulu, baru transaksinya.`,
+        [
+          { text: 'Jangan', style: 'cancel' },
+          {
+            text: 'Batalkan pelunasan',
+            style: 'destructive',
+            onPress: () =>
+              unsettleBon(bizId, uid, sale.id, settlements ?? [], `${sale.debtor ?? ''} · ${title}`).catch((e: Error) =>
+                Alert.alert('Server menolak perubahan', e.message),
+              ),
+          },
+        ],
+      );
+    }
     Alert.alert(
       'Batalkan transaksi ini?',
       t ? 'Saldo dompet dan hitungan hari itu dikembalikan. Bisa dipulihkan lagi.' : 'Stok dan hitungan hari itu dikembalikan. Bisa dipulihkan lagi.',

@@ -19,8 +19,10 @@ import {
 import { useEffect, useState } from 'react';
 import { EXPENSE_KINDS, expenseLines, unexpenseLines, type ExpenseType } from './expenses';
 import type { PaymentAccount } from './ledger';
+import { unsettleLines } from './bon';
 import {
   CASH_WALLET,
+  countLines,
   isBalanced,
   journalId,
   moveLines,
@@ -28,6 +30,7 @@ import {
   OWNER_KINDS,
   ownerLines,
   opensOnOwnerMoney,
+  settleLines,
   type OwnerMode,
   walletDeltas,
   type Journal,
@@ -267,6 +270,49 @@ export function moveBalance(bizId: string, uid: string, from: Wallet, to: Wallet
     meta: { from: from.name, to: to.name },
   });
   return batch.commit();
+}
+
+/** Terima pelunasan bon (boleh sebagian): Dompet (D) / Piutang (K). Bukan pendapatan. */
+export function settleBon(bizId: string, uid: string, saleId: string, wallet: Wallet, amount: number, note: string) {
+  const batch = writeBatch(getFirestore());
+  addJournal(batch, bizId, uid, { kind: 'move', note, lines: settleLines(wallet.id, amount), ref: saleId, meta: { act: 'settle', to: wallet.name } });
+  return batch.commit();
+}
+
+/** Batalkan semua pelunasan satu bon (salah catat): jurnal balik, catatan lama tetap ada. */
+export function unsettleBon(bizId: string, uid: string, saleId: string, journals: Journal[], note: string) {
+  const batch = writeBatch(getFirestore());
+  addJournal(batch, bizId, uid, { kind: 'move', note, lines: unsettleLines(journals, saleId), ref: saleId, meta: { act: 'unsettle' } });
+  return batch.commit();
+}
+
+/**
+ * Simpan hitungan fisik laci. `diff` = fisik − saldo laci sekarang di catatan hari itu.
+ * `at` = akhir hari usaha bila yang dihitung hari sebelumnya.
+ */
+export function countDrawer(bizId: string, uid: string, counted: number, diff: number, at?: number) {
+  const batch = writeBatch(getFirestore());
+  addJournal(batch, bizId, uid, { kind: 'move', note: 'Hitung fisik laci', lines: countLines(diff), meta: { act: 'count', counted }, at });
+  return batch.commit();
+}
+
+/** Semua jurnal pelunasan bon (indeks bawaan). `enabled` false = tidak mendengarkan. */
+export function useSettlements(bizId: string, enabled = true) {
+  const [rows, setRows] = useState<Journal[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!enabled) return;
+    return onSnapshot(
+      query(collection(getFirestore(), `businesses/${bizId}/journal`), where('meta.act', 'in', ['settle', 'unsettle'])),
+      { includeMetadataChanges: true },
+      (snap) => {
+        setError(null);
+        setRows(snap.docs.map((d) => toJournal(d.id, d.data(), d.metadata.hasPendingWrites)));
+      },
+      (e) => setError(e.message),
+    );
+  }, [bizId, enabled]);
+  return { journals: rows, error };
 }
 
 function toJournal(id: string, d: Record<string, unknown>, pending: boolean): Journal {

@@ -34,6 +34,11 @@ export type Wallet = {
 };
 
 export type JournalKind = 'opening' | 'sale' | 'void' | 'unvoid' | 'move' | 'capital' | 'drawing' | 'expense' | 'unexpense';
+/**
+ * Mutasi khusus di jurnal `move` (hanya pemilik, dijaga rules):
+ *   settle/unsettle = pelunasan bon & pembatalannya (ref = penjualan), count = hitung fisik laci.
+ */
+export type MoveAct = 'settle' | 'unsettle' | 'count';
 export type Line = { acc: string; amt: number };
 
 export type Journal = {
@@ -46,7 +51,7 @@ export type Journal = {
   lines: Line[];
   wallets: string[];
   /** Nama dompet asal/tujuan saat pindah saldo (nama boleh diganti kemudian, jurnal tidak). */
-  meta?: { from?: string; to?: string; trx?: 'transfer' | 'withdraw'; cat?: string };
+  meta?: { from?: string; to?: string; trx?: 'transfer' | 'withdraw'; cat?: string; act?: MoveAct; counted?: number };
   /** UID pencatat. */
   by?: string;
   pending?: boolean;
@@ -139,6 +144,20 @@ export function moveLines(from: string, to: string, amount: number, fee = 0): Li
     { acc: wacc(from), amt: -(amount + fee) },
   ]);
 }
+
+/** Pelunasan bon: Dompet (D) / Piutang (K). BUKAN pendapatan: sudah dihitung saat bon dibuat. */
+export const settleLines = (walletId: string, amount: number): Line[] =>
+  amount > 0 ? [{ acc: wacc(walletId), amt: amount }, { acc: 'receivable', amt: -amount }] : [];
+
+/**
+ * Hitung fisik laci: saldo laci disamakan dengan hasil hitungan, selisihnya ke akun `cashdiff`.
+ * Tanpa penyesuaian ini, kurang Rp5.000 hari ini akan terhitung lagi besok.
+ * Selisih 0 tetap dijurnal (baris 0) sebagai bukti laci sudah dihitung.
+ */
+export const countLines = (diff: number): Line[] => [
+  { acc: wacc(CASH_WALLET), amt: diff },
+  { acc: 'cashdiff', amt: diff ? -diff : 0 },
+];
 
 type SaleForJournal = {
   /** Yang dibayar pelanggan (bersih, sesudah diskon). */
@@ -244,6 +263,9 @@ export function describe(j: Journal, walletId: string, amount: number): { title:
     case 'opening':
       return { title: 'Saldo awal', sub: 'Modal masuk, bukan pendapatan' };
     case 'move': {
+      if (j.meta?.act === 'settle') return { title: 'Pelunasan bon', sub: j.note };
+      if (j.meta?.act === 'unsettle') return { title: 'Pelunasan bon dibatalkan', sub: j.note };
+      if (j.meta?.act === 'count') return { title: amount < 0 ? 'Laci kurang saat dihitung' : 'Laci lebih saat dihitung', sub: 'Disamakan dengan hitungan fisik' };
       // Catatan pemilik (Nuril 21 Des) menggantikan "Pindah saldo"; catatan otomatis lama "Biaya admin N" diabaikan.
       const note = /^Biaya admin \d+$/.test(j.note) ? '' : j.note.trim();
       const fee = amount < 0 && j.lines.some((l) => l.acc === 'fee');

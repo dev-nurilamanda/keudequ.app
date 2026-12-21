@@ -92,6 +92,7 @@ export function SettingsScreen({ user, business, sync, todaySales, wallets, onOp
   if (page === 'reports') {
     return (
       <ReportsScreen
+        uid={user.uid}
         bizId={business.id}
         todaySales={todaySales}
         wallets={wallets}

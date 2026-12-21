@@ -648,3 +648,16 @@ tepat di tengah animasi.
 - [ ] Given tab Lainnya, Produk, Dompet, Pengeluaran, When baris/kartu ditahan, Then berubah abu lebih gelap dari latar,
   bentuk kartu dan lingkaran ikon tetap terlihat.
 - Dijaga `tests/theme.test.mjs`: gagal bila gaya tekan memakai warna latar atau opacity.
+
+## Laporan & Salin rekap baru — permintaan Nuril 21 Des
+- **Bug diperbaiki**: biaya admin Pindah saldo (akun `fee`) tidak ikut Pengeluaran di Laporan; tes lama memakai nama akun yang salah.
+- **Untung bersih** = penjualan produk + admin jasa − HPP − pengeluaran + selisih laci. Nominal transfer/tarik tunai bukan pendapatan.
+- **Biaya bank** transfer = angka yang tercatat di tiap transaksi (bukan angka tetap), masuk Pengeluaran.
+- **Pelunasan bon**: jurnal `move` + `meta.act` settle/unsettle, `ref` = penjualan. Boleh sebagian. Hanya pemilik (rules tidak berubah).
+  - Given bon 12.000 (modal 10.500), When dilunasi 5.000 lalu 7.000, Then uang +12.000, untung tetap 1.500, bon hilang dari daftar.
+  - Given bon sudah menerima uang, When Batalkan transaksi, Then diminta membatalkan pelunasannya dulu.
+- **Hitung fisik laci**: jurnal `move` + `meta.act` count, lawan akun `cashdiff`; saldo laci disamakan dengan hitungan.
+  - Given catatan 1.012.000, When fisik 1.007.000, Then selisih −5.000, untung turun 5.000, besok mulai dari 1.007.000 tanpa terpotong lagi.
+  - Hari lama tidak bisa dihitung bila laci sudah dihitung sesudahnya.
+- **Salin rekap**: selalu 2 baris, 20 kolom (`COLUMNS` di `src/lib/recap.ts`, urutan jangan diubah); terkunci sampai laci dihitung.
+- Kartu Penjualan: "Masih utang" menjadi "Bon" (angkanya bon hari itu, sudah dilunasi atau belum).

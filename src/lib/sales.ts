@@ -359,3 +359,23 @@ export function useDaySales(bizId: string, day: string | null, max = 500) {
   }, [bizId, day, max]);
   return { sales, error };
 }
+
+/** Semua penjualan bon (utang), kapan pun dibuat: untuk daftar piutang. Hanya filter cara bayar (indeks bawaan). */
+export function useDebtSales(bizId: string) {
+  const [sales, setSales] = useState<Sale[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(
+    () =>
+      onSnapshot(
+        query(collection(getFirestore(), `businesses/${bizId}/sales`), where('paymentMethod', '==', 'debt')),
+        { includeMetadataChanges: true },
+        (snap) => {
+          setError(null);
+          setSales(snap.docs.map((d) => toSale(d.id, d.data(), d.metadata.hasPendingWrites)));
+        },
+        (e) => setError(e.message),
+      ),
+    [bizId],
+  );
+  return { sales, error };
+}
