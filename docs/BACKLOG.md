@@ -676,3 +676,9 @@ tepat di tengah animasi.
 - Laporan dan kolom HPP_…/Saldo_… di rekap sekarang mengikuti dompet yang dibuat pemilik. Tidak ada dompet = tidak ada baris/kolom.
 - `HPP_Fisik` menjadi `HPP_Lainnya` (juga berisi modal digital yang dompetnya belum ada). Pilihan sumber modal bawaan tinggal "Grosir".
 - Membuat dompet baru menambah kolom: Sheet lama perlu disisipi kolom yang sama. Judul selalu ikut tersalin.
+
+## Salin jurnal (keputusan Nuril 22 Des, menggantikan rekap satu baris)
+- Tombol di Laporan menyalin tabel Tanggal · Akun · Keterangan · Debit · Kredit, diringkas per akun dari jurnal asli (`journalSheet.ts`).
+- Tanpa judul: judul cukup sekali di Sheet. Tanggal = hari usaha. Kas & bank = perubahan hari itu, bukan saldo.
+- Pembatalan transaksi hari lama masuk ke hari pembatalannya, jadi baris lama di Sheet tidak perlu diubah.
+- Given jual tunai 100.000 modal 80.000, When salin, Then Kas D 100.000, Penjualan K 100.000, HPP D 80.000, dompet server K 80.000.

@@ -11,7 +11,8 @@ import { CLOSE_HOUR, dayKey, dayRange, shiftDay } from '../lib/day';
 import { formatNumber, formatRupiah } from '../lib/format';
 import { openBons, type Bon } from '../lib/bon';
 import { countText, saleTitle, summarize, type Sale } from '../lib/ledger';
-import { balancesAt, buildRecap, recapTsv } from '../lib/recap';
+import { journalRows, journalTsv, withoutJournal } from '../lib/journalSheet';
+import { balancesAt, buildRecap } from '../lib/recap';
 import { formatDay, formatShortDay, useDailySummaries, windowStart } from '../lib/reports';
 import { useDaySales, useDebtSales } from '../lib/sales';
 import type { SyncStatus } from '../lib/sync';
@@ -37,7 +38,7 @@ const hh = (h: number) => `${pad(h)}.00`;
 
 /**
  * Laporan = rekap tutup kios (Nuril 21 Des, draf rekap.png): satu hari usaha (04.00–03.59),
- * hasil hari itu, bon, hitung fisik laci, posisi uang saat tutup, lalu "Salin rekap" → Google Sheet.
+ * hasil hari itu, bon, hitung fisik laci, posisi uang saat tutup, lalu "Salin jurnal" → Google Sheet.
  */
 export function ReportsScreen({ bizId, uid, todaySales, wallets, sync, onOpenDay, onBack }: Props) {
   const today = dayKey();
@@ -61,6 +62,11 @@ export function ReportsScreen({ bizId, uid, todaySales, wallets, sync, onOpenDay
   // Hitung tanpa mengintip (Nuril 22 Des): angka catatan laci baru tampil sesudah hitungan fisik disimpan.
   const hideDrawer = !!recap && !recap.counted && canCount;
 
+  // Hari yang tidak bisa dihitung lagi tetap boleh disalin: satu hari terlewat membuat saldo di Sheet tidak cocok.
+  const rows = ready ? journalRows(day, journals, wallets, sales) : [];
+  const canCopy = !!recap && !hideDrawer && rows.length > 0;
+  const missing = withoutJournal(sales ?? []);
+
   const debts = useDebtSales(bizId);
   const settlements = useSettlements(bizId);
   const bonError = debts.error ?? settlements.error;
@@ -73,8 +79,8 @@ export function ReportsScreen({ bizId, uid, todaySales, wallets, sync, onOpenDay
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   const copy = async () => {
-    if (!recap?.counted) return;
-    await Clipboard.setStringAsync(recapTsv(recap));
+    if (!canCopy) return;
+    await Clipboard.setStringAsync(journalTsv(day, rows));
     setCopiedDay(day);
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setCopiedDay(null), 2500);
@@ -274,12 +280,18 @@ export function ReportsScreen({ bizId, uid, todaySales, wallets, sync, onOpenDay
         </Card>
 
         <PillButton
-          title={copiedDay === day ? 'Rekap disalin ✓' : 'Salin rekap untuk Google Sheet'}
+          title={copiedDay === day ? 'Jurnal disalin ✓' : 'Salin jurnal untuk Google Sheet'}
           onPress={copy}
-          disabled={!recap?.counted}
+          disabled={!canCopy}
           style={styles.copy}
         />
-        {recap && !recap.counted ? <Text style={[type.caption, styles.center]}>Isi hitungan laci dulu supaya rekapnya lengkap.</Text> : null}
+        {recap && !canCopy ? (
+          <Text style={[type.caption, styles.center]}>{hideDrawer ? 'Isi hitungan laci dulu supaya jurnalnya lengkap.' : 'Belum ada catatan untuk disalin.'}</Text>
+        ) : null}
+        {missing ? (
+          <Text style={[font(600, 13, colors.loss), styles.note]}>{missing} transaksi tidak ikut tersalin karena dompet pembayarannya belum ada saat dicatat.</Text>
+        ) : null}
+
         <History days={days} error={error} today={today} selected={day} todaySales={todaySales} onPick={setDay} />
       </ScrollView>
       {recap ? (
