@@ -1,8 +1,8 @@
 import { settledIn } from './bon.ts';
 import type { Sale } from './ledger.ts';
-import { findPlatform } from './platforms.ts';
+import { findPlatform, platformKey } from './platforms.ts';
 import type { Journal, Wallet, WalletKind } from './wallets.ts';
-import { CASH_WALLET, walletDeltas } from './wallets.ts';
+import { CASH_WALLET, isSource, walletDeltas } from './wallets.ts';
 
 /**
  * Rekap tutup kios (format Nuril 21 Des): satu hari usaha → satu baris di Google Sheet.
@@ -16,7 +16,8 @@ import { CASH_WALLET, walletDeltas } from './wallets.ts';
 
 export const KIND_ORDER: WalletKind[] = ['cash', 'server', 'ewallet', 'bank'];
 
-export type RecapWallet = { id: string; name: string; kind: WalletKind; balance: number };
+/** `source` = modal barang yang terjual dipotong dari dompet ini. */
+export type RecapWallet = { id: string; name: string; kind: WalletKind; balance: number; source: boolean };
 
 /** Dompet aktif, diurutkan Laci → Server → E-wallet → Bank, lalu urutan di tab Dompet. */
 export function orderWallets<T extends Pick<Wallet, 'kind' | 'order' | 'active'>>(wallets: T[]): T[] {
@@ -35,7 +36,7 @@ export function balancesAt(wallets: Wallet[], journalsSince: Journal[], endMs: n
     if (j.at < endMs) continue;
     for (const [id, amt] of Object.entries(walletDeltas(j.lines))) after[id] = (after[id] ?? 0) + amt;
   }
-  return orderWallets(wallets).map((w) => ({ id: w.id, name: w.name, kind: w.kind, balance: w.balance - (after[w.id] ?? 0) }));
+  return orderWallets(wallets).map((w) => ({ id: w.id, name: w.name, kind: w.kind, balance: w.balance - (after[w.id] ?? 0), source: isSource(w) }));
 }
 
 /**
@@ -58,12 +59,6 @@ export function cashCountOn(journals: Journal[], day: string): { diff: number } 
   return { diff: counts.reduce((s, j) => s + (walletDeltas(j.lines)[CASH_WALLET] ?? 0), 0) };
 }
 
-const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
-const named = (name: string | undefined, key: string) => !!name && squash(name).includes(key);
-export const isWekios = (name?: string) => named(name, 'wekios');
-export const isDigipos = (name?: string) => named(name, 'digipos');
-const isBsi = (name: string) => findPlatform(name)?.short === 'BSI';
-
 export type Recap = {
   day: string;
   count: number;
@@ -76,10 +71,10 @@ export type Recap = {
   serviceRevenue: number;
   revenue: number;
   settled: number;
-  cogsWekios: number;
-  cogsDigipos: number;
-  /** Semua sumber selain WeKios & Digipos. */
-  cogsPhysical: number;
+  /** Modal terjual per dompet sumber (id dompet → rupiah). */
+  cogsBy: Record<string, number>;
+  /** Modal dari luar dompet: barang fisik, grosir, atau sumber yang dompetnya belum dibuat. */
+  cogsOther: number;
   cost: number;
   nominalTransfer: number;
   nominalWithdraw: number;
@@ -93,15 +88,8 @@ export type Recap = {
   drawerDiff: number;
   netProfit: number;
   wallets: RecapWallet[];
-  /** null = dompetnya belum dibuat (beda dengan saldo 0). */
-  bsi: number | null;
-  wekios: number | null;
-  digipos: number | null;
-  ewallet: number | null;
   /** Laci + bank + e-wallet. Deposit server tidak ikut. */
   totalMoney: number;
-  /** Dompet bersaldo yang tidak punya kolom di Sheet (bank selain BSI, server lain). */
-  uncovered: string[];
 };
 
 type RecapSale = Pick<Sale, 'items' | 'total' | 'paymentMethod' | 'voided' | 'trx'>;
@@ -117,17 +105,18 @@ export function buildRecap(day: string, sales: RecapSale[], journals: Journal[],
   const productRevenue = sum(products, (s) => s.total);
   const serviceRevenue = sum(services, (s) => s.total);
 
-  let cogsWekios = 0;
-  let cogsDigipos = 0;
-  let cogsPhysical = 0;
+  // Dompet sumber dikenali dari daftar dompet pemilik, bukan dari nama tertentu di kode.
+  const sourceId = new Map(wallets.filter((w) => w.source).map((w) => [platformKey(w.name), w.id]));
+  const cogsBy: Record<string, number> = {};
+  let cogsOther = 0;
   for (const s of products)
     for (const i of s.items) {
       const c = (i.cost ?? 0) * i.qty;
-      if (isWekios(i.source)) cogsWekios += c;
-      else if (isDigipos(i.source)) cogsDigipos += c;
-      else cogsPhysical += c;
+      const id = i.source ? sourceId.get(platformKey(i.source)) : undefined;
+      if (id) cogsBy[id] = (cogsBy[id] ?? 0) + c;
+      else cogsOther += c;
     }
-  const cost = cogsWekios + cogsDigipos + cogsPhysical;
+  const cost = Object.values(cogsBy).reduce((x, y) => x + y, cogsOther);
 
   const bankFee = sum(services, (s) => s.trx?.fee ?? 0);
   const expense = expenseOn(journals, day) + bankFee;
@@ -136,12 +125,8 @@ export function buildRecap(day: string, sales: RecapSale[], journals: Journal[],
   const count = cashCountOn(journals, day);
   const drawerDiff = count?.diff ?? 0;
   const bal = (f: (w: RecapWallet) => boolean) => sum(wallets.filter(f), (w) => w.balance);
-  const balOrNone = (f: (w: RecapWallet) => boolean) => (wallets.some(f) ? bal(f) : null);
   // Saldo laci sudah disesuaikan ke hitungan fisik; angka catatan = sebelum penyesuaian.
   const drawerCount = bal((w) => w.kind === 'cash');
-  const server = (w: RecapWallet) => w.kind === 'server';
-  const covered = (w: RecapWallet) =>
-    w.kind === 'cash' || w.kind === 'ewallet' || (w.kind === 'bank' ? isBsi(w.name) : isWekios(w.name) || isDigipos(w.name));
 
   return {
     day,
@@ -153,9 +138,8 @@ export function buildRecap(day: string, sales: RecapSale[], journals: Journal[],
     serviceRevenue,
     revenue: productRevenue + serviceRevenue,
     settled: sum(journals.filter((j) => j.day === day), settledIn),
-    cogsWekios,
-    cogsDigipos,
-    cogsPhysical,
+    cogsBy,
+    cogsOther,
     cost,
     nominalTransfer: nominal('transfer'),
     nominalWithdraw: nominal('withdraw'),
@@ -167,46 +151,46 @@ export function buildRecap(day: string, sales: RecapSale[], journals: Journal[],
     drawerDiff,
     netProfit: productRevenue + serviceRevenue - cost - expense + drawerDiff,
     wallets,
-    bsi: balOrNone((w) => w.kind === 'bank' && isBsi(w.name)),
-    wekios: balOrNone((w) => server(w) && isWekios(w.name)),
-    digipos: balOrNone((w) => server(w) && isDigipos(w.name)),
-    ewallet: balOrNone((w) => w.kind === 'ewallet'),
-    totalMoney: bal((w) => !server(w)),
-    uncovered: wallets.filter((w) => w.balance !== 0 && !covered(w)).map((w) => w.name),
+    totalMoney: bal((w) => w.kind !== 'server'),
   };
 }
 
 /** "2026-12-21" → "21/12/2026" (format tanggal Google Sheet berbahasa Indonesia). */
 const sheetDate = (day: string) => day.split('-').reverse().join('/');
 
-/** Dompet belum dibuat: ditulis jelas, bukan 0 (permintaan Nuril 22 Des). SUM di Sheet mengabaikan teks. */
-const saldo = (n: number | null) => n ?? 'BELUM_ADA';
+/** Nama dompet sebagai nama kolom: "Bank Syariah Indonesia (BSI)" → "BSI", "Agen Pulsa" → "Agen_Pulsa". */
+const colName = (name: string) => (findPlatform(name)?.short ?? name).trim().replace(/\s+/g, '_');
 
-/** Urutan kolom = urutan di Sheet Nuril. JANGAN diubah: baris lama di Sheet ikut bergeser. */
-const COLUMNS: [string, (r: Recap) => string | number][] = [
-  ['Tanggal', (r) => sheetDate(r.day)],
-  ['Penjualan_Tunai', (r) => r.saleCash],
-  ['Penjualan_Bank', (r) => r.saleBank],
-  ['Penjualan_Bon', (r) => r.saleDebt],
-  ['Pelunasan_Bon', (r) => r.settled],
-  ['HPP_WeKios', (r) => r.cogsWekios],
-  ['HPP_Digipos', (r) => r.cogsDigipos],
-  ['HPP_Fisik', (r) => r.cogsPhysical],
-  ['Admin_Jasa', (r) => r.serviceRevenue],
-  ['Nominal_Transfer', (r) => r.nominalTransfer],
-  ['Nominal_TarikTunai', (r) => r.nominalWithdraw],
-  ['Pengeluaran', (r) => r.expense],
-  ['Laci_Catatan', (r) => r.drawerBook],
-  ['Laci_Fisik', (r) => r.drawerCount],
-  ['Selisih', (r) => r.drawerDiff],
-  ['Saldo_BSI', (r) => saldo(r.bsi)],
-  ['Saldo_WeKios', (r) => saldo(r.wekios)],
-  ['Saldo_Digipos', (r) => saldo(r.digipos)],
-  ['Saldo_Ewallet', (r) => saldo(r.ewallet)],
-  ['Untung_Bersih', (r) => r.netProfit],
-];
+/** Urutan saldo di Sheet: bank, server, e-wallet (laci punya kolom sendiri). */
+const SHEET_KINDS: WalletKind[] = ['bank', 'server', 'ewallet'];
 
-export const RECAP_HEADER = COLUMNS.map(([name]) => name);
+/**
+ * Kolom rekap. Kolom HPP_… dan Saldo_… mengikuti dompet yang DIBUAT pemilik (Nuril 22 Des: nama WeKios &
+ * Digipos dulu terkunci di kode). Dompet yang tidak ada = tidak ada kolomnya.
+ */
+function columns(r: Recap): [string, string | number][] {
+  const inSheet = SHEET_KINDS.flatMap((k) => r.wallets.filter((w) => w.kind === k));
+  return [
+    ['Tanggal', sheetDate(r.day)],
+    ['Penjualan_Tunai', r.saleCash],
+    ['Penjualan_Bank', r.saleBank],
+    ['Penjualan_Bon', r.saleDebt],
+    ['Pelunasan_Bon', r.settled],
+    ...inSheet.filter((w) => w.source).map((w): [string, number] => [`HPP_${colName(w.name)}`, r.cogsBy[w.id] ?? 0]),
+    ['HPP_Lainnya', r.cogsOther],
+    ['Admin_Jasa', r.serviceRevenue],
+    ['Nominal_Transfer', r.nominalTransfer],
+    ['Nominal_TarikTunai', r.nominalWithdraw],
+    ['Pengeluaran', r.expense],
+    ['Laci_Catatan', r.drawerBook],
+    ['Laci_Fisik', r.drawerCount],
+    ['Selisih', r.drawerDiff],
+    ...inSheet.map((w): [string, number] => [`Saldo_${colName(w.name)}`, w.balance]),
+    ['Untung_Bersih', r.netProfit],
+  ];
+}
+
+export const recapHeader = (r: Recap) => columns(r).map(([name]) => name);
 
 /** Dua baris untuk ditempel ke Google Sheet: judul lalu data, dipisah TAB, angka polos. */
-export const recapTsv = (r: Recap) => [RECAP_HEADER, COLUMNS.map(([, f]) => String(f(r)))].map((row) => row.join('\t')).join('\n');
+export const recapTsv = (r: Recap) => [recapHeader(r), columns(r).map(([, v]) => String(v))].map((row) => row.join('\t')).join('\n');

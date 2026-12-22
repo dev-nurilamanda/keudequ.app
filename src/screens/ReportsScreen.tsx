@@ -11,7 +11,7 @@ import { CLOSE_HOUR, dayKey, dayRange, shiftDay } from '../lib/day';
 import { formatNumber, formatRupiah } from '../lib/format';
 import { openBons, type Bon } from '../lib/bon';
 import { countText, saleTitle, summarize, type Sale } from '../lib/ledger';
-import { balancesAt, buildRecap, isDigipos, isWekios, recapTsv, type RecapWallet } from '../lib/recap';
+import { balancesAt, buildRecap, recapTsv } from '../lib/recap';
 import { formatDay, formatShortDay, useDailySummaries, windowStart } from '../lib/reports';
 import { useDaySales, useDebtSales } from '../lib/sales';
 import type { SyncStatus } from '../lib/sync';
@@ -260,9 +260,15 @@ export function ReportsScreen({ bizId, uid, todaySales, wallets, sync, onOpenDay
                 value={hideDrawer ? '—' : formatNumber(recap.totalMoney)}
                 bold
               />
-              <Divider />
-              <Text style={[font(600, 11.5, colors.muted), styles.group]}>DEPOSIT SERVER</Text>
-              <Deposits wallets={recap.wallets} />
+              {recap.wallets.some((w) => w.kind === 'server') ? (
+                <>
+                  <Divider />
+                  <Text style={[font(600, 11.5, colors.muted), styles.group]}>DEPOSIT SERVER</Text>
+                  {recap.wallets.filter((w) => w.kind === 'server').map((w) => (
+                    <Row key={w.id} label={w.name} value={formatNumber(w.balance)} tight />
+                  ))}
+                </>
+              ) : null}
             </>
           )}
         </Card>
@@ -274,10 +280,6 @@ export function ReportsScreen({ bizId, uid, todaySales, wallets, sync, onOpenDay
           style={styles.copy}
         />
         {recap && !recap.counted ? <Text style={[type.caption, styles.center]}>Isi hitungan laci dulu supaya rekapnya lengkap.</Text> : null}
-        {recap?.uncovered.length ? (
-          <Text style={[font(600, 13, colors.loss), styles.note]}>Tidak ada kolomnya di Sheet: {recap.uncovered.join(', ')}</Text>
-        ) : null}
-
         <History days={days} error={error} today={today} selected={day} todaySales={todaySales} onPick={setDay} />
       </ScrollView>
       {recap ? (
@@ -293,25 +295,6 @@ export function ReportsScreen({ bizId, uid, todaySales, wallets, sync, onOpenDay
       ) : null}
       <SettleSheet bon={paying} bizId={bizId} uid={uid} wallets={wallets ?? []} onClose={() => setPaying(null)} />
     </Screen>
-  );
-}
-
-/** WeKios & Digipos selalu tampil; yang dompetnya belum ada disebut, bukan ditulis Rp0. */
-function Deposits({ wallets }: { wallets: RecapWallet[] }) {
-  const servers = wallets.filter((w) => w.kind === 'server');
-  const missing = [
-    ...(servers.some((w) => isWekios(w.name)) ? [] : ['WeKios']),
-    ...(servers.some((w) => isDigipos(w.name)) ? [] : ['Digipos']),
-  ];
-  return (
-    <>
-      {servers.map((w) => (
-        <Row key={w.id} label={w.name} value={formatNumber(w.balance)} tight />
-      ))}
-      {missing.map((name) => (
-        <Row key={name} label={name} sub="Buat dompet Server di tab Dompet" value="Belum ada" tight />
-      ))}
-    </>
   );
 }
 

@@ -23,7 +23,7 @@ test('provider yang sudah terisi tetap tampil walau kategori diganti (data tidak
 });
 
 test('pilihan: bawaan dulu, lalu yang dipakai urut abjad, tanpa duplikat beda huruf', () => {
-  assert.deepEqual(mergeOptions(DEFAULT_SOURCES, ['Toko Jaya', 'wekios', undefined, ' Agen Pulsa ', 'Toko Jaya']), [
+  assert.deepEqual(mergeOptions(['WeKios', 'Digipos', ...DEFAULT_SOURCES], ['Toko Jaya', 'wekios', undefined, ' Agen Pulsa ', 'Toko Jaya']), [
     'WeKios',
     'Digipos',
     'Grosir',

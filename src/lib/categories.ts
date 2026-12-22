@@ -35,8 +35,8 @@ export const TYPE_LABEL: Record<ProductType, string> = {
 /** Operator seluler umum di Indonesia; yang pernah dipakai ikut muncul. */
 export const DEFAULT_PROVIDERS = ['Telkomsel', 'Indosat', 'XL', 'Axis', 'Tri', 'Smartfren', 'by.U'] as const;
 
-/** Tempat membeli stok/saldo yang umum di konter; yang pernah dipakai ikut muncul. */
-export const DEFAULT_SOURCES = ['WeKios', 'Digipos', 'Grosir'] as const;
+/** Bukan dompet, jadi tetap ditawarkan. Aplikasi server tidak ditulis di sini: tiap pemilik memakai yang berbeda. */
+export const DEFAULT_SOURCES = ['Grosir'] as const;
 
 /**
  * Provider hanya relevan untuk pulsa & data (keputusan Nuril). Kategori diketik bebas,

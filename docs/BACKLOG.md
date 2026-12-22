@@ -667,6 +667,12 @@ tepat di tengah animasi.
   terlihat bulat karena ada Tambah modal 5.000 pukul 06.12.
 - **Penjualan digital tanpa dompet sumber**: dulu diam-diam masuk akun `stock`. Sekarang diperingatkan sebelum simpan (`uncutSources`), boleh "Tetap simpan".
   - Given produk Digipos dan dompet Digipos belum ada, When Simpan, Then muncul "Modal tidak memotong saldo".
-- **BELUM_ADA** di kolom saldo rekap bila dompet belum dibuat; dompet kosong tetap 0.
+- ~~BELUM_ADA~~ dibatalkan hari itu juga, lihat bawah.
 - **Hitung laci tanpa mengintip**: catatan, saldo laci, dan total disembunyikan di Laporan sampai hitungan fisik disimpan.
   - Given laci 100.000 dan pengeluaran 5.000 dari laci, When fisik 95.000, Then catatan 95.000, selisih 0, untung −5.000.
+
+## Temuan Nuril 22 Des (build #67): nama server terkunci di kode
+- WeKios & Digipos muncul di Laporan padahal dompetnya belum dibuat. Pengguna lain bisa memakai aplikasi server berbeda.
+- Laporan dan kolom HPP_…/Saldo_… di rekap sekarang mengikuti dompet yang dibuat pemilik. Tidak ada dompet = tidak ada baris/kolom.
+- `HPP_Fisik` menjadi `HPP_Lainnya` (juga berisi modal digital yang dompetnya belum ada). Pilihan sumber modal bawaan tinggal "Grosir".
+- Membuat dompet baru menambah kolom: Sheet lama perlu disisipi kolom yang sama. Judul selalu ikut tersalin.
