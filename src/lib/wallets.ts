@@ -186,6 +186,22 @@ export function payAccount(sale: Pick<SaleForJournal, 'paymentMethod' | 'account
 /** Dompet yang boleh jadi sumber modal: aktif, bukan tunai, dan diizinkan pemilik. */
 export const isSource = (w: Wallet) => w.active && w.kind !== 'cash' && w.source;
 
+/**
+ * Barang digital yang modalnya TIDAK akan memotong dompet mana pun: sumbernya kosong, dompetnya belum
+ * dibuat, nonaktif, atau bukan sumber modal. Dipakai untuk memperingatkan sebelum simpan (Nuril 22 Des:
+ * tiga paket Digipos terjual tanpa memotong apa pun). Isi = nama sumber; '' = sumber kosong.
+ */
+export function uncutSources(items: { type: string; cost?: number; qty: number; source?: string }[], wallets: Wallet[]): string[] {
+  const known = new Set(wallets.filter(isSource).map((w) => platformKey(w.name)));
+  const out = new Set<string>();
+  for (const it of items) {
+    if (it.type !== 'digital' || !((it.cost ?? 0) * it.qty)) continue;
+    const s = it.source?.trim() ?? '';
+    if (!s || !known.has(platformKey(s))) out.add(s);
+  }
+  return [...out];
+}
+
 export function saleLines(sale: SaleForJournal, wallets: Wallet[]): Line[] | null {
   const pay = payAccount(sale, wallets);
   if (!pay) return null;

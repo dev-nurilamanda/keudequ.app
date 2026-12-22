@@ -58,6 +58,9 @@ export function ReportsScreen({ bizId, uid, todaySales, wallets, sync, onOpenDay
   const countedLater = (journals ?? []).some((j) => j.at >= to && j.meta?.act === 'count');
   const canCount = opened && !countedLater;
 
+  // Hitung tanpa mengintip (Nuril 22 Des): angka catatan laci baru tampil sesudah hitungan fisik disimpan.
+  const hideDrawer = !!recap && !recap.counted && canCount;
+
   const debts = useDebtSales(bizId);
   const settlements = useSettlements(bizId);
   const bonError = debts.error ?? settlements.error;
@@ -207,7 +210,7 @@ export function ReportsScreen({ bizId, uid, todaySales, wallets, sync, onOpenDay
             <ActivityIndicator style={styles.loading} color={colors.ink} />
           ) : (
             <>
-              <Row label="Laci menurut catatan" value={formatNumber(recap.drawerBook)} />
+              <Row label="Laci menurut catatan" value={hideDrawer ? 'Tampil setelah dihitung' : formatNumber(recap.drawerBook)} />
               <Divider />
               <Row label="Laci hitung fisik" value={recap.counted ? formatNumber(recap.drawerCount) : 'Belum dihitung'} />
               <Divider />
@@ -248,13 +251,13 @@ export function ReportsScreen({ bizId, uid, todaySales, wallets, sync, onOpenDay
           ) : (
             <>
               {recap.wallets.filter((w) => w.kind !== 'server').map((w) => (
-                <Row key={w.id} label={w.name} value={formatNumber(w.balance)} tight />
+                <Row key={w.id} label={w.name} value={hideDrawer && w.id === CASH_WALLET ? 'Belum dihitung' : formatNumber(w.balance)} tight />
               ))}
               <Divider />
               <Row
                 label="Total uang (laci + bank)"
                 sub={recap.wallets.some((w) => w.kind === 'ewallet') ? 'Termasuk e-wallet' : undefined}
-                value={formatNumber(recap.totalMoney)}
+                value={hideDrawer ? '—' : formatNumber(recap.totalMoney)}
                 bold
               />
               <Divider />

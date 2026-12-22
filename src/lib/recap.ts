@@ -93,10 +93,11 @@ export type Recap = {
   drawerDiff: number;
   netProfit: number;
   wallets: RecapWallet[];
-  bsi: number;
-  wekios: number;
-  digipos: number;
-  ewallet: number;
+  /** null = dompetnya belum dibuat (beda dengan saldo 0). */
+  bsi: number | null;
+  wekios: number | null;
+  digipos: number | null;
+  ewallet: number | null;
   /** Laci + bank + e-wallet. Deposit server tidak ikut. */
   totalMoney: number;
   /** Dompet bersaldo yang tidak punya kolom di Sheet (bank selain BSI, server lain). */
@@ -135,6 +136,7 @@ export function buildRecap(day: string, sales: RecapSale[], journals: Journal[],
   const count = cashCountOn(journals, day);
   const drawerDiff = count?.diff ?? 0;
   const bal = (f: (w: RecapWallet) => boolean) => sum(wallets.filter(f), (w) => w.balance);
+  const balOrNone = (f: (w: RecapWallet) => boolean) => (wallets.some(f) ? bal(f) : null);
   // Saldo laci sudah disesuaikan ke hitungan fisik; angka catatan = sebelum penyesuaian.
   const drawerCount = bal((w) => w.kind === 'cash');
   const server = (w: RecapWallet) => w.kind === 'server';
@@ -165,10 +167,10 @@ export function buildRecap(day: string, sales: RecapSale[], journals: Journal[],
     drawerDiff,
     netProfit: productRevenue + serviceRevenue - cost - expense + drawerDiff,
     wallets,
-    bsi: bal((w) => w.kind === 'bank' && isBsi(w.name)),
-    wekios: bal((w) => server(w) && isWekios(w.name)),
-    digipos: bal((w) => server(w) && isDigipos(w.name)),
-    ewallet: bal((w) => w.kind === 'ewallet'),
+    bsi: balOrNone((w) => w.kind === 'bank' && isBsi(w.name)),
+    wekios: balOrNone((w) => server(w) && isWekios(w.name)),
+    digipos: balOrNone((w) => server(w) && isDigipos(w.name)),
+    ewallet: balOrNone((w) => w.kind === 'ewallet'),
     totalMoney: bal((w) => !server(w)),
     uncovered: wallets.filter((w) => w.balance !== 0 && !covered(w)).map((w) => w.name),
   };
@@ -176,6 +178,9 @@ export function buildRecap(day: string, sales: RecapSale[], journals: Journal[],
 
 /** "2026-12-21" → "21/12/2026" (format tanggal Google Sheet berbahasa Indonesia). */
 const sheetDate = (day: string) => day.split('-').reverse().join('/');
+
+/** Dompet belum dibuat: ditulis jelas, bukan 0 (permintaan Nuril 22 Des). SUM di Sheet mengabaikan teks. */
+const saldo = (n: number | null) => n ?? 'BELUM_ADA';
 
 /** Urutan kolom = urutan di Sheet Nuril. JANGAN diubah: baris lama di Sheet ikut bergeser. */
 const COLUMNS: [string, (r: Recap) => string | number][] = [
@@ -194,10 +199,10 @@ const COLUMNS: [string, (r: Recap) => string | number][] = [
   ['Laci_Catatan', (r) => r.drawerBook],
   ['Laci_Fisik', (r) => r.drawerCount],
   ['Selisih', (r) => r.drawerDiff],
-  ['Saldo_BSI', (r) => r.bsi],
-  ['Saldo_WeKios', (r) => r.wekios],
-  ['Saldo_Digipos', (r) => r.digipos],
-  ['Saldo_Ewallet', (r) => r.ewallet],
+  ['Saldo_BSI', (r) => saldo(r.bsi)],
+  ['Saldo_WeKios', (r) => saldo(r.wekios)],
+  ['Saldo_Digipos', (r) => saldo(r.digipos)],
+  ['Saldo_Ewallet', (r) => saldo(r.ewallet)],
   ['Untung_Bersih', (r) => r.netProfit],
 ];
 

@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useState } from 'react';
-import { isSource, type Wallet } from '../lib/wallets';
+import { isSource, uncutSources, type Wallet } from '../lib/wallets';
 import { Alert, BackHandler, Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SheetModal } from '../components/BottomSheet';
@@ -76,7 +76,27 @@ export function PickProductScreen(props: Props) {
   const sheetProduct = sheet?.kind === 'item' ? byId(sheet.productId) : undefined;
   const total = cartTotal(cart);
 
-  const save = (cartNow: Cart, { payment, paid, note, discount }: { payment: Payment; paid: number; note: string; discount: number }) => {
+  type PayInput = { payment: Payment; paid: number; note: string; discount: number };
+  // Modal digital wajib memotong dompet server; kalau tidak bisa, kasir diberi tahu dulu (tidak diblokir: pelanggan menunggu).
+  const save = (cartNow: Cart, input: PayInput) => {
+    const uncut = wallets ? uncutSources(cartNow, wallets) : [];
+    if (wallets && !uncut.length) return record(cartNow, input);
+    const names = uncut.filter(Boolean).join(', ');
+    Alert.alert(
+      'Modal tidak memotong saldo',
+      !wallets
+        ? 'Dompet belum dimuat, jadi penjualan ini tidak akan mengubah saldo mana pun.'
+        : names
+          ? `Dompet ${names} belum ada atau belum diizinkan jadi sumber modal. Buat dulu di tab Dompet (jenis Server) supaya saldonya terpotong.`
+          : 'Sumber modal produk ini belum diisi. Isi dulu di tab Produk supaya saldonya terpotong.',
+      [
+        { text: 'Kembali', style: 'cancel' },
+        { text: 'Tetap simpan', onPress: () => record(cartNow, input) },
+      ],
+    );
+  };
+
+  const record = (cartNow: Cart, { payment, paid, note, discount }: PayInput) => {
     const res = recordSale({
       businessId: bizId,
       cashierUid: uid,

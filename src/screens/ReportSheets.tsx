@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, StyleSheet, Text } from 'react-native';
+import { Alert, Text } from 'react-native';
 import { BottomSheet } from '../components/BottomSheet';
 import { Card, Divider } from '../components/Card';
 import { FormRow, MoneyInput } from '../components/FormRow';
@@ -11,11 +11,11 @@ import { saleTitle } from '../lib/ledger';
 import { formatDay } from '../lib/reports';
 import { countDrawer, settleBon } from '../lib/walletStore';
 import { CASH_WALLET, type Wallet } from '../lib/wallets';
-import { colors, font } from '../theme';
+import { font } from '../theme';
 
 const warn = (title: string) => (e: Error) => Alert.alert(title, e.message);
 
-/** Hitung fisik laci saat tutup. Selisih terlihat sebelum disimpan. */
+/** Hitung fisik laci saat tutup. Angka catatan sengaja tidak ditampilkan di sini (hitung tanpa mengintip). */
 export function CountSheet({
   visible,
   bizId,
@@ -40,37 +40,32 @@ export function CountSheet({
     if (visible) setAmt('');
   }, [visible]);
   const n = Number(amt || 0);
-  const diff = n - book;
-  const text = !amt ? ' ' : diff === 0 ? 'Cocok dengan catatan' : `${diff < 0 ? 'Kurang' : 'Lebih'} ${formatRupiah(Math.abs(diff))}`;
 
   const save = () => {
     const run = () => {
+      const diff = n - book;
       countDrawer(bizId, uid, n, n - current, at).catch(warn('Gagal menyimpan hitungan'));
       onClose();
+      if (diff)
+        Alert.alert(
+          `Laci ${diff < 0 ? 'kurang' : 'lebih'} ${formatRupiah(Math.abs(diff))}`,
+          'Selisihnya sudah masuk untung bersih. Cek transaksi, pengeluaran (termasuk dompet yang dipilih), atau uang pribadi yang belum dicatat, lalu hitung ulang bila perlu.',
+        );
     };
-    if (amt && diff === 0) return run();
-    Alert.alert(
-      !amt ? 'Laci kosong, Rp0?' : `${text} dari catatan`,
-      'Cek dulu apakah ada transaksi, pengeluaran, atau uang pribadi yang belum dicatat. Kalau sudah yakin, selisihnya masuk untung bersih.',
-      [
-        { text: 'Cek dulu', style: 'cancel' },
-        { text: 'Simpan', onPress: run },
-      ],
-    );
+    if (n) return run();
+    Alert.alert('Laci kosong, Rp0?', 'Simpan hanya kalau memang tidak ada uang di laci.', [
+      { text: 'Kembali', style: 'cancel' },
+      { text: 'Simpan Rp0', onPress: run },
+    ]);
   };
 
   return (
     <BottomSheet visible={visible} title="Hitung uang di laci" onClose={onClose} footer={<PillButton title="Simpan hitungan" onPress={save} />}>
       <Card>
-        <FormRow label="Menurut catatan">
-          <Text style={font(700, 16)}>{formatNumber(book)}</Text>
-        </FormRow>
-        <Divider />
-        <FormRow label="Hitung fisik">
+        <FormRow label="Hitung fisik" info="Hitung uangnya dulu sampai selesai. Angka catatan dan selisihnya baru muncul setelah disimpan.">
           <MoneyInput value={amt} onChangeText={setAmt} accessibilityLabel="Uang di laci, hitung fisik" autoFocus />
         </FormRow>
       </Card>
-      <Text style={[font(700, 14, diff < 0 ? colors.loss : colors.profit), styles.note]}>{text}</Text>
     </BottomSheet>
   );
 }
@@ -117,5 +112,3 @@ export function SettleSheet({ bon, bizId, uid, wallets, onClose }: { bon: Bon | 
     </BottomSheet>
   );
 }
-
-const styles = StyleSheet.create({ note: { paddingHorizontal: 16 } });

@@ -661,3 +661,12 @@ tepat di tengah animasi.
   - Hari lama tidak bisa dihitung bila laci sudah dihitung sesudahnya.
 - **Salin rekap**: selalu 2 baris, 20 kolom (`COLUMNS` di `src/lib/recap.ts`, urutan jangan diubah); terkunci sampai laci dihitung.
 - Kartu Penjualan: "Masih utang" menjadi "Bon" (angkanya bon hari itu, sudah dilunasi atau belum).
+
+## Temuan Nuril 22 Des (build #66)
+- **Pengeluaran 5.000 "tidak memotong laci": bukan bug.** Mutasi 06.13 = −2.505.000 (pindah 2.500.000 + biaya 5.000);
+  terlihat bulat karena ada Tambah modal 5.000 pukul 06.12.
+- **Penjualan digital tanpa dompet sumber**: dulu diam-diam masuk akun `stock`. Sekarang diperingatkan sebelum simpan (`uncutSources`), boleh "Tetap simpan".
+  - Given produk Digipos dan dompet Digipos belum ada, When Simpan, Then muncul "Modal tidak memotong saldo".
+- **BELUM_ADA** di kolom saldo rekap bila dompet belum dibuat; dompet kosong tetap 0.
+- **Hitung laci tanpa mengintip**: catatan, saldo laci, dan total disembunyikan di Laporan sampai hitungan fisik disimpan.
+  - Given laci 100.000 dan pengeluaran 5.000 dari laci, When fisik 95.000, Then catatan 95.000, selisih 0, untung −5.000.

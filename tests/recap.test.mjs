@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import { openBons, settledFor, unsettleLines, validateSettle } from '../src/lib/bon.ts';
 import { balancesAt, buildRecap, expenseOn, orderWallets, RECAP_HEADER, recapTsv } from '../src/lib/recap.ts';
 import { trxLines, trxMoney } from '../src/lib/transfer.ts';
-import { countLines, isBalanced, moveLines, saleLines, settleLines, walletDeltas } from '../src/lib/wallets.ts';
+import { expenseLines, validateExpense } from '../src/lib/expenses.ts';
+import { countLines, isBalanced, moveLines, saleLines, settleLines, uncutSources, walletDeltas } from '../src/lib/wallets.ts';
 
 const DAY = '2026-12-21';
 const end = new Date(2026, 11, 22, 4).getTime(); // akhir hari usaha 21 Des
@@ -168,4 +169,34 @@ test('saldo dihitung sampai akhir hari usaha; urutan dompet; dompet tanpa kolom 
   assert.deepEqual(orderWallets(ws).map((w) => w.id), ['cash', 'wk', 'dg', 'dana', 'bsi', 'bri']);
   const r = buildRecap(DAY, [], [later], balancesAt(ws, [later], end));
   assert.deepEqual([r.drawerCount, r.digipos, r.uncovered], [1_100_000, 300_000, ['Bank Rakyat Indonesia (BRI)']]);
+});
+
+test('uji Nuril: laci 100.000, pengeluaran 5.000 dari laci, fisik 95.000 → untung hanya turun 5.000', () => {
+  const k = shop();
+  k.wallets[0].balance = 100_000;
+  assert.match(validateExpense('listrik', undefined, 5_000), /dompet/);
+  k.post('expense', expenseLines('listrik', 'cash', 5_000));
+  assert.equal(k.recap().drawerBook, 95_000);
+  k.count(95_000);
+  const r = k.recap();
+  show('Uji pengeluaran laci', r);
+  assert.deepEqual([r.drawerBook, r.drawerCount, r.drawerDiff, r.expense, r.netProfit], [95_000, 95_000, 0, 5_000, -5_000]);
+});
+
+test('dompet belum dibuat = BELUM_ADA; dompet ada tapi kosong tetap 0', () => {
+  const ws = [W('cash', 'Laci tunai', 'cash', 1_528_000), W('dg', 'Digipos', 'server', 0, 1)];
+  const c = row(buildRecap(DAY, [], [], balancesAt(ws, [], end)));
+  assert.deepEqual([c.Saldo_BSI, c.Saldo_WeKios, c.Saldo_Digipos, c.Saldo_Ewallet], ['BELUM_ADA', 'BELUM_ADA', '0', 'BELUM_ADA']);
+});
+
+test('penjualan digital: dompet server terpotong, atau diperingatkan bila tidak bisa', () => {
+  const k = shop();
+  k.sell(28_000, 24_320, 'Digipos', 'cash');
+  assert.equal(k.wallets.find((w) => w.id === 'dg').balance, 375_680);
+  const it = (source, type = 'digital', cost = 24_320) => ({ type, cost, qty: 1, source });
+  assert.deepEqual(uncutSources([it('Digipos'), it('WeKios')], k.wallets), []);
+  assert.deepEqual(uncutSources([it('Digipos'), it('Digipos')], k.wallets.slice(0, 2)), ['Digipos']);
+  assert.deepEqual(uncutSources([it(undefined)], k.wallets), ['']);
+  assert.deepEqual(uncutSources([it('Digipos')], [W('dg', 'Digipos', 'server', 0, 0, false)]), ['Digipos'], 'dompet nonaktif');
+  assert.deepEqual(uncutSources([it('Grosir', 'goods'), it(undefined, 'digital', 0)], k.wallets), [], 'barang fisik & tanpa modal tidak diperingatkan');
 });
