@@ -64,12 +64,17 @@ test('dompet bayar belum ada → tidak dijurnal (null), bukan jurnal salah', () 
   assert.equal(saleLines({ total: 1, paymentMethod: 'cash', items: [] }, []), null);
 });
 
-test('banyak sumber modal tetap ≤ 6 baris & seimbang', () => {
-  const extra = [w('a', 'A', 'server'), w('b', 'B', 'server'), w('c', 'C', 'server'), w('d', 'D', 'server')];
-  const items = ['A', 'B', 'C', 'D', 'Grosir'].map((source, i) => ({ cost: 1000 * (i + 1), qty: 1, source }));
-  const l = saleLines({ total: 20000, paymentMethod: 'cash', items }, [...WALLETS, ...extra]);
+test('8 sumber modal: semua saldonya terpotong; lebih dari itu tetap seimbang', () => {
+  const names = [...'ABCDEFGHI'];
+  const extra = names.map((n) => w(n.toLowerCase(), n, 'server'));
+  const items = names.slice(0, 8).map((source, i) => ({ cost: 1000 * (i + 1), qty: 1, source }));
+  const l = saleLines({ total: 40000, discount: 1000, paymentMethod: 'cash', items }, [...WALLETS, ...extra]);
+  const cut = walletDeltas(l);
+  names.slice(0, 8).forEach((n, i) => assert.equal(cut[n.toLowerCase()], -1000 * (i + 1)));
+  const nine = saleLines({ total: 40000, discount: 1000, paymentMethod: 'cash', items: [...items, { cost: 100, qty: 1, source: 'I' }] }, [...WALLETS, ...extra]);
+  assert.ok(isBalanced(nine), JSON.stringify(nine));
   assert.ok(isBalanced(l), JSON.stringify(l));
-  assert.ok(l.length <= 6);
+  assert.equal(l.length, 12);
 });
 
 test('batal = jurnal kebalikan, efek saldo nol', () => {
@@ -141,11 +146,12 @@ test('ID jurnal terurut waktu', () => {
 });
 
 test('tombol Isi saldo awal: belum diisi, atau dompet baru tanpa mutasi (saldo awal dikosongkan saat dibuat)', () => {
-  assert.equal(canSetOpening({ opened: false, active: true }, 3), true, 'dompet bawaan belum diisi');
-  assert.equal(canSetOpening({ opened: true, active: true }, 0), true, 'BSI Nuril: dibuat kosong, belum ada mutasi');
-  assert.equal(canSetOpening({ opened: true, active: true }, 2), false, 'sudah ada mutasi');
-  assert.equal(canSetOpening({ opened: true, active: true }, null), false, 'mutasi belum dimuat');
-  assert.equal(canSetOpening({ opened: true, active: false }, 0), false, 'dompet nonaktif');
+  assert.equal(canSetOpening({ opened: false, active: true, balance: 0 }, 3), true, 'dompet bawaan belum diisi');
+  assert.equal(canSetOpening({ opened: true, active: true, balance: 0 }, 0), true, 'BSI Nuril: dibuat kosong, belum ada mutasi');
+  assert.equal(canSetOpening({ opened: true, active: true, balance: 0 }, 2), false, 'sudah ada mutasi');
+  assert.equal(canSetOpening({ opened: true, active: true, balance: 0 }, null), false, 'mutasi belum dimuat');
+  assert.equal(canSetOpening({ opened: true, active: false, balance: 0 }, 0), false, 'dompet nonaktif');
+  assert.equal(canSetOpening({ opened: true, active: true, balance: 500_000 }, 0), false, 'lama diam tapi bersaldo: jangan terisi dua kali');
 });
 
 test('tambah modal: Dompet (D) / Modal pemilik (K); prive: Prive (D) / Dompet (K); untung tidak tersentuh', () => {

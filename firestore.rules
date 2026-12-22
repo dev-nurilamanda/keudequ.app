@@ -167,9 +167,11 @@ service cloud.firestore {
           return l.size() > i ? l[i].amt : 0;
         }
         function balanced(l) {
-          return l is list && l.size() >= 2 && l.size() <= 6
+          return l is list && l.size() >= 2 && l.size() <= 12
             && line(l, 0) && line(l, 1) && line(l, 2) && line(l, 3) && line(l, 4) && line(l, 5)
-            && amt(l, 0) + amt(l, 1) + amt(l, 2) + amt(l, 3) + amt(l, 4) + amt(l, 5) == 0;
+            && line(l, 6) && line(l, 7) && line(l, 8) && line(l, 9) && line(l, 10) && line(l, 11)
+            && amt(l, 0) + amt(l, 1) + amt(l, 2) + amt(l, 3) + amt(l, 4) + amt(l, 5)
+              + amt(l, 6) + amt(l, 7) + amt(l, 8) + amt(l, 9) + amt(l, 10) + amt(l, 11) == 0;
         }
         function expenseLines(l) {
           return l is list && l.size() == 2
@@ -184,7 +186,7 @@ service cloud.firestore {
           && request.resource.data.at is int
           && request.resource.data.day is string
           && request.resource.data.note is string && request.resource.data.note.size() <= 200
-          && request.resource.data.wallets is list && request.resource.data.wallets.size() <= 6
+          && request.resource.data.wallets is list && request.resource.data.wallets.size() <= 12
           // saldo awal, pindah saldo, uang pemilik, batal pengeluaran: hanya pemilik.
           // Pengeluaran boleh dicatat kasir, tapi hanya berbentuk Beban (D) / satu Dompet (K).
           && (request.resource.data.kind in ['sale', 'void', 'unvoid', 'expense'] || isOwner(bizId))

@@ -17,7 +17,9 @@ import { accountTitle } from '../lib/profile';
 import { RESET_OPTIONS, resetPlan, resetSummary, type ResetMode } from '../lib/reset';
 import { fetchResetData, runReset } from '../lib/resetStore';
 import { summarize, type Sale } from '../lib/ledger';
-import type { Wallet } from '../lib/wallets';
+import { dayKey } from '../lib/day';
+import { netAdjustments } from '../lib/recap';
+import type { Journal, Wallet } from '../lib/wallets';
 import { displayVersion } from '../lib/buildInfo';
 import { BUILD } from '../lib/currentBuild';
 import type { SyncStatus } from '../lib/sync';
@@ -36,6 +38,8 @@ type Props = {
   sync: SyncStatus;
   todaySales: Sale[] | null;
   wallets: Wallet[] | null;
+  /** Jurnal pengeluaran, pindah saldo & hitung laci: untung bersih tiap hari. */
+  costs: { journals: Journal[] | null; error: string | null };
   /** Ketuk baris hari di Laporan → tab Penjualan pada hari itu. */
   onOpenDay: (day: string) => void;
 };
@@ -43,20 +47,25 @@ type Props = {
 const SYNC_TEXT: Record<SyncStatus['state'], string> = {
   synced: 'Semua tersimpan di server',
   pending: 'Ada data belum terkirim',
-  offline: 'Offline — tersimpan di HP',
+  offline: 'Offline, tersimpan di HP',
+};
+const SYNC_SUB: Record<SyncStatus['state'], string> = {
+  synced: 'Data di HP ini sama dengan di server.',
+  pending: 'Masih menunggu terkirim. Biarkan HP tersambung internet.',
+  offline: 'Belum tersambung ke server. Terkirim saat ada sinyal.',
 };
 
 /**
  * Tab "Lainnya" (dulu Pengaturan): akun paling atas (judul bagian = nama pemilik), lalu Catatan usaha
  * (Laporan), Pengaturan, Data. Akun, Laporan & Data dibuka sebagai halaman sendiri; Pengeluaran jadi tab (Nuril 21 Des).
  */
-export function SettingsScreen({ user, business, sync, todaySales, wallets, onOpenDay }: Props) {
+export function SettingsScreen({ user, business, sync, todaySales, wallets, costs, onOpenDay }: Props) {
   const [open, setOpen] = useState<'export' | 'tariff' | 'discount' | null>(null);
   const [page, setPage] = useState<'account' | 'reports' | 'data' | 'about' | null>(null);
   const isOwner = business.members[user.uid] === 'owner';
   const t = business.adminTariff;
-  const pending = sync.state === 'pending' ? sync.count : 0;
-  const profit = todaySales ? summarize(todaySales).profit : null;
+  const pending = sync.state === 'pending';
+  const profit = todaySales && costs.journals ? summarize(todaySales).profit + (netAdjustments(costs.journals).get(dayKey()) ?? 0) : null;
   const title = isOwner ? accountTitle(business.ownerProfile, user.displayName) : (user.displayName ?? 'Akun');
 
   const tabActive = useTabActive();
@@ -73,7 +82,7 @@ export function SettingsScreen({ user, business, sync, todaySales, wallets, onOp
 
   const confirmSignOut = () => {
     // Data yang belum terkirim tetap aman di HP, tapi pengguna perlu tahu.
-    const extra = pending ? `${pending} data belum terkirim. Terkirim saat kamu masuk lagi di HP ini.` : undefined;
+    const extra = pending ? 'Ada data yang belum terkirim. Terkirim saat kamu masuk lagi di HP ini.' : undefined;
     Alert.alert('Keluar dari KeudeQu?', extra, [
       { text: 'Batal', style: 'cancel' },
       { text: 'Keluar', style: 'destructive', onPress: () => signOut() },
@@ -96,6 +105,7 @@ export function SettingsScreen({ user, business, sync, todaySales, wallets, onOp
         bizId={business.id}
         todaySales={todaySales}
         wallets={wallets}
+        costs={costs}
         sync={sync}
         onOpenDay={onOpenDay}
         onBack={() => setPage(null)}
@@ -129,7 +139,7 @@ export function SettingsScreen({ user, business, sync, todaySales, wallets, onOp
           <SettingsRow
             icon="bar-chart-outline"
             title="Laporan"
-            value={profit === null ? '' : `Hari ini · ${formatRupiah(profit)}`}
+            value={profit === null ? '' : `Bersih hari ini · ${formatRupiah(profit)}`}
             onPress={() => setPage('reports')}
           />
         </Card>
@@ -268,7 +278,7 @@ function DataPage({ business, isOwner, sync, onBack }: { business: Business; isO
   const [mode, setMode] = useState<ResetMode>('trx');
   const [busy, setBusy] = useState('');
   const [done, setDone] = useState('');
-  const pending = sync.state === 'pending' ? sync.count : 0;
+  const pending = sync.state === 'pending';
 
   const start = async () => {
     if (busy) return;
@@ -314,7 +324,7 @@ function DataPage({ business, isOwner, sync, onBack }: { business: Business; isO
           <SyncBadge status={sync} compact />
           <View style={styles.flex}>
             <Text style={font(700, 15)}>{SYNC_TEXT[sync.state]}</Text>
-            <Text style={type.caption}>{pending ? `${pending} data menunggu terkirim` : 'Data di HP ini sama dengan di server.'}</Text>
+            <Text style={type.caption}>{SYNC_SUB[sync.state]}</Text>
           </View>
         </Card>
 
@@ -342,12 +352,12 @@ function DataPage({ business, isOwner, sync, onBack }: { business: Business; isO
             })}
             {pending ? (
               <Text style={[font(600, 13, colors.loss), styles.center]}>
-                Tunggu {pending} data terkirim dulu — kalau tidak, data itu muncul lagi setelah dihapus.
+                Tunggu semua data terkirim dulu — kalau tidak, data itu muncul lagi setelah dihapus.
               </Text>
             ) : null}
             {busy ? <Text style={[font(600, 13, colors.muted), styles.center]}>{busy}</Text> : null}
             {done ? <Text style={[font(600, 13, colors.profit), styles.center]}>{done}</Text> : null}
-            <PillButton title="Hapus data" variant="danger" onPress={start} disabled={!!busy || !!pending} />
+            <PillButton title="Hapus data" variant="danger" onPress={start} disabled={!!busy || pending} />
             <Text style={[type.caption, styles.center]}>Hanya pemilik. Butuh internet. Ekspor CSV dulu bila masih ingin menyimpan datanya.</Text>
           </>
         ) : null}

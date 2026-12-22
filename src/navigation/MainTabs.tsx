@@ -82,10 +82,10 @@ export function MainTabs({ user, business }: { user: User; business: Business })
   const todayData = useDaySales(business.id, today); // dipakai juga oleh Laporan
   const pastData = useDaySales(business.id, viewingToday ? null : day);
   const shown = viewingToday ? todayData : pastData;
-  const sync = useSyncStatus(business.id);
+  const sync = useSyncStatus(business.id, today);
   const { wallets, empty: noWallets, error: walletError } = useWallets(business.id);
   const isOwner = business.members[user.uid] === 'owner';
-  const expenses = useExpenseJournal(business.id, visited.includes('expenses'));
+  const expenses = useExpenseJournal(business.id, visited.includes('expenses') || visited.includes('settings'));
 
   // Pertama kali: Laci tunai + akun pembayaran lama menjadi dompet (hanya pemilik, sekali).
   const seeded = useRef(false);
@@ -170,6 +170,7 @@ export function MainTabs({ user, business }: { user: User; business: Business })
         sync={sync}
         todaySales={todayData.sales}
         wallets={wallets}
+        costs={expenses}
         onOpenDay={(d) => {
           setDay(d);
           go('sales');

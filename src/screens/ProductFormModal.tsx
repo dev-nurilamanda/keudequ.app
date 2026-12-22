@@ -19,7 +19,7 @@ import {
   pickOrAdd,
   showProvider,
 } from '../lib/categories';
-import { formatRupiah, parseQty } from '../lib/format';
+import { formatRupiah, parseQty, qtyText } from '../lib/format';
 import { afterKeyboardHides } from '../lib/useKeyboardOpen';
 import {
   addProduct,
@@ -115,7 +115,7 @@ export function ProductFormModal({ bizId, visible, product, allProducts, walletN
     setSource(officialName(product?.source) ?? '');
     setPrice(product ? String(product.price) : '');
     setCost(product?.cost !== undefined ? String(product.cost) : '');
-    setStock(product?.stock !== undefined ? String(product.stock) : '');
+    setStock(product?.stock !== undefined ? qtyText(product.stock) : '');
     setUnit(product?.unit ?? '');
     setActive(product?.active !== false);
     setAdded({ category: [], provider: [], source: [] });
@@ -134,7 +134,7 @@ export function ProductFormModal({ bizId, visible, product, allProducts, walletN
     price: Number(price || 0),
     cost: cost ? Number(cost) : undefined,
     source,
-    stock: goods ? (stock.trim() ? parseQty(stock) : NaN) : undefined,
+    stock: goods ? parseQty(stock) : undefined,
     unit: goods ? unit : undefined,
     active,
   };

@@ -682,3 +682,17 @@ tepat di tengah animasi.
 - Tanpa judul: judul cukup sekali di Sheet. Tanggal = hari usaha. Kas & bank = perubahan hari itu, bukan saldo.
 - Pembatalan transaksi hari lama masuk ke hari pembatalannya, jadi baris lama di Sheet tidak perlu diubah.
 - Given jual tunai 100.000 modal 80.000, When salin, Then Kas D 100.000, Penjualan K 100.000, HPP D 80.000, dompet server K 80.000.
+
+## Pemeriksaan menyeluruh 22 Des (build #69, video 42504) → build #70
+Draf: `docs/design/audit-70/draf.png`.
+- **Laporan melompat ke tengah**: kartu menyusut jadi putaran saat ganti hari. Sekarang susunan tetap (angka "…"), dan ketuk hari di riwayat menggulir ke atas.
+  - [ ] Given Laporan digulir ke bawah, When ketuk satu hari, Then halaman naik mulus dan tanggal hari itu terlihat; barisnya bercentang hijau.
+- **Untung bersih di mana-mana**: riwayat & menu Lainnya = angka Laporan (`netHistory`). Kartu tab Penjualan ditulis "Untung kotor".
+- **CSV**: kolom baru "Diskon"; Untung sudah dipotong diskon.
+- **Stok** "1.000" = seribu; tulisan yang tidak terbaca ditolak.
+- **Saldo awal** tidak ditawarkan lagi untuk dompet yang masih bersaldo.
+- **Laci hitung fisik** tetap; uang sesudahnya ditulis "Sesudah dihitung".
+- **Total hari lama** tetap memuat dompet yang kini nonaktif.
+- **Jurnal 12 baris** (dulu 6; rules ikut): sampai 8 sumber modal per transaksi. Lebih dari itu digabung ke Persediaan.
+- **Status server** memantau dompet dan data usaha, tanpa angka jumlah.
+- **Pembayaran**: pengutang, catatan, dan diskon tetap saat mengubah barang; uang diterima diisi ulang karena total berubah.

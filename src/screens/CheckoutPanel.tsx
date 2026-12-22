@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type Dispatch, type SetStateAction } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SheetPanel } from '../components/BottomSheet';
 import { Card, Divider } from '../components/Card';
@@ -14,8 +14,14 @@ import { formatNumber, formatRupiah } from '../lib/format';
 import { validatePayment, type Payment, type PaymentAccount } from '../lib/ledger';
 import { colors, font } from '../theme';
 
+export type CheckoutDraft = { method: Method; accountId?: string; paid: string; debtor: string; note: string; discKey: string };
+export const EMPTY_CHECKOUT: CheckoutDraft = { method: 'cash', paid: '', debtor: '', note: '', discKey: 'none' };
+
 type Props = {
   cart: Cart;
+  /** Isian disimpan di layar induk: mengubah barang dari sini tidak menghapus nama pengutang, catatan, dan diskon. */
+  draft: CheckoutDraft;
+  onDraft: Dispatch<SetStateAction<CheckoutDraft>>;
   accounts: PaymentAccount[];
   /** Saldo akun (bila akun = dompet), untuk keterangan di dropdown. */
   balanceOf?: (id: string) => number | undefined;
@@ -37,13 +43,10 @@ const METHODS: { value: Method; label: string }[] = [
  * Pembayaran (desain Nuril 20 Des): Tunai | Non-tunai | Utang; Non-tunai → dropdown "Masuk ke"
  * (nama akun selalu utuh, tidak terpotong). Lalu catatan, diskon, dan untung yang tidak dominan.
  */
-export function CheckoutPanel({ cart, accounts, balanceOf, discounts, onEditLine, onSave, onClose }: Props) {
-  const [method, setMethod] = useState<Method>('cash');
-  const [accountId, setAccountId] = useState<string | undefined>(accounts.length === 1 ? accounts[0].id : undefined);
-  const [paid, setPaid] = useState('');
-  const [debtor, setDebtor] = useState('');
-  const [note, setNote] = useState('');
-  const [discKey, setDiscKey] = useState('none');
+export function CheckoutPanel({ cart, draft, onDraft, accounts, balanceOf, discounts, onEditLine, onSave, onClose }: Props) {
+  const { method, paid, debtor, note, discKey } = draft;
+  const accountId = draft.accountId ?? (accounts.length === 1 ? accounts[0].id : undefined);
+  const set = <K extends keyof CheckoutDraft>(k: K) => (v: CheckoutDraft[K]) => onDraft((d) => ({ ...d, [k]: v }));
   const [tried, setTried] = useState(false);
 
   const gross = cartTotal(cart);
@@ -111,7 +114,7 @@ export function CheckoutPanel({ cart, accounts, balanceOf, discounts, onEditLine
         ))}
       </Card>
 
-      <SegmentedControl<Method> options={METHODS} value={method} onChange={setMethod} />
+      <SegmentedControl<Method> options={METHODS} value={method} onChange={set('method')} />
 
       {method === 'account' ? (
         <Card>
@@ -123,7 +126,7 @@ export function CheckoutPanel({ cart, accounts, balanceOf, discounts, onEditLine
               return { value: a.id, title: a.name, sub: b === undefined ? undefined : `saldo ${formatNumber(b)}` };
             })}
             value={accountId}
-            onChange={setAccountId}
+            onChange={set('accountId')}
           />
         </Card>
       ) : null}
@@ -131,11 +134,11 @@ export function CheckoutPanel({ cart, accounts, balanceOf, discounts, onEditLine
       {method === 'cash' ? (
         <Card>
           <FormRow label="Uang diterima">
-            <MoneyInput value={paid} onChangeText={setPaid} accessibilityLabel="Uang diterima" />
+            <MoneyInput value={paid} onChangeText={set('paid')} accessibilityLabel="Uang diterima" />
           </FormRow>
           <View style={styles.quick}>
             {quickCash(total).map((v) => (
-              <Chip key={v} label={v === total ? 'Uang pas' : formatNumber(v)} selected={paidNum === v} onCard onPress={() => setPaid(String(v))} />
+              <Chip key={v} label={v === total ? 'Uang pas' : formatNumber(v)} selected={paidNum === v} onCard onPress={() => set('paid')(String(v))} />
             ))}
           </View>
           {paidNum ? (
@@ -157,17 +160,17 @@ export function CheckoutPanel({ cart, accounts, balanceOf, discounts, onEditLine
           label="Nama yang berutang"
           placeholder="mis. Bang Din"
           value={debtor}
-          onChangeText={setDebtor}
+          onChangeText={set('debtor')}
           maxLength={60}
           autoCapitalize="words"
         />
       ) : null}
 
-      <TextField label="Catatan" placeholder="Opsional" value={note} onChangeText={setNote} maxLength={200} />
+      <TextField label="Catatan" placeholder="Opsional" value={note} onChangeText={set('note')} maxLength={200} />
 
       {discounts.length ? (
         <Card>
-          <Select label="Diskon" options={discountOptions(discounts, false)} value={discKey} onChange={setDiscKey} />
+          <Select label="Diskon" options={discountOptions(discounts, false)} value={discKey} onChange={set('discKey')} />
           {discount ? (
             <Text style={[font(500, 12.5, colors.muted), styles.discNote]}>
               Harga {formatNumber(gross)} − diskon {formatNumber(discount)} = bayar {formatNumber(total)}

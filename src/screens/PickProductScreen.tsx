@@ -19,7 +19,7 @@ import { DEFAULT_CATEGORIES } from '../lib/categories';
 import { pickSections, usedCategories } from '../lib/search';
 import type { AdminTariff, TrxKind } from '../lib/transfer';
 import { colors, font, pressedBg, pressedScale, radius, type } from '../theme';
-import { CheckoutPanel } from './CheckoutPanel';
+import { CheckoutPanel, EMPTY_CHECKOUT, type CheckoutDraft } from './CheckoutPanel';
 import { ItemPanel } from './ItemPanel';
 import { ProductFormModal } from './ProductFormModal';
 import { TransferScreen } from './TransferScreen';
@@ -50,6 +50,12 @@ export function PickProductScreen(props: Props) {
   const [q, setQ] = useState('');
   const [category, setCategory] = useState<string | null>(null);
   const [sheet, setSheet] = useState<SheetState>(null);
+  const [draft, setDraft] = useState<CheckoutDraft>(EMPTY_CHECKOUT);
+  // Totalnya berubah → uang diterima diisi ulang supaya kembaliannya tidak salah; isian lain tetap.
+  const upsert = (line: CartLine) => {
+    dispatch({ type: 'upsert', line });
+    setDraft((d) => ({ ...d, paid: '' }));
+  };
   const [trx, setTrx] = useState<TrxKind | null>(null);
   // Tambah produk cepat (Nuril 21 Des): null = tertutup; string = nama awal (teks pencarian).
   const [adding, setAdding] = useState<string | null>(null);
@@ -112,6 +118,7 @@ export function PickProductScreen(props: Props) {
     res.synced.catch((e: Error) => Alert.alert('Server menolak penjualan', e.message));
     setSheet(null);
     dispatch({ type: 'clear' });
+    setDraft(EMPTY_CHECKOUT);
     const minus = res.negativeStock.map((id) => byId(id)?.name).filter(Boolean);
     onSaved(
       `${formatRupiah(res.total)} tercatat` + (minus.length ? ` · stok ${minus.join(', ')} jadi minus` : ''),
@@ -216,7 +223,7 @@ export function PickProductScreen(props: Props) {
         initialName={adding ?? ''}
         onAdded={(id, p) => {
           // Langsung masuk keranjang (jumlah 1); pencarian dikosongkan supaya produknya terlihat.
-          dispatch({ type: 'upsert', line: newProductLine(id, p) });
+          upsert(newProductLine(id, p));
           setQ('');
         }}
         onClose={() => setAdding(null)}
@@ -231,21 +238,24 @@ export function PickProductScreen(props: Props) {
             otherTotal={cartTotal(cart.filter((l) => l.productId !== sheetProduct.id))}
             onClose={() => setSheet(null)}
             onAdd={(line: CartLine) => {
-              dispatch({ type: 'upsert', line });
+              upsert(line);
               setSheet(null);
             }}
             onPayNow={(line: CartLine) => {
-              dispatch({ type: 'upsert', line });
+              upsert(line);
               setSheet({ kind: 'checkout' });
             }}
             onRemove={() => {
               dispatch({ type: 'remove', productId: sheetProduct.id });
+              setDraft((d) => (cart.length > 1 ? { ...d, paid: '' } : EMPTY_CHECKOUT));
               setSheet(cart.length > 1 ? { kind: 'checkout' } : null);
             }}
           />
         ) : sheet?.kind === 'checkout' && cart.length ? (
           <CheckoutPanel
             cart={cart}
+            draft={draft}
+            onDraft={setDraft}
             accounts={accounts}
             balanceOf={(id) => wallets?.find((w) => w.id === id)?.balance}
             discounts={discounts}

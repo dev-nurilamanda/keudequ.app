@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cell, periodRange, periodSlug, productsCsv, salesCsv } from '../src/lib/export.ts';
+import { cell, periodRange, periodSlug, productsCsv, salesCsv, splitDiscount } from '../src/lib/export.ts';
 
 const lines = (csv) => csv.replace(/^\uFEFF/, '').trimEnd().split('\r\n');
 const at = (y, m, d, h = 10, min = 0) => new Date(y, m - 1, d, h, min).getTime();
@@ -30,7 +30,7 @@ test('CSV diawali BOM, pemisah titik koma, baris CRLF', () => {
 
 test('satu baris per barang, dengan total, modal, dan untung', () => {
   const [, r] = lines(salesCsv([sale()]));
-  assert.equal(r, '2026-12-05;09:07;abcdefgh;Sah;Telkomsel 10rb;Digital;WeKios;2;12000;10400;24000;20800;3200;Tunai;');
+  assert.equal(r, '2026-12-05;09:07;abcdefgh;Sah;Telkomsel 10rb;Digital;WeKios;2;12000;10400;24000;20800;0;3200;Tunai;');
 });
 
 test('transaksi berisi 2 barang = 2 baris; urut dari yang terlama', () => {
@@ -51,7 +51,7 @@ test('transaksi berisi 2 barang = 2 baris; urut dari yang terlama', () => {
 test('tanpa modal: kolom modal & untung kosong, bukan 0 (supaya tidak dikira untung penuh)', () => {
   const s = sale({ items: [{ productId: 'b', name: 'Servis', type: 'service', price: 50000, qty: 1 }] });
   const r = lines(salesCsv([s]))[1].split(';');
-  assert.deepEqual(r.slice(8, 13), ['50000', '', '50000', '', '']);
+  assert.deepEqual(r.slice(8, 14), ['50000', '', '50000', '', '0', '']);
 });
 
 test('transaksi batal tetap ada dengan status Batal; utang & akun memakai label', () => {
@@ -102,4 +102,19 @@ test('periode: bulan ini, bulan lalu (melewati pergantian tahun), semua — mula
   assert.equal(periodSlug('lastMonth', jan), '2026-12');
   assert.equal(periodSlug('thisMonth', jan), '2027-01');
   assert.equal(periodSlug('all', jan), 'semua');
+});
+
+test('diskon mengurangi untung; dibagi ke tiap barang dan jumlahnya pas', () => {
+  const s = sale({
+    discount: 5000, total: 40000, profit: 13000,
+    items: [
+      { productId: 'a', name: 'Casing', type: 'goods', price: 20000, cost: 12000, qty: 1 },
+      { productId: 'b', name: 'Kabel', type: 'goods', price: 25000, cost: 15000, qty: 1 },
+    ],
+  });
+  const rows = lines(salesCsv([s])).slice(1).map((r) => r.split(';'));
+  assert.equal(rows.reduce((a, r) => a + Number(r[12]), 0), 5000);
+  assert.equal(rows.reduce((a, r) => a + Number(r[13]), 0), s.profit);
+  assert.deepEqual(splitDiscount(1000, [1, 1, 1]).reduce((a, b) => a + b), 1000);
+  assert.deepEqual(splitDiscount(0, [5]), [0]);
 });

@@ -88,7 +88,7 @@ export function validateProduct(p: ProductInput): string | null {
   if (p.cost !== undefined && (!Number.isFinite(p.cost) || p.cost < 0)) return 'Harga modal tidak valid.';
   if ((p.source?.trim().length ?? 0) > 40) return 'Sumber modal maksimal 40 karakter.';
   if ((p.provider?.trim().length ?? 0) > 40) return 'Provider maksimal 40 karakter.';
-  if (tracksStock(p) && !Number.isFinite(p.stock ?? NaN)) return 'Stok wajib diisi untuk barang.';
+  if (tracksStock(p) && !Number.isFinite(p.stock ?? NaN)) return 'Isi stok dengan angka, mis. 10.';
   return null;
 }
 

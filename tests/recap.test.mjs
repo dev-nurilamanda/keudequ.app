@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { openBons, settledFor, unsettleLines, validateSettle } from '../src/lib/bon.ts';
 import { journalRows, journalTsv, withoutJournal } from '../src/lib/journalSheet.ts';
-import { balancesAt, buildRecap, expenseOn, orderWallets } from '../src/lib/recap.ts';
+import { balancesAt, buildRecap, expenseOn, netHistory, orderWallets } from '../src/lib/recap.ts';
 import { trxLines, trxMoney } from '../src/lib/transfer.ts';
 import { expenseLines, validateExpense } from '../src/lib/expenses.ts';
 import { countLines, isBalanced, moveLines, ownerLines, reverseLines, saleLines, settleLines, uncutSources, walletDeltas } from '../src/lib/wallets.ts';
@@ -250,4 +250,38 @@ test('penjualan digital: dompet server terpotong, atau diperingatkan bila tidak 
   assert.deepEqual(uncutSources([it(undefined)], k.wallets), ['']);
   assert.deepEqual(uncutSources([it('Digipos')], [W('dg', 'Digipos', 'server', 0, 0, false)]), ['Digipos'], 'dompet nonaktif');
   assert.deepEqual(uncutSources([it('Grosir', 'goods'), it(undefined, 'digital', 0)], k.wallets), [], 'barang fisik & tanpa modal tidak diperingatkan');
+});
+
+test('laci dihitung lalu ada jualan: hasil hitungan tetap, perubahannya terpisah; hitung ulang tetap benar', () => {
+  const k = shop();
+  k.count(995_000);
+  k.sell(20_000, 12_000, 'WeKios', 'cash');
+  let r = k.recap();
+  assert.deepEqual([r.drawerBook, r.drawerCount, r.drawerDiff, r.drawerAfter, r.drawerBalance], [1_000_000, 995_000, -5_000, 20_000, 1_015_000]);
+  assert.equal(r.totalMoney, r.drawerBalance + sal(r, 'bsi') + sal(r, 'dana'));
+  k.count(1_020_000);
+  r = k.recap();
+  assert.deepEqual([r.drawerBook, r.drawerCount, r.drawerDiff, r.drawerAfter], [1_020_000, 1_020_000, 0, 0]);
+});
+
+test('dompet yang dinonaktifkan kemudian tetap dihitung di total hari lama', () => {
+  const ws = [W('cash', 'Laci tunai', 'cash', 800_000), W('dana', 'DANA', 'ewallet', 0, 1, false)];
+  const move = { id: 'z', day: '2026-12-23', at: end + 1, kind: 'move', lines: moveLines('dana', 'cash', 300_000) };
+  const r = buildRecap(DAY, [], [move], balancesAt(ws, [move], end));
+  assert.deepEqual([r.totalMoney, sal(r, 'dana')], [800_000, 300_000]);
+  assert.equal(balancesAt(ws, [move], end + 2).length, 1, 'sesudah kosong tidak tampil lagi');
+});
+
+test('riwayat: untung bersih sama persis dengan Laporan; hari yang hanya berisi pengeluaran ikut', () => {
+  const k = shop();
+  k.sell(84_000, 72_960, 'WeKios', 'cash');
+  k.trx('transfer', 500_000, 5_000, 2_500);
+  k.post('expense', expenseLines('listrik', 'cash', 5_000));
+  k.post('move', moveLines('cash', 'bsi', 100_000, 1_500));
+  k.count(k.wallets[0].balance - 2_000);
+  const gross = k.sales.reduce((a, s) => a + s.profit, 0);
+  const only = { id: 'x', day: '2026-12-20', at: 1, kind: 'expense', lines: expenseLines('gaji', 'cash', 7_000) };
+  const old = { ...only, id: 'y', day: '2026-10-01' };
+  const rows = netHistory([{ day: DAY, total: 89_000, count: 2, profit: gross, voided: 0 }], [...k.journals, only, old], '2026-11-22');
+  assert.deepEqual(rows.map((r) => [r.day, r.profit]), [[DAY, k.recap().netProfit], ['2026-12-20', -7_000]]);
 });

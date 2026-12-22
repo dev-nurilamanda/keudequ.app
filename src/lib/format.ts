@@ -18,8 +18,16 @@ export function parseRupiah(text: string) {
   return digits ? Number(digits) : 0;
 }
 
-/** "12,5" / "12.5" / "-3" → angka; mengizinkan desimal untuk stok (mis. 1,5 kg). */
+/**
+ * Stok gaya Indonesia: "1.000" = seribu, "1.000,5" = seribu setengah, "1,5" dan "1.5" = satu setengah.
+ * Tulisan yang tidak bisa dibaca → NaN, supaya form menolaknya, bukan diam-diam menyimpan 0.
+ */
 export function parseQty(text: string) {
-  const n = Number(text.replace(',', '.').replace(/[^\d.-]/g, ''));
-  return Number.isFinite(n) ? n : 0;
+  const t = text.trim();
+  if (!t) return NaN;
+  const dotsAreThousands = t.includes(',') || /^-?\d{1,3}(\.\d{3})+$/.test(t);
+  return Number((dotsAreThousands ? t.replace(/\./g, '') : t).replace(',', '.'));
 }
+
+/** Kebalikan parseQty untuk isian form: 1.5 → "1,5" (titik akan terbaca sebagai ribuan). */
+export const qtyText = (n: number) => String(n).replace('.', ',');

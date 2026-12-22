@@ -331,11 +331,9 @@ export function toSale(id: string, d: Record<string, unknown>, pending: boolean)
  * (daftar kosong terlihat seperti "tidak ada penjualan" — salah tanpa peringatan).
  */
 export function useDaySales(bizId: string, day: string | null, max = 500) {
-  const [sales, setSales] = useState<Sale[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // Ditandai harinya: saat pindah hari, isi hari sebelumnya tidak sempat tampil di bawah tanggal yang baru.
+  const [got, setGot] = useState<{ day: string; sales: Sale[] | null; error: string | null } | null>(null);
   useEffect(() => {
-    setSales(null);
-    setError(null);
     if (!day) return;
     const { from, to } = dayRange(day);
     return onSnapshot(
@@ -347,17 +345,12 @@ export function useDaySales(bizId: string, day: string | null, max = 500) {
         limit(max),
       ),
       { includeMetadataChanges: true },
-      (snap) => {
-        setError(null);
-        setSales(snap.docs.map((d) => toSale(d.id, d.data(), d.metadata.hasPendingWrites)));
-      },
-      (e) => {
-        setSales(null);
-        setError(e.message);
-      },
+      (snap) => setGot({ day, sales: snap.docs.map((d) => toSale(d.id, d.data(), d.metadata.hasPendingWrites)), error: null }),
+      (e) => setGot({ day, sales: null, error: e.message }),
     );
   }, [bizId, day, max]);
-  return { sales, error };
+  const mine = got && got.day === day ? got : null;
+  return { sales: mine?.sales ?? null, error: mine?.error ?? null };
 }
 
 /** Semua penjualan bon (utang), kapan pun dibuat: untuk daftar piutang. Hanya filter cara bayar (indeks bawaan). */

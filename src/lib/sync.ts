@@ -1,53 +1,55 @@
-import { collection, getFirestore, onSnapshot, query, where } from '@react-native-firebase/firestore';
+import { collection, doc, getFirestore, onSnapshot, query, where } from '@react-native-firebase/firestore';
 import { useEffect, useState } from 'react';
-import { startOfDay } from './sales';
+import { fromDayKey } from './day';
 
-export type SyncStatus =
-  | { state: 'synced' }
-  | { state: 'offline' }
-  | { state: 'pending'; count: number };
+/** Tanpa jumlah: satu penjualan mengubah beberapa dokumen sekaligus, jadi angkanya tidak pernah sama dengan jumlah transaksi. */
+export type SyncStatus = { state: 'synced' | 'offline' | 'pending' };
+
+type Source = { pending: boolean; fromCache: boolean };
+type Name = 'products' | 'wallets' | 'business' | 'sales';
+const UNKNOWN: Source = { pending: false, fromCache: true };
 
 /**
  * Status sinkron untuk UI offline-first:
- *  - pending: ada perubahan lokal yang belum diterima server (produk / penjualan hari ini)
+ *  - pending: ada perubahan lokal yang belum diterima server
  *  - offline: data hanya dari cache (belum ada konfirmasi server)
  *  - synced : semua tersimpan di server
+ *
+ * Dompet mewakili semua catatan uang: pengeluaran, pindah saldo, hitung laci, pelunasan bon, uang pemilik,
+ * dan pembatalan transaksi hari lama selalu mengubah saldo dompet di batch yang sama. Dokumen usaha =
+ * profil, tarif, diskon, jenis pengeluaran.
  */
-export function useSyncStatus(bizId: string): SyncStatus {
-  const [products, setProducts] = useState({ pending: 0, fromCache: true });
-  const [sales, setSales] = useState({ pending: 0, fromCache: true });
+export function useSyncStatus(bizId: string, today: string): SyncStatus {
+  const [src, setSrc] = useState<Record<Name, Source>>({ products: UNKNOWN, wallets: UNKNOWN, business: UNKNOWN, sales: UNKNOWN });
 
   useEffect(() => {
     const db = getFirestore();
     const opts = { includeMetadataChanges: true };
-    const unsubProducts = onSnapshot(
-      query(collection(db, `businesses/${bizId}/products`)),
-      opts,
-      (s) =>
-        setProducts({
-          pending: s.docs.filter((d) => d.metadata.hasPendingWrites).length,
-          fromCache: s.metadata.fromCache,
-        }),
-      () => undefined,
-    );
-    const unsubSales = onSnapshot(
-      query(collection(db, `businesses/${bizId}/sales`), where('clientCreatedAt', '>=', startOfDay())),
-      opts,
-      (s) =>
-        setSales({
-          pending: s.docs.filter((d) => d.metadata.hasPendingWrites).length,
-          fromCache: s.metadata.fromCache,
-        }),
-      () => undefined,
-    );
-    return () => {
-      unsubProducts();
-      unsubSales();
-    };
-  }, [bizId]);
+    const put = (name: Name, next: Source) =>
+      setSrc((s) => (s[name].pending === next.pending && s[name].fromCache === next.fromCache ? s : { ...s, [name]: next }));
+    const watch = (name: Name, q: ReturnType<typeof query>) =>
+      onSnapshot(
+        q,
+        opts,
+        (s) => put(name, { pending: s.docs.some((d) => d.metadata.hasPendingWrites), fromCache: s.metadata.fromCache }),
+        () => undefined,
+      );
+    const stops = [
+      watch('products', query(collection(db, `businesses/${bizId}/products`))),
+      watch('wallets', query(collection(db, `businesses/${bizId}/wallets`))),
+      watch('sales', query(collection(db, `businesses/${bizId}/sales`), where('clientCreatedAt', '>=', fromDayKey(today).getTime()))),
+      onSnapshot(
+        doc(db, `businesses/${bizId}`),
+        opts,
+        (s) => put('business', { pending: s.metadata.hasPendingWrites, fromCache: s.metadata.fromCache }),
+        () => undefined,
+      ),
+    ];
+    return () => stops.forEach((stop) => stop());
+  }, [bizId, today]);
 
-  const count = products.pending + sales.pending;
-  if (count > 0) return { state: 'pending', count };
-  if (products.fromCache || sales.fromCache) return { state: 'offline' };
+  const all = Object.values(src);
+  if (all.some((s) => s.pending)) return { state: 'pending' };
+  if (all.some((s) => s.fromCache)) return { state: 'offline' };
   return { state: 'synced' };
 }

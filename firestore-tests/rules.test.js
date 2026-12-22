@@ -355,14 +355,32 @@ describe('Dompet & jurnal double entry', () => {
     assertSucceeds(setDoc(doc(db(CASHIER), `${BIZ}/journal/j1`), jr(CASHIER, [
       { acc: 'w:cash', amt: 12000 }, { acc: 'revenue', amt: -12000 }, { acc: 'cogs', amt: 10300 }, { acc: 'w:dgp', amt: -10300 },
     ]))));
+  it('kasir menjual pulsa dari 8 server sekaligus: penjualan, jurnal 12 baris, dan semua saldo dalam satu batch', async () => {
+    await seed();
+    const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      for (const id of ids) await setDoc(doc(ctx.firestore(), `${BIZ}/wallets/${id}`), wal({ name: id, kind: 'server', balance: 100000 }));
+    });
+    const f = db(CASHIER);
+    const b = writeBatch(f);
+    const lines = [{ acc: 'w:cash', amt: 15000 }, { acc: 'discount', amt: 1000 }, { acc: 'revenue', amt: -16000 }, { acc: 'cogs', amt: 8000 }, ...ids.map((id) => ({ acc: `w:${id}`, amt: -1000 }))];
+    b.set(doc(f, `${BIZ}/journal/0001766000000000_m`), jr(CASHIER, lines, { wallets: ['cash', ...ids] }));
+    b.update(doc(f, `${BIZ}/wallets/cash`), { balance: increment(15000) });
+    for (const id of ids) b.update(doc(f, `${BIZ}/wallets/${id}`), { balance: increment(-1000) });
+    await assertSucceeds(b.commit());
+  });
   it('TIDAK bisa jurnal tidak seimbang (debit 305.000 ≠ kredit 300.000)', () =>
     assertFails(setDoc(doc(db(OWNER), `${BIZ}/journal/j2`), jr(OWNER, [
       { acc: 'w:bsi', amt: 300000 }, { acc: 'fee', amt: 5000 }, { acc: 'w:cash', amt: -300000 },
     ]))));
-  it('TIDAK bisa jurnal satu baris / lebih dari 6 baris / angka pecahan', async () => {
+  it('TIDAK bisa jurnal satu baris / lebih dari 12 baris / angka pecahan', async () => {
     await assertFails(setDoc(doc(db(OWNER), `${BIZ}/journal/j3`), jr(OWNER, [{ acc: 'w:cash', amt: 0 }])));
-    const seven = [1, 1, 1, 1, 1, 1, -6].map((amt, i) => ({ acc: `a${i}`, amt }));
-    await assertFails(setDoc(doc(db(OWNER), `${BIZ}/journal/j4`), jr(OWNER, seven)));
+    const many = (n) => [...Array(n - 1).fill(1), 1 - n].map((amt, i) => ({ acc: `a${i}`, amt }));
+    await assertFails(setDoc(doc(db(OWNER), `${BIZ}/journal/j4`), jr(OWNER, many(13))));
+    await assertSucceeds(setDoc(doc(db(OWNER), `${BIZ}/journal/j4`), jr(OWNER, many(12))));
+    const off = many(12);
+    off[11].amt += 1;
+    await assertFails(setDoc(doc(db(OWNER), `${BIZ}/journal/j4b`), jr(OWNER, off)));
     await assertFails(setDoc(doc(db(OWNER), `${BIZ}/journal/j5`), jr(OWNER, [{ acc: 'w:a', amt: 0.5 }, { acc: 'w:b', amt: -0.5 }])));
   });
   it('TIDAK bisa jurnal atas nama orang lain', () =>

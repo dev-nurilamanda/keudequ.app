@@ -33,7 +33,9 @@ export function balancesAt(wallets: Wallet[], journalsSince: Journal[], endMs: n
     if (j.at < endMs) continue;
     for (const [id, amt] of Object.entries(walletDeltas(j.lines))) after[id] = (after[id] ?? 0) + amt;
   }
-  return orderWallets(wallets).map((w) => ({ id: w.id, name: w.name, kind: w.kind, balance: w.balance - (after[w.id] ?? 0) }));
+  const then = wallets.map((w) => ({ ...w, balance: w.balance - (after[w.id] ?? 0) }));
+  // Dompet yang kini nonaktif tetap ikut bila hari itu masih berisi uang; kalau tidak, total hari lama berkurang.
+  return orderWallets(then.map((w) => ({ ...w, active: w.active || w.balance !== 0 }))).map(({ id, name, kind, balance }) => ({ id, name, kind, balance }));
 }
 
 /**
@@ -49,11 +51,44 @@ export function expenseOn(journals: Journal[], day: string) {
   return sum;
 }
 
-/** Hitungan fisik laci hari itu. `diff` = jumlah semua selisih (boleh dihitung ulang). null = belum dihitung. */
-export function cashCountOn(journals: Journal[], day: string): { diff: number } | null {
-  const counts = journals.filter((j) => j.day === day && j.meta?.act === 'count');
+/**
+ * Hitungan fisik laci hari itu; null = belum dihitung.
+ * `diff` = jumlah semua selisih (boleh dihitung ulang), `after` = uang keluar-masuk laci sesudah hitungan terakhir.
+ */
+export function cashCountOn(journals: Journal[], day: string): { diff: number; after: number } | null {
+  const today = journals.filter((j) => j.day === day);
+  const counts = today.filter((j) => j.meta?.act === 'count');
   if (!counts.length) return null;
-  return { diff: counts.reduce((s, j) => s + (walletDeltas(j.lines)[CASH_WALLET] ?? 0), 0) };
+  const last = Math.max(...counts.map((j) => j.at));
+  const cash = (list: Journal[]) => list.reduce((s, j) => s + (walletDeltas(j.lines)[CASH_WALLET] ?? 0), 0);
+  return { diff: cash(counts), after: cash(today.filter((j) => j.at > last && j.meta?.act !== 'count')) };
+}
+
+/**
+ * Yang mengubah untung kotor menjadi untung bersih, per hari: − pengeluaran + selisih laci.
+ * Biaya bank transfer tidak di sini: sudah dipotong dari untung tiap transaksi.
+ */
+export function netAdjustments(journals: Journal[]): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const j of journals) {
+    let amt = j.meta?.act === 'count' ? (walletDeltas(j.lines)[CASH_WALLET] ?? 0) : 0;
+    for (const l of j.lines) if (l.acc === 'fee' || l.acc.startsWith('expense:')) amt -= l.amt;
+    if (amt) out.set(j.day, (out.get(j.day) ?? 0) + amt);
+  }
+  return out;
+}
+
+export type HistoryDay = { day: string; total: number; count: number; profit: number; voided: number };
+
+/**
+ * Riwayat dengan untung BERSIH, terbaru dulu, sama dengan angka Laporan tiap hari.
+ * Hari tanpa penjualan tapi ada pengeluaran tetap muncul supaya totalnya bisa ditelusuri.
+ */
+export function netHistory(days: HistoryDay[], journals: Journal[], from: string): HistoryDay[] {
+  const adj = netAdjustments(journals);
+  const rows = days.map((d) => ({ ...d, profit: d.profit + (adj.get(d.day) ?? 0) }));
+  for (const [day, profit] of adj) if (day >= from && !days.some((d) => d.day === day)) rows.push({ day, total: 0, count: 0, profit, voided: 0 });
+  return rows.sort((a, b) => (a.day < b.day ? 1 : -1));
 }
 
 export type Recap = {
@@ -70,8 +105,14 @@ export type Recap = {
   expense: number;
   /** Laci sudah dihitung fisik? Belum → selisih 0 dan jurnal belum boleh disalin. */
   counted: boolean;
+  /** Laci menurut catatan pada saat dihitung (belum dihitung → pada akhir hari). */
   drawerBook: number;
+  /** Hasil hitungan fisik terakhir; tidak berubah oleh transaksi sesudahnya. */
   drawerCount: number;
+  /** Uang keluar-masuk laci sesudah hitungan terakhir. */
+  drawerAfter: number;
+  /** Saldo laci di catatan pada akhir hari (= hitungan + sesudahnya). */
+  drawerBalance: number;
   drawerDiff: number;
   netProfit: number;
   wallets: RecapWallet[];
@@ -100,7 +141,9 @@ export function buildRecap(day: string, sales: RecapSale[], journals: Journal[],
   const drawerDiff = count?.diff ?? 0;
   const bal = (f: (w: RecapWallet) => boolean) => sum(wallets.filter(f), (w) => w.balance);
   // Saldo laci sudah disesuaikan ke hitungan fisik; angka catatan = sebelum penyesuaian.
-  const drawerCount = bal((w) => w.kind === 'cash');
+  const drawerBalance = bal((w) => w.kind === 'cash');
+  const drawerAfter = count?.after ?? 0;
+  const drawerCount = drawerBalance - drawerAfter;
 
   return {
     day,
@@ -115,6 +158,8 @@ export function buildRecap(day: string, sales: RecapSale[], journals: Journal[],
     counted: count !== null,
     drawerBook: drawerCount - drawerDiff,
     drawerCount,
+    drawerAfter,
+    drawerBalance,
     drawerDiff,
     netProfit: productRevenue + serviceRevenue - cost - expense + drawerDiff,
     wallets,

@@ -58,7 +58,9 @@ export type Journal = {
 };
 
 export const CASH_WALLET = 'cash';
-export const MAX_LINES = 6;
+/** Sama dengan batas di firestore.rules: 4 baris tetap (bayar, diskon, pendapatan, modal) + 8 sumber modal. */
+export const MAX_LINES = 12;
+const MAX_SOURCES = MAX_LINES - 4;
 
 export const KIND_LABEL: Record<WalletKind, string> = {
   cash: 'Tunai',
@@ -218,12 +220,11 @@ export function saleLines(sale: SaleForJournal, wallets: Wallet[]): Line[] | nul
     const acc = w ? wacc(w) : 'stock';
     credits.set(acc, (credits.get(acc) ?? 0) + c);
   }
-  // Paling banyak 3 sumber modal (2 bila ada diskon) — batas 6 baris jurnal; sisanya digabung ke Persediaan.
+  // Batas baris jurnal: lebih dari 8 sumber modal dalam satu transaksi → sisanya digabung ke Persediaan.
   const disc = Math.max(0, sale.discount ?? 0);
-  const max = disc ? 2 : 3;
   const sorted = [...credits].sort((a, b) => b[1] - a[1]);
-  const keep = sorted.slice(0, max);
-  const rest = sorted.slice(max).reduce((s, [, v]) => s + v, 0);
+  const keep = sorted.slice(0, MAX_SOURCES);
+  const rest = sorted.slice(MAX_SOURCES).reduce((s, [, v]) => s + v, 0);
   if (rest) {
     const i = keep.findIndex(([a]) => a === 'stock');
     if (i >= 0) keep[i] = ['stock', keep[i][1] + rest];
@@ -245,10 +246,11 @@ export const totalBalance = (wallets: Wallet[]) => wallets.filter((w) => w.activ
  * Tombol "Isi saldo awal" muncul bila: saldo awal belum diisi (dompet bawaan), ATAU dompet belum punya
  * mutasi sama sekali (dibuat dengan saldo awal dikosongkan — temuan Nuril 20 Des). Begitu ada mutasi,
  * saldo awal tidak lagi masuk akal; uang masuk dari luar dicatat lewat jalur lain.
- * mutations = jumlah mutasi dompet ini; null = belum dimuat (tombol disembunyikan dulu).
+ * mutations = jumlah mutasi 60 hari terakhir; null = belum dimuat (tombol disembunyikan dulu).
+ * Dompet yang lama diam tapi masih bersaldo sudah pernah diisi: mengisinya lagi menggandakan uangnya.
  */
-export const canSetOpening = (w: Pick<Wallet, 'opened' | 'active'>, mutations: number | null) =>
-  w.active && (!w.opened || mutations === 0);
+export const canSetOpening = (w: Pick<Wallet, 'opened' | 'active' | 'balance'>, mutations: number | null) =>
+  w.active && (!w.opened || (mutations === 0 && w.balance === 0));
 
 export const isLow = (w: Wallet) => w.lowAt !== undefined && w.lowAt > 0 && w.balance < w.lowAt;
 

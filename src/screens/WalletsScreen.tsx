@@ -375,7 +375,7 @@ function WalletDetail({
         ) : !rows ? (
           <ActivityIndicator style={styles.loading} color={colors.ink} />
         ) : rows.length === 0 ? (
-          <Text style={[type.caption, styles.center]}>Belum ada mutasi.</Text>
+          <Text style={[type.caption, styles.center]}>Belum ada mutasi dalam 60 hari terakhir.</Text>
         ) : (
           groups.map((g) => (
             <View key={g.day} style={styles.group}>

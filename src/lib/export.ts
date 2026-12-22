@@ -70,10 +70,25 @@ export const SALES_HEADER = [
   'Modal satuan',
   'Total jual',
   'Total modal',
+  'Diskon',
   'Untung',
   'Pembayaran',
   'Catatan',
 ];
+
+/** Bagi diskon satu transaksi ke tiap barang sesuai harganya; jumlahnya selalu pas sama dengan diskonnya. */
+export function splitDiscount(discount: number, totals: number[]): number[] {
+  const all = totals.reduce((a, b) => a + b, 0);
+  if (!discount || !all) return totals.map(() => 0);
+  let sum = 0;
+  let given = 0;
+  return totals.map((t) => {
+    sum += t;
+    const d = Math.round((discount * sum) / all) - given;
+    given += d;
+    return d;
+  });
+}
 
 /**
  * Satu baris per BARANG (bukan per transaksi), supaya bisa dijumlah & difilter per produk di Excel.
@@ -83,8 +98,9 @@ export const SALES_HEADER = [
 export function salesCsv(sales: Sale[]) {
   const rows = [...sales]
     .sort((a, b) => a.clientCreatedAt - b.clientCreatedAt)
-    .flatMap((s) =>
-      s.items.map((i) => {
+    .flatMap((s) => {
+      const discounts = splitDiscount(s.discount ?? 0, s.items.map((i) => i.price * i.qty));
+      return s.items.map((i, n) => {
         const hasCost = i.cost !== undefined;
         return [
           s.day || dayKey(new Date(s.clientCreatedAt)), // tanggal = hari usaha
@@ -99,12 +115,13 @@ export function salesCsv(sales: Sale[]) {
           hasCost ? i.cost : '',
           i.price * i.qty,
           hasCost ? (i.cost ?? 0) * i.qty : '',
-          hasCost ? (i.price - (i.cost ?? 0)) * i.qty : '',
+          discounts[n],
+          hasCost ? (i.price - (i.cost ?? 0)) * i.qty - discounts[n] : '',
           paymentLabel(s),
           s.note,
         ];
-      }),
-    );
+      });
+    });
   return csv(SALES_HEADER, rows);
 }
 

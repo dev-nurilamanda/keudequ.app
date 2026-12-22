@@ -58,10 +58,10 @@ export function SalesScreen({ day, today, onChangeDay, sales, error, sync, cartC
         <View style={styles.hero}>
           <View style={styles.heroTop}>
             <InfoLabel
-              label={isToday ? 'Untung hari ini' : `Untung ${dayLabel}`}
+              label={isToday ? 'Untung kotor hari ini' : `Untung kotor ${dayLabel}`}
               style={font(500, 14, '#FFFFFF')}
               color={colors.heroMuted}
-              info="Untung kotor: harga jual dikurangi modal barang. Belum dipotong beban, seperti admin bank atau biaya isi ulang saldo."
+              info="Harga jual dikurangi modal, diskon, dan biaya bank transfer. Belum dipotong Pengeluaran dan selisih laci. Untung bersihnya ada di Laporan."
             />
             <Text
               style={[font(800, 28, !sum.count ? colors.heroMuted : sum.profit < 0 ? '#FF8A80' : colors.mint), styles.tight]}
