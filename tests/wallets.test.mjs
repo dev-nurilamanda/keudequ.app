@@ -231,3 +231,29 @@ test('pindah saldo: catatan sendiri tampil di kedua dompet (permintaan Nuril 21 
   assert.deepEqual(describe(mv(''), 'bsi', 2500000), { title: 'Dari Laci tunai', sub: 'Pindah saldo' });
   assert.deepEqual(describe(mv('Biaya admin 2500', 2500), 'cash', -2502500), { title: 'Ke Bank Syariah Indonesia (BSI)', sub: 'Pindah saldo + biaya admin' });
 });
+
+test('barang fisik otomatis memotong dompet Persediaan; sumber yang dipilih, digital, dan kios tanpa dompet itu tidak berubah', () => {
+  const w = (id, name, kind, over = {}) => ({ id, name, kind, balance: 0, active: true, payable: false, source: kind === 'server', opened: true, order: 0, ...over });
+  const base = [w('cash', 'Laci tunai', 'cash'), w('dg', 'Server A', 'server')];
+  const shelf = w('rak', 'persediaan ', 'server');
+  const cut = (item, wallets) =>
+    saleLines({ total: 15_000, paymentMethod: 'cash', items: [{ cost: 12_000, qty: 1, ...item }] }, wallets).find((l) => l.amt === -12_000).acc;
+
+  assert.equal(cut({ type: 'goods' }, [...base, shelf]), 'w:rak');
+  assert.equal(cut({ type: 'goods', source: 'Grosir Pasar' }, [...base, shelf]), 'w:rak', 'nama toko grosir bukan dompet');
+  assert.equal(cut({ type: 'goods', source: 'Server A' }, [...base, shelf]), 'w:dg', 'pilihan pemilik tetap dipakai');
+  assert.equal(cut({ type: 'digital' }, [...base, shelf]), 'stock', 'digital tidak pernah memotong barang di rak');
+  assert.equal(cut({ type: 'goods' }, base), 'stock', 'tanpa dompet Persediaan: seperti dulu');
+  assert.equal(cut({ type: 'goods' }, [...base, { ...shelf, active: false }]), 'stock');
+  assert.equal(cut({ type: 'goods' }, [...base, { ...shelf, source: false }]), 'stock');
+
+  // Kulakan 600.000 lalu laku satu: modal usaha naik hanya sebesar untungnya.
+  const bal = { cash: 4_037_000, rak: 0 };
+  const post = (lines) => Object.entries(walletDeltas(lines)).forEach(([id, a]) => (bal[id] += a));
+  post(moveLines('cash', 'rak', 600_000, 0));
+  const sale = saleLines({ total: 15_000, paymentMethod: 'cash', items: [{ type: 'goods', cost: 12_000, qty: 1 }] }, [...base, shelf]);
+  post(sale);
+  assert.deepEqual(bal, { cash: 3_452_000, rak: 588_000 });
+  post(reverseLines(sale));
+  assert.deepEqual(bal, { cash: 3_437_000, rak: 600_000 }, 'batal mengembalikan keduanya');
+});

@@ -168,7 +168,7 @@ type SaleForJournal = {
   discount?: number;
   paymentMethod: string;
   accountId?: string;
-  items: { cost?: number; qty: number; source?: string }[];
+  items: { type?: string; cost?: number; qty: number; source?: string }[];
 };
 
 /** Dompet tempat uang penjualan masuk; null = utang (piutang) atau dompet belum ada. */
@@ -182,7 +182,8 @@ export function payAccount(sale: Pick<SaleForJournal, 'paymentMethod' | 'account
  * Jurnal penjualan:
  *   Dompet bayar / Piutang (D) total  ·  Pendapatan (K) total
  *   Modal/HPP (D) modal  ·  Dompet sumber modal (K) — mis. jual pulsa Digipos mengurangi saldo Digipos —
- *   atau Persediaan (K) bila sumbernya bukan dompet (barang, grosir).
+ *   Barang fisik tanpa dompet sumber memotong dompet bernama "Persediaan" bila ada;
+ *   selain itu akun Persediaan (K).
  * null = tidak dijurnal (dompet bayar belum ada).
  */
 /** Dompet yang boleh jadi sumber modal: aktif, bukan tunai, dan diizinkan pemilik. */
@@ -204,11 +205,15 @@ export function uncutSources(items: { type: string; cost?: number; qty: number; 
   return [...out];
 }
 
+/** Nama dompet yang menampung nilai barang di rak. Diisi lewat Pindah saldo saat kulakan (Nuril 23 Des). */
+const STOCK_WALLET = 'Persediaan';
+
 export function saleLines(sale: SaleForJournal, wallets: Wallet[]): Line[] | null {
   const pay = payAccount(sale, wallets);
   if (!pay) return null;
   // Kunci platform: "Bank Syariah Indonesia" di produk tetap cocok dengan dompet "Bank Syariah Indonesia (BSI)".
   const byName = new Map(wallets.filter(isSource).map((w) => [platformKey(w.name), w.id]));
+  const shelf = byName.get(platformKey(STOCK_WALLET));
   const credits = new Map<string, number>();
   let cost = 0;
   for (const it of sale.items) {
@@ -216,7 +221,8 @@ export function saleLines(sale: SaleForJournal, wallets: Wallet[]): Line[] | nul
     const c = it.cost * it.qty;
     if (!c) continue;
     cost += c;
-    const w = it.source ? byName.get(platformKey(it.source)) : undefined;
+    // Barang fisik tanpa dompet sumber otomatis memotong dompet Persediaan: kasir tidak perlu mengingatnya.
+    const w = (it.source ? byName.get(platformKey(it.source)) : undefined) ?? (it.type === 'goods' ? shelf : undefined);
     const acc = w ? wacc(w) : 'stock';
     credits.set(acc, (credits.get(acc) ?? 0) + c);
   }

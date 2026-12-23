@@ -723,3 +723,8 @@ Draf: `docs/design/sisa-bon/draf.png` (angka contoh).
 - Penjualan: pelunasan tampil sebagai kartu di daftar, tidak ikut Pendapatan, Untung, atau jumlah transaksi.
 - Riwayat: judul "Pelunasan <nama>", keterangan memuat sisa sesudah pembayaran itu.
 - Detail pelunasan dan detail transaksi bon: "Perjalanan bon" (dibuat, tiap cicilan, pembatalan, sisa).
+
+## Persediaan sebagai dompet (disetujui & dibangun 23 Des, menunggu uji di HP Nuril)
+- Dompet bernama "Persediaan" (jenis server, sumber modal) menampung nilai barang; kulakan = Pindah saldo Laci → Persediaan.
+- Barang fisik yang sumber modalnya kosong atau bukan dompet otomatis memotong dompet itu. Tanpa dompet itu: seperti dulu.
+- Catatan: jumlah stok tetap ditambah sendiri di produk; di Laporan dompet ini tampil di kelompok "Deposit server".
