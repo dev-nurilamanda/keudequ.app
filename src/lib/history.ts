@@ -4,7 +4,7 @@ import { settlementsOn } from './bon.ts';
 import { walletAccount } from './journalSheet.ts';
 import { formatNumber } from './format.ts';
 import { findPlatform } from './platforms.ts';
-import { CASH_WALLET, OWNER_KINDS, walletDeltas, walletOf, type Journal, type Line, type Wallet } from './wallets.ts';
+import { CASH_WALLET, OWNER_KINDS, moveNote, walletDeltas, walletOf, type Journal, type Line, type Wallet } from './wallets.ts';
 
 /**
  * Riwayat (permintaan Nuril 23 Des): semua kejadian uang satu hari usaha dalam satu daftar, dari jurnal asli.
@@ -214,7 +214,7 @@ export function historyEvents(input: {
           const from = short(walletWhere(j.lines, (a) => a < 0)) || j.meta?.from || 'dompet lain';
           const to = short(walletWhere(j.lines, (a) => a > 0)) || j.meta?.to || 'dompet lain';
           const fee = sum(j.lines, 'fee');
-          const own = /^Biaya admin \d+$/.test(note) ? '' : note;
+          const own = moveNote(j);
           add({
             // Biaya adminnya terhitung di tab Pengeluaran, jadi ikut tampil di saringan itu.
             groups: fee ? ['Dompet', 'Pengeluaran'] : ['Dompet'],

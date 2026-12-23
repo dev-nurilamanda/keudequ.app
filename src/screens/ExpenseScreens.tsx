@@ -9,7 +9,7 @@ import { Screen } from '../components/Screen';
 import { Select } from '../components/Select';
 import { WalletSelect } from '../components/WalletSelect';
 import { setExpenseTypes, type Business } from '../lib/business';
-import { addExpenseType, expenseSummary, expenseTypes, validateExpense, type ExpenseRow } from '../lib/expenses';
+import { addExpenseType, expenseSummary, expenseTypes, feeSource, validateExpense, type ExpenseRow } from '../lib/expenses';
 import { formatNumber, formatRupiah } from '../lib/format';
 import { formatDay } from '../lib/reports';
 import { dayKey } from '../lib/sales';
@@ -136,7 +136,7 @@ export function ExpensePage({
                   {g.rows.map((r, i) => {
                     const sub = [
                       TIME.format(new Date(r.j.at)),
-                      r.voided ? 'Batal (salah catat)' : r.j.kind === 'move' ? 'Pindah saldo' : r.j.note,
+                      r.voided ? 'Batal (salah catat)' : r.j.kind === 'move' ? moveLabel(r.j) : r.j.note,
                       !r.voided && r.j.by && r.j.by !== business.ownerUid ? 'oleh kasir' : '',
                       r.j.pending ? 'belum terkirim' : '',
                     ].filter(Boolean);
@@ -351,6 +351,8 @@ function ExpenseDetailSheet({
       },
     ]);
   };
+  const move = r?.j.kind === 'move' ? feeSource(r.j) : null;
+  const note = move ? move.note : r?.j.note;
   const by = !r?.j.by ? '—' : r.j.by === business.ownerUid ? 'Pemilik' : 'Kasir';
   return (
     <BottomSheet
@@ -369,13 +371,13 @@ function ExpenseDetailSheet({
             {r.j.kind === 'move' ? (
               <>
                 <Divider />
-                <KV k="Asal" v="Biaya admin Pindah saldo" />
+                <KV k="Untuk" v={move?.to ? `Pindah ${formatNumber(move.amount)} ke ${move.to}` : 'Pindah saldo'} />
               </>
             ) : null}
-            {r.j.note && r.j.kind === 'expense' ? (
+            {note ? (
               <>
                 <Divider />
-                <KV k="Catatan" v={r.j.note} />
+                <KV k="Catatan" v={note} />
               </>
             ) : null}
             <Divider />
@@ -401,6 +403,12 @@ function ExpenseDetailSheet({
     </BottomSheet>
   );
 }
+
+/** "ShopeePay → WeKios": biaya admin itu untuk pindah ke mana. */
+const moveLabel = (j: Journal) => {
+  const m = feeSource(j);
+  return m.from && m.to ? `${m.from} → ${m.to}` : 'Pindah saldo';
+};
 
 function KV({ k, v }: { k: string; v: string }) {
   return (

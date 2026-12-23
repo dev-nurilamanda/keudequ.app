@@ -1,4 +1,5 @@
-import { reverseLines, wacc, walletOf, type Journal, type Line } from './wallets.ts';
+import { findPlatform } from './platforms.ts';
+import { moveNote, reverseLines, wacc, walletOf, type Journal, type Line } from './wallets.ts';
 
 /**
  * Pengeluaran / beban operasional (sewa, listrik, gaji, …).
@@ -68,6 +69,16 @@ export function validateExpense(typeId: string | undefined, wallet: { id: string
   if (!wallet) return 'Pilih dompet pembayar.';
   if (!(amount > 0)) return 'Isi jumlah.';
   return null;
+}
+
+/**
+ * Biaya admin itu untuk pindah apa (Nuril 23 Des: admin isi WeKios cuma tertulis "Pindah saldo").
+ * Dibaca dari jurnalnya sendiri, jadi catatan lama ikut jelas. '' = jurnal lama tanpa nama dompet.
+ */
+export function feeSource(j: Journal): { from: string; to: string; amount: number; note: string } {
+  const short = (n?: string) => (n ? (findPlatform(n)?.short ?? n) : '');
+  const amount = j.lines.reduce((s, l) => s + (walletOf(l.acc) && l.amt > 0 ? l.amt : 0), 0);
+  return { from: short(j.meta?.from), to: short(j.meta?.to), amount, note: moveNote(j) };
 }
 
 export type ExpenseRow = { j: Journal; typeId: string; name: string; amount: number; walletId: string | null; voided: boolean };

@@ -11,6 +11,7 @@
  * drawing (prive: uang usaha diambil pemilik), fee (beban admin bank).
  */
 
+import { formatNumber } from './format.ts';
 import { findPlatform, platformKey } from './platforms.ts';
 
 /** goods = nilai barang di rak (Persediaan): harta, tapi bukan uang (Nuril 23 Des). */
@@ -287,6 +288,9 @@ export function walletRows(journals: Journal[], walletId: string, balance: numbe
 /** Nama dompet di jurnal lama ditampilkan resmi ("Dana" -> "DANA"); jurnal tidak diubah. */
 const shown = (n?: string) => (n ? (findPlatform(n)?.name ?? n) : n);
 
+/** Catatan pemilik di Pindah saldo; catatan otomatis lama "Biaya admin N" diabaikan. */
+export const moveNote = (j: Pick<Journal, 'note'>) => (/^Biaya admin \d+$/.test(j.note) ? '' : j.note.trim());
+
 export function describe(j: Journal, walletId: string, amount: number): { title: string; sub: string } {
   switch (j.kind) {
     case 'opening':
@@ -295,10 +299,10 @@ export function describe(j: Journal, walletId: string, amount: number): { title:
       if (j.meta?.act === 'settle') return { title: 'Pelunasan bon', sub: j.note };
       if (j.meta?.act === 'unsettle') return { title: 'Pelunasan bon dibatalkan', sub: j.note };
       if (j.meta?.act === 'count') return { title: amount < 0 ? 'Laci kurang saat dihitung' : 'Laci lebih saat dihitung', sub: 'Disamakan dengan hitungan fisik' };
-      // Catatan pemilik (Nuril 21 Des) menggantikan "Pindah saldo"; catatan otomatis lama "Biaya admin N" diabaikan.
-      const note = /^Biaya admin \d+$/.test(j.note) ? '' : j.note.trim();
-      const fee = amount < 0 && j.lines.some((l) => l.acc === 'fee');
-      const sub = note ? (fee ? `${note} · + biaya admin` : note) : fee ? 'Pindah saldo + biaya admin' : 'Pindah saldo';
+      // Catatan pemilik (Nuril 21 Des) menggantikan "Pindah saldo".
+      const what = moveNote(j) || 'Pindah saldo';
+      const fee = amount < 0 ? j.lines.reduce((s, l) => s + (l.acc === 'fee' ? l.amt : 0), 0) : 0;
+      const sub = fee ? `${what} + admin ${formatNumber(fee)}` : what;
       return amount > 0
         ? { title: `Dari ${shown(j.meta?.from) ?? 'dompet lain'}`, sub }
         : { title: `Ke ${shown(j.meta?.to) ?? 'dompet lain'}`, sub };

@@ -4,6 +4,7 @@ import {
   addExpenseType,
   expenseLines,
   expenseSummary,
+  feeSource,
   expenseTypes,
   readExpenseTypes,
   validateExpense,
@@ -72,4 +73,11 @@ test('ringkasan bulan: total, per jenis (terbesar dulu), biaya admin Pindah sald
   assert.deepEqual(s.rows.map((r) => [r.j.id, r.voided]), [['3', true], ['2', false], ['8', false], ['5', false], ['1', false]]);
   assert.equal(s.rows.find((r) => r.j.id === '5').name, 'Biaya admin bank');
   assert.equal(s.rows.find((r) => r.j.id === '5').walletId, 'cash');
+});
+
+test('biaya admin menyebut untuk pindah apa: tujuan, jumlah, catatan; jurnal lama tanpa nama tetap aman', () => {
+  const lines = [{ acc: 'w:b', amt: 250000 }, { acc: 'fee', amt: 2000 }, { acc: 'w:a', amt: -252000 }];
+  const mv = (extra) => J('m', 'move', '2026-12-23', lines, extra);
+  assert.deepEqual(feeSource(mv({ meta: { from: 'ShopeePay', to: 'Bank Syariah Indonesia (BSI)' }, note: 'Isi saldo' })), { from: 'ShopeePay', to: 'BSI', amount: 250000, note: 'Isi saldo' });
+  assert.deepEqual(feeSource(mv({ meta: undefined, note: 'Biaya admin 2000' })), { from: '', to: '', amount: 250000, note: '' });
 });

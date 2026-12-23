@@ -226,10 +226,10 @@ test('pindah saldo: catatan sendiri tampil di kedua dompet (permintaan Nuril 21 
   // Given catatan "Setor hasil jualan minggu ini", Then tampil di BSI (masuk) dan Laci tunai (keluar).
   assert.deepEqual(describe(mv('Setor hasil jualan minggu ini'), 'bsi', 2500000), { title: 'Dari Laci tunai', sub: 'Setor hasil jualan minggu ini' });
   assert.deepEqual(describe(mv('Setor hasil jualan minggu ini'), 'cash', -2500000), { title: 'Ke Bank Syariah Indonesia (BSI)', sub: 'Setor hasil jualan minggu ini' });
-  assert.deepEqual(describe(mv('Setor', 2500), 'cash', -2502500), { title: 'Ke Bank Syariah Indonesia (BSI)', sub: 'Setor · + biaya admin' });
-  // Catatan kosong & jurnal lama ("Biaya admin 2500" otomatis) → tetap seperti dulu.
+  assert.deepEqual(describe(mv('Setor', 2500), 'cash', -2502500), { title: 'Ke Bank Syariah Indonesia (BSI)', sub: 'Setor + admin 2.500' });
+  // Catatan kosong & jurnal lama ("Biaya admin 2500" otomatis) → "Pindah saldo", jumlah adminnya terlihat.
   assert.deepEqual(describe(mv(''), 'bsi', 2500000), { title: 'Dari Laci tunai', sub: 'Pindah saldo' });
-  assert.deepEqual(describe(mv('Biaya admin 2500', 2500), 'cash', -2502500), { title: 'Ke Bank Syariah Indonesia (BSI)', sub: 'Pindah saldo + biaya admin' });
+  assert.deepEqual(describe(mv('Biaya admin 2500', 2500), 'cash', -2502500), { title: 'Ke Bank Syariah Indonesia (BSI)', sub: 'Pindah saldo + admin 2.500' });
 });
 
 test('barang fisik otomatis memotong dompet Persediaan; sumber yang dipilih, digital, dan kios tanpa dompet itu tidak berubah', () => {

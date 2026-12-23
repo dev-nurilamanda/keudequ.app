@@ -730,3 +730,6 @@ Draf: `docs/design/sisa-bon/draf.png` (angka contoh).
 - Jumlah stok tetap ditambah sendiri di produk.
 - **Jenis dompet "Barang"** (temuan Nuril 23 Des: belum ada jenis yang cocok, "Server" harus dihafal). Nama terisi "Persediaan", selalu sumber modal,
   tidak menerima pembayaran, tidak ikut Total uang; tampil di bagian "Barang" di Dompet dan Laporan. Dompet Server bernama "Persediaan" tetap dikenali; ganti lewat Ubah dompet.
+
+## Biaya admin menyebut tujuannya (disetujui & dibangun 23 Des, menunggu uji di HP Nuril)
+- Daftar Pengeluaran "asal → tujuan"; rincian "Untuk: Pindah N ke X" + catatan; mutasi dompet asal "+ admin N". Dibaca dari jurnal, catatan lama ikut.
