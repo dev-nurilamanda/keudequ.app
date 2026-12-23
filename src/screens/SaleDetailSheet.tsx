@@ -1,5 +1,5 @@
 import { Alert, StyleSheet, Text, View } from 'react-native';
-import { BottomSheet } from '../components/BottomSheet';
+import { SheetModal, SheetPanel } from '../components/BottomSheet';
 import { Card, Divider } from '../components/Card';
 import { PillButton } from '../components/PillButton';
 import { formatRupiah } from '../lib/format';
@@ -19,11 +19,18 @@ type Props = {
   onDone: (message: string) => void;
 };
 
-/** Detail transaksi + Batalkan / Pulihkan (ADR-008). */
-export function SaleDetailSheet({ bizId, uid, sale, productExists, onClose, onDone }: Props) {
-  const debt = sale?.paymentMethod === 'debt';
+export function SaleDetailSheet({ sale, ...rest }: Props) {
+  return (
+    <SheetModal visible={sale !== null} onClose={rest.onClose}>
+      {sale ? <SaleDetailPanel sale={sale} {...rest} /> : null}
+    </SheetModal>
+  );
+}
+
+/** Detail transaksi + Batalkan / Pulihkan (ADR-008). Dipakai di Penjualan dan di dalam lembar Riwayat. */
+export function SaleDetailPanel({ bizId, uid, sale, productExists, onClose, onDone }: Props & { sale: Sale }) {
+  const debt = sale.paymentMethod === 'debt';
   const { journals: settlements, error: settleError } = useSettlements(bizId, debt);
-  if (!sale) return <BottomSheet visible={false} title="" onClose={onClose}>{null}</BottomSheet>;
 
   const cost = saleCost(sale);
   const title = saleTitle(sale.items);
@@ -105,8 +112,7 @@ export function SaleDetailSheet({ bizId, uid, sale, productExists, onClose, onDo
   };
 
   return (
-    <BottomSheet
-      visible
+    <SheetPanel
       title={title}
       subtitle={`Dicatat ${formatDay(sale.day)}, pukul ${formatTime(sale.clientCreatedAt)}${sale.pending ? ' · belum terkirim' : ''}`}
       onClose={onClose}
@@ -154,7 +160,7 @@ export function SaleDetailSheet({ bizId, uid, sale, productExists, onClose, onDo
       </Card>
 
       {sale.voided ? <Text style={[font(500, 12.5, colors.muted), styles.note]}>Dibatalkan, tidak dihitung.</Text> : null}
-    </BottomSheet>
+    </SheetPanel>
   );
 }
 

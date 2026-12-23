@@ -66,13 +66,13 @@ test('salin jurnal: bentuk tabel Nuril, tanpa judul, angka polos, 0 tidak kosong
   const k = shop();
   assert.equal(journalTsv(DAY, journalRows(DAY, k.journals, k.wallets, k.sales)), '', 'hari kosong');
   k.sell(100_000, 80_000, 'WeKios', 'cash');
-  k.sell(35_000, 20_000, 'Grosir', 'debt', undefined, 'Nistiahilda');
+  k.sell(35_000, 20_000, 'Grosir', 'debt', undefined, 'Budi');
   k.trx('transfer', 500_000, 5_000);
   k.trx('withdraw', 300_000, 5_000);
   assert.deepEqual(journalTsv(DAY, journalRows(DAY, k.journals, k.wallets, k.sales)).split('\n'), [
     '21/12/2026\tKas Tunai\tKas Tunai bertambah per Tanggal 21/12/2026\t305000\t0',
     '21/12/2026\tBank Syariah Indonesia (BSI)\tSaldo Bank Syariah Indonesia (BSI) berkurang per Tanggal 21/12/2026\t0\t195000',
-    '21/12/2026\tPiutang\tBon Nistiahilda per Tanggal 21/12/2026\t35000\t0',
+    '21/12/2026\tPiutang\tBon Budi per Tanggal 21/12/2026\t35000\t0',
     '21/12/2026\tPenjualan\tPenjualan per Tanggal 21/12/2026\t0\t135000',
     '21/12/2026\tPendapatan Transfer\tPendapatan Transfer per Tanggal 21/12/2026\t0\t5000',
     '21/12/2026\tPendapatan Tarik Tunai\tPendapatan Tarik Tunai per Tanggal 21/12/2026\t0\t5000',

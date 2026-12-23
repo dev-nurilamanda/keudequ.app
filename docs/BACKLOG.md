@@ -697,10 +697,13 @@ Draf: `docs/design/audit-70/draf.png`.
 - **Status server** memantau dompet dan data usaha, tanpa angka jumlah.
 - **Pembayaran**: pengutang, catatan, dan diskon tetap saat mengubah barang; uang diterima diisi ulang karena total berubah.
 
-## Halaman Riwayat (draf 23 Des, BELUM disetujui untuk dibangun)
+## Halaman Riwayat + Uang pemilik di Laporan (disetujui & dibangun 23 Des, menunggu uji di HP Nuril)
 Draf: `docs/design/riwayat/draf.png` (angka contoh).
 - Lainnya → Catatan usaha → Riwayat: semua kejadian uang per hari usaha, terbaru di atas; ketuk → debit & kredit. Hanya untuk dilihat.
 - **Aturan wajib (Nuril 23 Des)**: Tambah modal dan Ambil pribadi ada di Riwayat, tapi hanya tampil untuk pemilik.
-- Usulan: transaksi batal tetap tampil sebagai dua kejadian.
+- Transaksi batal tetap tampil sebagai dua kejadian. Penjualan tanpa jurnal ikut tampil, ditandai "tanpa jurnal".
+- "Lihat transaksi" membuka detail penjualan di lembar yang sama (termasuk Batalkan / Pulihkan).
+- Pelunasan bon masuk saringan Dompet; pindah saldo berbiaya admin tampil di Dompet dan Pengeluaran.
+- Laporan: bagian "Uang pemilik" (Tambah modal termasuk saldo awal, Ambil pribadi), khusus pemilik, tidak mengubah untung.
 - **Syarat sebelum kasir pertama masuk**: modal & ambil pribadi masih terlihat anggota di mutasi dompet dan Salin jurnal,
   dan rules masih mengizinkan semua anggota membaca jurnal. Tutup keduanya dan kunci di rules.

@@ -16,11 +16,14 @@ export type SheetRow = { account: string; note: string; debit: number; credit: n
 
 const PLACES: WalletKind[] = ['cash', 'bank', 'ewallet'];
 
-/** "Nistiahilda, Budi +1": yang berutang hari itu, supaya tahu siapa yang ditagih. */
+/** "Ani, Budi +1": yang berutang hari itu, supaya tahu siapa yang ditagih. */
 function debtorNames(sales: Pick<Sale, 'paymentMethod' | 'voided' | 'debtor'>[]) {
   const names = [...new Set(sales.filter((s) => s.paymentMethod === 'debt' && !s.voided && s.debtor?.trim()).map((s) => s.debtor!.trim()))];
   return names.slice(0, 3).join(', ') + (names.length > 3 ? ` +${names.length - 3}` : '');
 }
+
+/** Nama akun sebuah dompet, sama di Google Sheet dan di Riwayat. */
+export const walletAccount = (w: Pick<Wallet, 'id' | 'name'>) => (w.id === CASH_WALLET ? 'Kas Tunai' : (findPlatform(w.name)?.name ?? w.name));
 
 export function journalRows(
   day: string,
@@ -54,7 +57,7 @@ export function journalRows(
   const putWallets = (kinds: WalletKind[]) => {
     for (const k of kinds)
       for (const w of wallets.filter((x) => x.kind === k).sort((a, b) => a.order - b.order)) {
-        const name = w.id === CASH_WALLET ? 'Kas Tunai' : (findPlatform(w.name)?.name ?? w.name);
+        const name = walletAccount(w);
         put(`w:${w.id}`, name, (a) => `${w.id === CASH_WALLET ? name : `Saldo ${name}`} ${a > 0 ? 'bertambah' : 'berkurang'}`);
       }
   };

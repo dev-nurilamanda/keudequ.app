@@ -171,6 +171,7 @@ export function MainTabs({ user, business }: { user: User; business: Business })
         todaySales={todayData.sales}
         wallets={wallets}
         costs={expenses}
+        productExists={productExists}
         onOpenDay={(d) => {
           setDay(d);
           go('sales');

@@ -91,6 +91,20 @@ export function netHistory(days: HistoryDay[], journals: Journal[], from: string
   return rows.sort((a, b) => (a.day < b.day ? 1 : -1));
 }
 
+/** Uang pemilik satu hari: modal masuk & ambil pribadi, dari akun jurnalnya. */
+export function ownerOn(journals: Journal[], day: string) {
+  let capital = 0;
+  let drawn = 0;
+  for (const j of journals) {
+    if (j.day !== day) continue;
+    for (const l of j.lines) {
+      if (l.acc === 'equity') capital -= l.amt;
+      if (l.acc === 'drawing') drawn += l.amt;
+    }
+  }
+  return { capital, drawn };
+}
+
 export type Recap = {
   day: string;
   count: number;
@@ -115,6 +129,10 @@ export type Recap = {
   drawerBalance: number;
   drawerDiff: number;
   netProfit: number;
+  /** Uang pribadi pemilik yang masuk hari itu (saldo awal + tambah modal). Tidak mengubah untung. */
+  capital: number;
+  /** Ambil pribadi (prive) hari itu. Tidak mengubah untung. */
+  drawn: number;
   wallets: RecapWallet[];
   /** Laci + bank + e-wallet. Deposit server tidak ikut. */
   totalMoney: number;
@@ -162,6 +180,7 @@ export function buildRecap(day: string, sales: RecapSale[], journals: Journal[],
     drawerBalance,
     drawerDiff,
     netProfit: productRevenue + serviceRevenue - cost - expense + drawerDiff,
+    ...ownerOn(journals, day),
     wallets,
     totalMoney: bal((w) => w.kind !== 'server'),
   };

@@ -437,18 +437,24 @@ export function useExpenseJournal(bizId: string, enabled: boolean) {
 
 /**
  * Semua jurnal sejak `fromMs` (ID jurnal = waktu → rentang documentId, indeks bawaan).
+ * `toMs` = batas akhir (Riwayat: satu hari saja).
  * Untuk rekap Laporan: pengeluaran hari itu + mutasi sesudah tutup buku (saldo akhir hari).
  */
-export function useJournalSince(bizId: string, fromMs: number) {
+export function useJournalSince(bizId: string, fromMs: number, toMs?: number) {
   const [got, setGot] = useState<{ fromMs: number; journals: Journal[] | null; error: string | null } | null>(null);
   useEffect(() => {
     return onSnapshot(
-      query(collection(getFirestore(), `businesses/${bizId}/journal`), where(documentId(), '>=', journalId(fromMs, '')), orderBy(documentId())),
+      query(
+        collection(getFirestore(), `businesses/${bizId}/journal`),
+        where(documentId(), '>=', journalId(fromMs, '')),
+        ...(toMs === undefined ? [] : [where(documentId(), '<', journalId(toMs, ''))]),
+        orderBy(documentId()),
+      ),
       { includeMetadataChanges: true },
       (snap) => setGot({ fromMs, journals: snap.docs.map((d) => toJournal(d.id, d.data(), d.metadata.hasPendingWrites)), error: null }),
       (e) => setGot({ fromMs, journals: null, error: e.message }),
     );
-  }, [bizId, fromMs]);
+  }, [bizId, fromMs, toMs]);
   const mine = got && got.fromMs === fromMs ? got : null;
   return { journals: mine?.journals ?? null, error: mine?.error ?? null };
 }

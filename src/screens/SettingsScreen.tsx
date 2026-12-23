@@ -29,6 +29,7 @@ import { ProfileSheet } from './ProfileSheet';
 import { DiscountSheet } from './DiscountSheet';
 import { AboutPage } from './AboutPage';
 import { ExportSheet } from './ExportSheet';
+import { HistoryScreen } from './HistoryScreen';
 import { ReportsScreen } from './ReportsScreen';
 import { TariffSheet } from './TariffSheet';
 
@@ -40,6 +41,7 @@ type Props = {
   wallets: Wallet[] | null;
   /** Jurnal pengeluaran, pindah saldo & hitung laci: untung bersih tiap hari. */
   costs: { journals: Journal[] | null; error: string | null };
+  productExists: (id: string) => boolean;
   /** Ketuk baris hari di Laporan → tab Penjualan pada hari itu. */
   onOpenDay: (day: string) => void;
 };
@@ -59,9 +61,9 @@ const SYNC_SUB: Record<SyncStatus['state'], string> = {
  * Tab "Lainnya" (dulu Pengaturan): akun paling atas (judul bagian = nama pemilik), lalu Catatan usaha
  * (Laporan), Pengaturan, Data. Akun, Laporan & Data dibuka sebagai halaman sendiri; Pengeluaran jadi tab (Nuril 21 Des).
  */
-export function SettingsScreen({ user, business, sync, todaySales, wallets, costs, onOpenDay }: Props) {
+export function SettingsScreen({ user, business, sync, todaySales, wallets, costs, productExists, onOpenDay }: Props) {
   const [open, setOpen] = useState<'export' | 'tariff' | 'discount' | null>(null);
-  const [page, setPage] = useState<'account' | 'reports' | 'data' | 'about' | null>(null);
+  const [page, setPage] = useState<'account' | 'reports' | 'history' | 'data' | 'about' | null>(null);
   const isOwner = business.members[user.uid] === 'owner';
   const t = business.adminTariff;
   const pending = sync.state === 'pending';
@@ -102,12 +104,29 @@ export function SettingsScreen({ user, business, sync, todaySales, wallets, cost
     return (
       <ReportsScreen
         uid={user.uid}
+        isOwner={isOwner}
         bizId={business.id}
         todaySales={todaySales}
         wallets={wallets}
         costs={costs}
         sync={sync}
         onOpenDay={onOpenDay}
+        onBack={() => setPage(null)}
+      />
+    );
+  }
+
+  if (page === 'history') {
+    return (
+      <HistoryScreen
+        uid={user.uid}
+        ownerUid={business.ownerUid}
+        isOwner={isOwner}
+        bizId={business.id}
+        todaySales={todaySales}
+        wallets={wallets}
+        sync={sync}
+        productExists={productExists}
         onBack={() => setPage(null)}
       />
     );
@@ -142,6 +161,8 @@ export function SettingsScreen({ user, business, sync, todaySales, wallets, cost
             value={profit === null ? '' : `Bersih hari ini · ${formatRupiah(profit)}`}
             onPress={() => setPage('reports')}
           />
+          <Divider />
+          <SettingsRow icon="time-outline" title="Riwayat" onPress={() => setPage('history')} />
         </Card>
 
         {isOwner ? (

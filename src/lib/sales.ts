@@ -372,3 +372,22 @@ export function useDebtSales(bizId: string) {
   );
   return { sales, error };
 }
+
+/** Satu penjualan, langsung dari dokumennya: pembatalan bisa menyangkut penjualan hari lain. `id` null = tidak mendengarkan. */
+export function useSale(bizId: string, id: string | null) {
+  const [got, setGot] = useState<{ id: string; sale: Sale | null; error: string | null } | null>(null);
+  useEffect(() => {
+    if (!id) return;
+    return onSnapshot(
+      doc(getFirestore(), `businesses/${bizId}/sales/${id}`),
+      { includeMetadataChanges: true },
+      (snap) => {
+        if (snap.exists()) setGot({ id, sale: toSale(snap.id, snap.data() as Record<string, unknown>, snap.metadata.hasPendingWrites), error: null });
+        else setGot({ id, sale: null, error: snap.metadata.fromCache ? 'Transaksi ini belum ada di HP. Coba lagi saat ada sinyal.' : 'Transaksi ini sudah tidak ada.' });
+      },
+      (e) => setGot({ id, sale: null, error: e.message }),
+    );
+  }, [bizId, id]);
+  const mine = got && got.id === id ? got : null;
+  return { sale: mine?.sale ?? null, error: mine?.error ?? null };
+}

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Card, Divider } from '../components/Card';
 import { InfoLabel } from '../components/InfoTip';
+import { DayNav } from '../components/DayNav';
 import { PillButton } from '../components/PillButton';
 import { Screen } from '../components/Screen';
 import { SyncBadge } from '../components/SyncBadge';
@@ -24,6 +25,8 @@ import { CountSheet, SettleSheet } from './ReportSheets';
 type Props = {
   bizId: string;
   uid: string;
+  /** Bagian Uang pemilik hanya untuk pemilik. */
+  isOwner: boolean;
   todaySales: Sale[] | null;
   wallets: Wallet[] | null;
   /** Jurnal pengeluaran, pindah saldo & hitung laci: untung bersih tiap hari di riwayat. */
@@ -42,7 +45,7 @@ const hh = (h: number) => `${pad(h)}.00`;
  * Laporan = rekap tutup kios (Nuril 21 Des, draf rekap.png): satu hari usaha (04.00–03.59),
  * hasil hari itu, bon, hitung fisik laci, posisi uang saat tutup, lalu "Salin jurnal" → Google Sheet.
  */
-export function ReportsScreen({ bizId, uid, todaySales, wallets, costs, sync, onOpenDay, onBack }: Props) {
+export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, costs, sync, onOpenDay, onBack }: Props) {
   const today = dayKey();
   const [day, setDay] = useState(today);
   const isToday = day === today;
@@ -102,26 +105,12 @@ export function ReportsScreen({ bizId, uid, todaySales, wallets, costs, sync, on
   return (
     <Screen title="Laporan" aside={<SyncBadge status={sync} quiet />} onBack={onBack}>
       <ScrollView ref={scroller} contentContainerStyle={styles.content}>
-        <View style={styles.dayNav}>
-          <Pressable onPress={() => setDay(shiftDay(day, -1))} hitSlop={10} accessibilityLabel="Hari sebelumnya" style={styles.navBtn}>
-            <Ionicons name="chevron-back" size={20} color={colors.ink} />
-          </Pressable>
-          <View style={styles.flex}>
-            <Text style={[font(700, 15), styles.center]}>{isToday ? `Hari ini, ${formatDay(day)}` : formatDay(day)}</Text>
-            <Text style={[type.tiny, styles.center]}>
-              Hari usaha {formatShortDay(day)} {hh(CLOSE_HOUR)} – {formatShortDay(shiftDay(day, 1))} {pad(CLOSE_HOUR - 1)}.59
-            </Text>
-          </View>
-          <Pressable
-            onPress={() => setDay(shiftDay(day, 1))}
-            disabled={isToday}
-            hitSlop={10}
-            accessibilityLabel="Hari berikutnya"
-            style={[styles.navBtn, isToday && styles.off]}
-          >
-            <Ionicons name="chevron-forward" size={20} color={colors.ink} />
-          </Pressable>
-        </View>
+        <DayNav
+          day={day}
+          today={today}
+          sub={`Hari usaha ${formatShortDay(day)} ${hh(CLOSE_HOUR)} – ${formatShortDay(shiftDay(day, 1))} ${pad(CLOSE_HOUR - 1)}.59`}
+          onChange={setDay}
+        />
 
         <View style={styles.hero}>
           <Text style={font(500, 13.5, colors.heroMuted)}>{isToday ? 'Untung bersih hari ini' : 'Untung bersih'}</Text>
@@ -260,6 +249,24 @@ export function ReportsScreen({ bizId, uid, todaySales, wallets, costs, sync, on
             disabled={!recap}
           />
         )}
+
+        {isOwner ? (
+          <>
+            <Text style={[type.section, styles.sectionTitle]}>Uang pemilik</Text>
+            <Card>
+              {!view ? (
+                <ActivityIndicator style={styles.loading} color={colors.ink} />
+              ) : (
+                <>
+                  <Row label="Tambah modal" value={show(signed(view.capital))} />
+                  <Divider />
+                  <Row label="Ambil pribadi" value={show(minus(view.drawn))} />
+                </>
+              )}
+            </Card>
+            <Text style={[type.caption, styles.note]}>Tidak mengubah untung, hanya mengubah uang usaha.</Text>
+          </>
+        ) : null}
 
         <View style={styles.sectionRow}>
           <InfoLabel
@@ -448,9 +455,6 @@ function History({
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingBottom: 32, gap: 8 },
-  dayNav: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.card, borderRadius: radius.card, padding: 8 },
-  navBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.field, alignItems: 'center', justifyContent: 'center' },
-  off: { opacity: 0.3 },
   center: { textAlign: 'center' },
   hero: { borderRadius: radius.card, backgroundColor: colors.ink, padding: 20, gap: 6 },
   heroRow: { flexDirection: 'row', gap: 12, marginTop: 6 },
