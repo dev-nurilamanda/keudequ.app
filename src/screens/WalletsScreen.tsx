@@ -157,7 +157,8 @@ export function WalletsScreen({ bizId, uid, isOwner, wallets, error, sync }: Pro
     );
   }
 
-  const active = list.filter((w) => w.active);
+  const active = list.filter((w) => w.active && w.kind !== 'goods');
+  const goods = list.filter((w) => w.active && w.kind === 'goods');
   const inactive = list.filter((w) => !w.active);
 
   return (
@@ -208,6 +209,20 @@ export function WalletsScreen({ bizId, uid, isOwner, wallets, error, sync }: Pro
             ) : (
               <Text style={[type.caption, styles.pad]}>Belum ada dompet.</Text>
             )}
+
+            {goods.length ? (
+              <>
+                <Text style={[type.section, styles.sectionTitle]}>Barang</Text>
+                <Card>
+                  {goods.map((w, i) => (
+                    <View key={w.id}>
+                      {i ? <Divider /> : null}
+                      <WalletRow wallet={w} onPress={() => setOpenId(w.id)} />
+                    </View>
+                  ))}
+                </Card>
+              </>
+            ) : null}
 
             {inactive.length ? (
               <>

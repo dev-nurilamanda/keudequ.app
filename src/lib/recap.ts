@@ -12,11 +12,14 @@ import { CASH_WALLET, walletDeltas } from './wallets.ts';
  * tiap transaksi, masuk Pengeluaran.
  */
 
-export const KIND_ORDER: WalletKind[] = ['cash', 'server', 'ewallet', 'bank'];
+export const KIND_ORDER: WalletKind[] = ['cash', 'server', 'ewallet', 'bank', 'goods'];
+
+/** Uang yang bisa dipakai apa saja; deposit server hanya untuk jualan pulsa, barang harus laku dulu. */
+export const isMoney = (k: WalletKind) => k !== 'server' && k !== 'goods';
 
 export type RecapWallet = { id: string; name: string; kind: WalletKind; balance: number };
 
-/** Dompet aktif, diurutkan Laci → Server → E-wallet → Bank, lalu urutan di tab Dompet. */
+/** Dompet aktif, diurutkan Laci → Server → E-wallet → Bank → Barang, lalu urutan di tab Dompet. */
 export function orderWallets<T extends Pick<Wallet, 'kind' | 'order' | 'active'>>(wallets: T[]): T[] {
   return wallets
     .filter((w) => w.active)
@@ -134,7 +137,7 @@ export type Recap = {
   /** Ambil pribadi (prive) hari itu. Tidak mengubah untung. */
   drawn: number;
   wallets: RecapWallet[];
-  /** Laci + bank + e-wallet. Deposit server tidak ikut. */
+  /** Laci + bank + e-wallet. Deposit server dan barang tidak ikut. */
   totalMoney: number;
 };
 
@@ -182,6 +185,6 @@ export function buildRecap(day: string, sales: RecapSale[], journals: Journal[],
     netProfit: productRevenue + serviceRevenue - cost - expense + drawerDiff,
     ...ownerOn(journals, day),
     wallets,
-    totalMoney: bal((w) => w.kind !== 'server'),
+    totalMoney: bal((w) => isMoney(w.kind)),
   };
 }

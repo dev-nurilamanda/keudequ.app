@@ -242,6 +242,10 @@ test('barang fisik otomatis memotong dompet Persediaan; sumber yang dipilih, dig
   assert.equal(cut({ type: 'goods' }, [...base, shelf]), 'w:rak');
   assert.equal(cut({ type: 'goods', source: 'Grosir Pasar' }, [...base, shelf]), 'w:rak', 'nama toko grosir bukan dompet');
   assert.equal(cut({ type: 'goods', source: 'Server A' }, [...base, shelf]), 'w:dg', 'pilihan pemilik tetap dipakai');
+  const goods = w('brg', 'Rak depan', 'goods', { source: true });
+  assert.equal(cut({ type: 'goods' }, [...base, goods]), 'w:brg', 'jenis Barang dikenali apa pun namanya');
+  assert.equal(cut({ type: 'goods' }, [...base, shelf, goods]), 'w:brg');
+  assert.equal(totalBalance([{ ...base[0], balance: 437_000 }, { ...goods, balance: 600_000 }]), 437_000, 'barang bukan uang');
   assert.equal(cut({ type: 'digital' }, [...base, shelf]), 'stock', 'digital tidak pernah memotong barang di rak');
   assert.equal(cut({ type: 'goods' }, base), 'stock', 'tanpa dompet Persediaan: seperti dulu');
   assert.equal(cut({ type: 'goods' }, [...base, { ...shelf, active: false }]), 'stock');

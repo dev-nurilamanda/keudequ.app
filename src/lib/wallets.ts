@@ -13,7 +13,8 @@
 
 import { findPlatform, platformKey } from './platforms.ts';
 
-export type WalletKind = 'cash' | 'bank' | 'ewallet' | 'server';
+/** goods = nilai barang di rak (Persediaan): harta, tapi bukan uang (Nuril 23 Des). */
+export type WalletKind = 'cash' | 'bank' | 'ewallet' | 'server' | 'goods';
 
 export type Wallet = {
   id: string;
@@ -67,6 +68,7 @@ export const KIND_LABEL: Record<WalletKind, string> = {
   bank: 'Bank',
   ewallet: 'E-wallet',
   server: 'Server',
+  goods: 'Barang',
 };
 
 export const KIND_HINT: Record<WalletKind, string> = {
@@ -74,6 +76,7 @@ export const KIND_HINT: Record<WalletKind, string> = {
   bank: 'Bank',
   ewallet: 'E-wallet',
   server: 'Server pulsa',
+  goods: 'Nilai barang di rak',
 };
 
 export const wacc = (walletId: string) => `w:${walletId}`;
@@ -182,7 +185,7 @@ export function payAccount(sale: Pick<SaleForJournal, 'paymentMethod' | 'account
  * Jurnal penjualan:
  *   Dompet bayar / Piutang (D) total  ·  Pendapatan (K) total
  *   Modal/HPP (D) modal  ·  Dompet sumber modal (K) — mis. jual pulsa Digipos mengurangi saldo Digipos —
- *   Barang fisik tanpa dompet sumber memotong dompet bernama "Persediaan" bila ada;
+ *   Barang fisik tanpa dompet sumber memotong dompet berjenis Barang bila ada;
  *   selain itu akun Persediaan (K).
  * null = tidak dijurnal (dompet bayar belum ada).
  */
@@ -205,15 +208,17 @@ export function uncutSources(items: { type: string; cost?: number; qty: number; 
   return [...out];
 }
 
-/** Nama dompet yang menampung nilai barang di rak. Diisi lewat Pindah saldo saat kulakan (Nuril 23 Des). */
-const STOCK_WALLET = 'Persediaan';
+/** Nama bawaan dompet barang. Diisi lewat Pindah saldo saat kulakan (Nuril 23 Des). */
+export const STOCK_WALLET = 'Persediaan';
 
 export function saleLines(sale: SaleForJournal, wallets: Wallet[]): Line[] | null {
   const pay = payAccount(sale, wallets);
   if (!pay) return null;
   // Kunci platform: "Bank Syariah Indonesia" di produk tetap cocok dengan dompet "Bank Syariah Indonesia (BSI)".
-  const byName = new Map(wallets.filter(isSource).map((w) => [platformKey(w.name), w.id]));
-  const shelf = byName.get(platformKey(STOCK_WALLET));
+  const sources = wallets.filter(isSource);
+  const byName = new Map(sources.map((w) => [platformKey(w.name), w.id]));
+  // Dompet berjenis Barang; dompet lama bernama "Persediaan" (jenis Server, build #74) tetap dikenali.
+  const shelf = sources.find((w) => w.kind === 'goods')?.id ?? byName.get(platformKey(STOCK_WALLET));
   const credits = new Map<string, number>();
   let cost = 0;
   for (const it of sale.items) {
@@ -245,8 +250,8 @@ export function saleLines(sale: SaleForJournal, wallets: Wallet[]): Line[] | nul
   ]);
 }
 
-/** Total uang di semua dompet aktif. */
-export const totalBalance = (wallets: Wallet[]) => wallets.filter((w) => w.active).reduce((s, w) => s + w.balance, 0);
+/** Total uang di semua dompet aktif. Barang tidak ikut: harta, tapi tidak bisa dipakai membayar. */
+export const totalBalance = (wallets: Wallet[]) => wallets.filter((w) => w.active && w.kind !== 'goods').reduce((s, w) => s + w.balance, 0);
 
 /**
  * Tombol "Isi saldo awal" muncul bila: saldo awal belum diisi (dompet bawaan), ATAU dompet belum punya

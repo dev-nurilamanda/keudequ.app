@@ -282,6 +282,13 @@ describe('Dompet & jurnal double entry', () => {
     await assertSucceeds(setDoc(doc(db(OWNER), `${BIZ}/wallets/s1`), wal({ source: true })));
     await assertFails(setDoc(doc(db(OWNER), `${BIZ}/wallets/s2`), wal({ source: 'ya' })));
   });
+  it('pemilik boleh membuat dompet Barang, dan mengubah dompet Server lama menjadi Barang', async () => {
+    const goods = wal({ name: 'Persediaan', kind: 'goods', payable: false, source: true, balance: 0 });
+    await assertSucceeds(setDoc(doc(db(OWNER), `${BIZ}/wallets/rak`), goods));
+    await assertFails(setDoc(doc(db(CASHIER), `${BIZ}/wallets/rak2`), goods));
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), `${BIZ}/wallets/lama`), { ...goods, kind: 'server' }));
+    await assertSucceeds(updateDoc(doc(db(OWNER), `${BIZ}/wallets/lama`), { kind: 'goods' }));
+  });
   it('kasir TIDAK bisa menambah dompet', () => assertFails(setDoc(doc(db(CASHIER), `${BIZ}/wallets/x`), wal())));
   it('TIDAK bisa jenis dompet tak dikenal / saldo pecahan', async () => {
     await assertFails(setDoc(doc(db(OWNER), `${BIZ}/wallets/x`), wal({ kind: 'emas' })));

@@ -285,3 +285,13 @@ test('riwayat: untung bersih sama persis dengan Laporan; hari yang hanya berisi 
   const rows = netHistory([{ day: DAY, total: 89_000, count: 2, profit: gross, voided: 0 }], [...k.journals, only, old], '2026-11-22');
   assert.deepEqual(rows.map((r) => [r.day, r.profit]), [[DAY, k.recap().netProfit], ['2026-12-20', -7_000]]);
 });
+
+test('kulakan ke dompet Barang: Total uang turun, untung tetap, jurnal salinan seimbang dengan akun Persediaan', () => {
+  const at = end - 1000;
+  const move = { id: 'k', day: DAY, at, kind: 'move', lines: moveLines('cash', 'rak', 600_000, 0) };
+  const ws = [W('rak', 'Persediaan', 'goods', 600_000, 5), W('cash', 'Laci tunai', 'cash', 437_000), W('wk', 'WeKios', 'server', 500_000, 2)];
+  const r = buildRecap(DAY, [], [move], balancesAt(ws, [move], end));
+  assert.deepEqual([r.totalMoney, r.netProfit, r.expense], [437_000, 0, 0]);
+  assert.deepEqual(r.wallets.map((w) => w.id), ['cash', 'wk', 'rak'], 'Barang paling bawah');
+  assert.deepEqual(journalRows(DAY, [move], ws, []).map((x) => [x.account, x.debit, x.credit]), [['Kas Tunai', 0, 600_000], ['Persediaan', 600_000, 0]]);
+});

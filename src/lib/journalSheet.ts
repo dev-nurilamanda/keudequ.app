@@ -70,7 +70,7 @@ export function journalRows(
   put('transfer', 'Pendapatan Transfer', 'Pendapatan Transfer');
   put('withdraw', 'Pendapatan Tarik Tunai', 'Pendapatan Tarik Tunai');
   put('cogs', 'HPP', 'Modal Penjualan');
-  putWallets(['server']);
+  putWallets(['server', 'goods']);
   put('stock', 'Persediaan', 'Modal barang terjual');
   for (const key of [...sum.keys()].filter((k) => k.startsWith('expense:')).sort()) put(key, 'Pengeluaran', expenseName.get(key) ?? 'Pengeluaran');
   put('fee', 'Pengeluaran', 'Biaya admin bank');

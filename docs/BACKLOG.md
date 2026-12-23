@@ -727,4 +727,6 @@ Draf: `docs/design/sisa-bon/draf.png` (angka contoh).
 ## Persediaan sebagai dompet (disetujui & dibangun 23 Des, menunggu uji di HP Nuril)
 - Dompet bernama "Persediaan" (jenis server, sumber modal) menampung nilai barang; kulakan = Pindah saldo Laci → Persediaan.
 - Barang fisik yang sumber modalnya kosong atau bukan dompet otomatis memotong dompet itu. Tanpa dompet itu: seperti dulu.
-- Catatan: jumlah stok tetap ditambah sendiri di produk; di Laporan dompet ini tampil di kelompok "Deposit server".
+- Jumlah stok tetap ditambah sendiri di produk.
+- **Jenis dompet "Barang"** (temuan Nuril 23 Des: belum ada jenis yang cocok, "Server" harus dihafal). Nama terisi "Persediaan", selalu sumber modal,
+  tidak menerima pembayaran, tidak ikut Total uang; tampil di bagian "Barang" di Dompet dan Laporan. Dompet Server bernama "Persediaan" tetap dikenali; ganti lewat Ubah dompet.

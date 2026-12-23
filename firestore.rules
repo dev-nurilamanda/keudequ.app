@@ -139,7 +139,7 @@ service cloud.firestore {
         function validWallet(w) {
           return w.keys().hasOnly(['name', 'kind', 'payable', 'source', 'lowAt', 'balance', 'opened', 'active', 'order', 'createdAt'])
             && w.name is string && w.name.size() > 0 && w.name.size() <= 40
-            && w.kind in ['cash', 'bank', 'ewallet', 'server']
+            && w.kind in ['cash', 'bank', 'ewallet', 'server', 'goods']
             && w.payable is bool && w.opened is bool && w.active is bool
             && wholeNumber(w.balance)
             && (!('source' in w) || w.source is bool)

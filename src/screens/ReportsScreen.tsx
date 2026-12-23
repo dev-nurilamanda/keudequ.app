@@ -13,7 +13,7 @@ import { formatNumber, formatRupiah } from '../lib/format';
 import { openBons, receivableAt } from '../lib/bon';
 import { countText, summarize, type Sale } from '../lib/ledger';
 import { journalRows, journalTsv, withoutJournal } from '../lib/journalSheet';
-import { balancesAt, buildRecap, netHistory } from '../lib/recap';
+import { balancesAt, buildRecap, isMoney, netHistory } from '../lib/recap';
 import { formatDay, formatShortDay, useDailySummaries, windowStart } from '../lib/reports';
 import { useDaySales, useDebtSales } from '../lib/sales';
 import type { SyncStatus } from '../lib/sync';
@@ -252,7 +252,7 @@ export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, costs,
           <InfoLabel
             label={isToday ? 'Posisi uang sekarang' : 'Posisi uang saat tutup'}
             style={type.section}
-            info={`Saldo tiap dompet pada akhir hari usaha (${pad(CLOSE_HOUR - 1)}.59), dihitung dari catatan. Deposit server tidak ikut Total uang karena hanya bisa dipakai untuk jualan pulsa.`}
+            info={`Saldo tiap dompet pada akhir hari usaha (${pad(CLOSE_HOUR - 1)}.59), dihitung dari catatan. Deposit server tidak ikut Total uang karena hanya bisa dipakai untuk jualan pulsa; barang juga tidak, karena baru jadi uang setelah laku.`}
           />
         </View>
         <Card>
@@ -260,7 +260,7 @@ export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, costs,
             <ActivityIndicator style={styles.loading} color={colors.ink} />
           ) : (
             <>
-              {view.wallets.filter((w) => w.kind !== 'server').map((w) => (
+              {view.wallets.filter((w) => isMoney(w.kind)).map((w) => (
                 <Row key={w.id} label={w.name} value={hideDrawer && w.id === CASH_WALLET ? 'Belum dihitung' : show(formatNumber(w.balance))} tight />
               ))}
               <Divider />
@@ -275,6 +275,15 @@ export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, costs,
                   <Divider />
                   <Text style={[font(600, 11.5, colors.muted), styles.group]}>DEPOSIT SERVER</Text>
                   {view.wallets.filter((w) => w.kind === 'server').map((w) => (
+                    <Row key={w.id} label={w.name} value={show(formatNumber(w.balance))} tight />
+                  ))}
+                </>
+              ) : null}
+              {view.wallets.some((w) => w.kind === 'goods') ? (
+                <>
+                  <Divider />
+                  <Text style={[font(600, 11.5, colors.muted), styles.group]}>BARANG</Text>
+                  {view.wallets.filter((w) => w.kind === 'goods').map((w) => (
                     <Row key={w.id} label={w.name} value={show(formatNumber(w.balance))} tight />
                   ))}
                 </>

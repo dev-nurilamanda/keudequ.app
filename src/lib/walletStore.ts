@@ -146,7 +146,9 @@ export function createDefaultWallets(bizId: string, accounts: PaymentAccount[]) 
 export type WalletInput = { name: string; kind: WalletKind; payable: boolean; source: boolean; lowAt?: number };
 
 const clean = (w: WalletInput) => {
-  const out: Record<string, unknown> = { name: w.name.trim(), kind: w.kind, payable: w.payable, source: w.kind !== 'cash' && w.source };
+  // Barang tidak bisa menerima pembayaran, dan selalu jadi sumber modal barang yang laku.
+  const goods = w.kind === 'goods';
+  const out: Record<string, unknown> = { name: w.name.trim(), kind: w.kind, payable: !goods && w.payable, source: goods || (w.kind !== 'cash' && w.source) };
   if (w.lowAt && w.lowAt > 0) out.lowAt = w.lowAt;
   return out;
 };

@@ -12,15 +12,16 @@ import { PillButton } from '../components/PillButton';
 import { formatNumber, formatRupiah } from '../lib/format';
 import { findPlatform } from '../lib/platforms';
 import { addWallet, deleteWallet, moveBalance, ownerMoney, setOpening, updateWallet } from '../lib/walletStore';
-import { KIND_LABEL, validateMove, validateOwner, validateWallet, type OwnerMode, type Wallet, type WalletKind } from '../lib/wallets';
+import { KIND_LABEL, STOCK_WALLET, validateMove, validateOwner, validateWallet, type OwnerMode, type Wallet, type WalletKind } from '../lib/wallets';
 import { colors, font, type } from '../theme';
 
-const KINDS: WalletKind[] = ['cash', 'bank', 'ewallet', 'server'];
+const KINDS: WalletKind[] = ['cash', 'bank', 'ewallet', 'server', 'goods'];
 export const KIND_ICON: Record<WalletKind, keyof typeof Ionicons.glyphMap> = {
   cash: 'cash-outline',
   bank: 'card-outline',
   ewallet: 'wallet-outline',
   server: 'phone-portrait-outline',
+  goods: 'cube-outline',
 };
 
 const warn = (title: string) => (e: Error) => Alert.alert(title, e.message);
@@ -101,7 +102,7 @@ export function WalletFormSheet({
             <TextInput
               value={name}
               onChangeText={setName}
-              placeholder={kind === 'server' ? 'mis. Digipos, WeKios' : 'mis. Laci tunai'}
+              placeholder={kind === 'server' ? 'mis. Digipos, WeKios' : kind === 'goods' ? `mis. ${STOCK_WALLET}` : 'mis. Laci tunai'}
               placeholderTextColor={colors.muted}
               maxLength={40}
               accessibilityLabel="Nama dompet"
@@ -123,7 +124,8 @@ export function WalletFormSheet({
                     setKind(k);
                     // Ganti jenis: nama resmi jenis lain dikosongkan (DANA bukan bank).
                     const p = findPlatform(name);
-                    if (p && p.kind !== k) setName('');
+                    const kept = (p && p.kind !== k) || (k !== 'goods' && name === STOCK_WALLET) ? '' : name;
+                    setName(k === 'goods' && !kept.trim() ? STOCK_WALLET : kept);
                     // Dompet baru: Server pulsa biasanya sumber modal; jenis lain tidak, kecuali kamu nyalakan.
                     if (!wallet) setSource(k === 'server');
                   }}
@@ -143,7 +145,14 @@ export function WalletFormSheet({
         {wallet ? null : (
           <>
             <Divider />
-            <FormRow label="Saldo awal">
+            <FormRow
+              label="Saldo awal"
+              info={
+                kind === 'goods'
+                  ? 'Isi hanya bila barangnya sudah ada sebelum memakai aplikasi. Barang yang dibeli dengan uang usaha: kosongkan, lalu catat lewat Pindah saldo supaya modal tidak terhitung dua kali.'
+                  : undefined
+              }
+            >
               <MoneyInput value={opening} onChangeText={setOpeningAmt} accessibilityLabel="Saldo awal" />
             </FormRow>
           </>
@@ -152,13 +161,17 @@ export function WalletFormSheet({
         <FormRow label="Batas saldo tipis">
           <MoneyInput value={lowAt} onChangeText={setLowAt} accessibilityLabel="Batas saldo menipis" />
         </FormRow>
-        <Divider />
-        <ToggleRow
-          title="Terima pembayaran"
-          value={isCash ? true : payable}
-          onChange={isCash ? undefined : setPayable}
-        />
-        {isCash || kind === 'cash' ? null : (
+        {kind === 'goods' ? null : (
+          <>
+            <Divider />
+            <ToggleRow
+              title="Terima pembayaran"
+              value={isCash ? true : payable}
+              onChange={isCash ? undefined : setPayable}
+            />
+          </>
+        )}
+        {isCash || kind === 'cash' || kind === 'goods' ? null : (
           <>
             <Divider />
             <ToggleRow
