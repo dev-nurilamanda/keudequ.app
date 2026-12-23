@@ -73,7 +73,7 @@ export function journalRows(
   putWallets(['server', 'goods']);
   put('stock', 'Persediaan', 'Modal barang terjual');
   for (const key of [...sum.keys()].filter((k) => k.startsWith('expense:')).sort()) put(key, 'Pengeluaran', expenseName.get(key) ?? 'Pengeluaran');
-  put('fee', 'Pengeluaran', 'Biaya admin bank');
+  put('fee', 'Pengeluaran', 'Biaya admin');
   put('cashdiff', 'Selisih Kas', (a) => (a > 0 ? 'Laci kurang' : 'Laci lebih'));
   put('equity', 'Modal Pemilik', 'Modal masuk');
   put('drawing', 'Prive', 'Ambil pribadi');

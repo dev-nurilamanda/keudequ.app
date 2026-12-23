@@ -227,6 +227,7 @@ export function historyEvents(input: {
               ['Dari', from],
               ['Ke', to],
               ...(fee ? [['Biaya admin', formatNumber(fee)] as [string, string]] : []),
+              ...(fee && j.meta?.feeBy ? [['Dipotong oleh', j.meta.feeBy] as [string, string]] : []),
               ...(own ? [['Catatan', own] as [string, string]] : []),
               ...by,
             ],

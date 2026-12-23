@@ -67,17 +67,18 @@ test('ringkasan bulan: total, per jenis (terbesar dulu), biaya admin Pindah sald
   assert.equal(s.total, 750000 + 300000 + 2500 + 10000);
   assert.deepEqual(
     s.byType.map((t) => [t.name, t.amount]),
-    [['Sewa kios', 750000], ['Listrik', 300000], ['Iuran lama', 10000], ['Biaya admin bank', 2500]],
+    [['Sewa kios', 750000], ['Listrik', 300000], ['Iuran lama', 10000], ['Biaya admin', 2500]],
   );
   // baris: terbaru dulu, yang batal tetap tampil (jejak) tapi ditandai
   assert.deepEqual(s.rows.map((r) => [r.j.id, r.voided]), [['3', true], ['2', false], ['8', false], ['5', false], ['1', false]]);
-  assert.equal(s.rows.find((r) => r.j.id === '5').name, 'Biaya admin bank');
+  assert.equal(s.rows.find((r) => r.j.id === '5').name, 'Biaya admin');
   assert.equal(s.rows.find((r) => r.j.id === '5').walletId, 'cash');
 });
 
 test('biaya admin menyebut untuk pindah apa: tujuan, jumlah, catatan; jurnal lama tanpa nama tetap aman', () => {
   const lines = [{ acc: 'w:b', amt: 250000 }, { acc: 'fee', amt: 2000 }, { acc: 'w:a', amt: -252000 }];
   const mv = (extra) => J('m', 'move', '2026-12-23', lines, extra);
-  assert.deepEqual(feeSource(mv({ meta: { from: 'ShopeePay', to: 'Bank Syariah Indonesia (BSI)' }, note: 'Isi saldo' })), { from: 'ShopeePay', to: 'BSI', amount: 250000, note: 'Isi saldo' });
-  assert.deepEqual(feeSource(mv({ meta: undefined, note: 'Biaya admin 2000' })), { from: '', to: '', amount: 250000, note: '' });
+  assert.deepEqual(feeSource(mv({ meta: { from: 'ShopeePay', to: 'Bank Syariah Indonesia (BSI)' }, note: 'Isi saldo' })), { from: 'ShopeePay', to: 'BSI', amount: 250000, note: 'Isi saldo', by: '' });
+  assert.deepEqual(feeSource(mv({ meta: undefined, note: 'Biaya admin 2000' })), { from: '', to: '', amount: 250000, note: '', by: '' }, 'yang lama tidak menebak siapa yang memotong');
+  assert.equal(feeSource(mv({ meta: { from: 'ShopeePay', to: 'Server B', feeBy: 'Server B' } })).by, 'Server B');
 });

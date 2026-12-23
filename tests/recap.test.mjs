@@ -99,7 +99,7 @@ test('salin jurnal: semua jenis mutasi; untungnya sama dengan Laporan, kas sama 
   const moved = (id) => k.wallets.find((w) => w.id === id).balance - before[id];
   assert.deepEqual([x['Kas Tunai'], x['Bank Syariah Indonesia (BSI)'], x.WeKios, x.Digipos, x.DANA], ['cash', 'bsi', 'wk', 'dg', 'dana'].map(moved));
   const notes = journalRows(DAY, k.journals, k.wallets, k.sales).map((r) => r.note).join('|');
-  assert.match(notes, /Listrik per.*Biaya admin bank per.*Laci kurang per/);
+  assert.match(notes, /Listrik per.*Biaya admin per.*Laci kurang per/);
 });
 
 test('salin jurnal: batal di hari yang sama hilang; hari lain tidak ikut; dompet terhapus tetap seimbang', () => {

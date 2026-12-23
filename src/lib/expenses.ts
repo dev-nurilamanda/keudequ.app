@@ -20,7 +20,7 @@ export const EXPENSE_TYPES: ExpenseType[] = [
 ];
 export const OTHER_TYPE: ExpenseType = { id: 'lainnya', name: 'Lainnya' };
 /** Biaya admin dari Pindah saldo (akun `fee`) — otomatis, tidak dicatat dua kali. */
-export const FEE_TYPE: ExpenseType = { id: 'fee', name: 'Biaya admin bank' };
+export const FEE_TYPE: ExpenseType = { id: 'fee', name: 'Biaya admin' };
 export const MAX_CUSTOM_TYPES = 12;
 export const EXPENSE_KINDS = ['expense', 'unexpense', 'move'] as const;
 
@@ -75,17 +75,17 @@ export function validateExpense(typeId: string | undefined, wallet: { id: string
  * Biaya admin itu untuk pindah apa (Nuril 23 Des: admin isi WeKios cuma tertulis "Pindah saldo").
  * Dibaca dari jurnalnya sendiri, jadi catatan lama ikut jelas. '' = jurnal lama tanpa nama dompet.
  */
-export function feeSource(j: Journal): { from: string; to: string; amount: number; note: string } {
+export function feeSource(j: Journal): { from: string; to: string; amount: number; note: string; by: string } {
   const short = (n?: string) => (n ? (findPlatform(n)?.short ?? n) : '');
   const amount = j.lines.reduce((s, l) => s + (walletOf(l.acc) && l.amt > 0 ? l.amt : 0), 0);
-  return { from: short(j.meta?.from), to: short(j.meta?.to), amount, note: moveNote(j) };
+  return { from: short(j.meta?.from), to: short(j.meta?.to), amount, note: moveNote(j), by: j.meta?.feeBy ?? '' };
 }
 
 export type ExpenseRow = { j: Journal; typeId: string; name: string; amount: number; walletId: string | null; voided: boolean };
 
 /**
  * Ringkasan satu bulan ("2026-12"): total beban, per jenis (terbesar dulu), dan baris (terbaru dulu).
- * Biaya admin Pindah saldo ikut sebagai "Biaya admin bank". Yang dibatalkan tetap tampil sebagai jejak
+ * Biaya admin Pindah saldo ikut sebagai "Biaya admin". Yang dibatalkan tetap tampil sebagai jejak
  * tapi tidak dihitung.
  */
 export function expenseSummary(journals: Journal[], month: string, types: ExpenseType[]) {

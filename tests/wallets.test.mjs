@@ -5,6 +5,7 @@ import {
   canSetOpening,
   opensOnOwnerMoney,
   describe,
+  feeTaker,
   ownerLines,
   ownerSummary,
   shiftMonth,
@@ -260,4 +261,10 @@ test('barang fisik otomatis memotong dompet Persediaan; sumber yang dipilih, dig
   assert.deepEqual(bal, { cash: 3_452_000, rak: 588_000 });
   post(reverseLines(sale));
   assert.deepEqual(bal, { cash: 3_437_000, rak: 600_000 }, 'batal mengembalikan keduanya');
+});
+
+test('yang memotong admin: nama dompet, bukan uang tunai (yang memungut tempat setornya)', () => {
+  assert.equal(feeTaker(WALLETS[1], 'Asal'), 'BSI');
+  assert.equal(feeTaker(WALLETS[0], 'Asal'), 'Agen / loket');
+  assert.equal(feeTaker(undefined, 'Tujuan'), 'Tujuan');
 });

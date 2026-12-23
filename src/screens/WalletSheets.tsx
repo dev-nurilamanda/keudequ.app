@@ -12,7 +12,7 @@ import { PillButton } from '../components/PillButton';
 import { formatNumber, formatRupiah } from '../lib/format';
 import { findPlatform } from '../lib/platforms';
 import { addWallet, deleteWallet, moveBalance, ownerMoney, setOpening, updateWallet } from '../lib/walletStore';
-import { KIND_LABEL, STOCK_WALLET, validateMove, validateOwner, validateWallet, type OwnerMode, type Wallet, type WalletKind } from '../lib/wallets';
+import { KIND_LABEL, STOCK_WALLET, feeTaker, validateMove, validateOwner, validateWallet, type OwnerMode, type Wallet, type WalletKind } from '../lib/wallets';
 import { colors, font, type } from '../theme';
 
 const KINDS: WalletKind[] = ['cash', 'bank', 'ewallet', 'server', 'goods'];
@@ -312,6 +312,7 @@ export function MoveSheet({
   const [to, setTo] = useState<string | undefined>();
   const [amt, setAmt] = useState('');
   const [fee, setFee] = useState('');
+  const [side, setSide] = useState<'from' | 'to' | null>(null);
   const [note, setNote] = useState('');
 
   useEffect(() => {
@@ -320,6 +321,7 @@ export function MoveSheet({
     setTo(undefined);
     setAmt('');
     setFee('');
+    setSide(null);
     setNote('');
   }, [visible, initialFrom]);
 
@@ -327,11 +329,15 @@ export function MoveSheet({
   const f = Number(fee || 0);
   const fw = list.find((w) => w.id === from);
   const tw = list.find((w) => w.id === to);
+  const takers = [
+    { side: 'from' as const, name: feeTaker(fw, 'Asal') },
+    { side: 'to' as const, name: feeTaker(tw, 'Tujuan') },
+  ];
 
   const save = () => {
     const err = validateMove(fw, tw, a, f);
     if (err || !fw || !tw) return Alert.alert('Periksa lagi', err ?? 'Pilih dompet.');
-    moveBalance(bizId, uid, fw, tw, a, f, note).catch(warn('Gagal memindah saldo'));
+    moveBalance(bizId, uid, fw, tw, a, f, note, takers.find((t) => t.side === side)?.name).catch(warn('Gagal memindah saldo'));
     onDone(`${formatRupiah(a)} dipindah dari ${fw.name} ke ${tw.name}`);
   };
 
@@ -351,8 +357,31 @@ export function MoveSheet({
         </FormRow>
         <Divider />
         <FormRow label="Biaya admin">
-          <MoneyInput value={fee} onChangeText={setFee} accessibilityLabel="Biaya admin bank" />
+          <MoneyInput value={fee} onChangeText={setFee} accessibilityLabel="Biaya admin" />
         </FormRow>
+        <Divider />
+        {/* Selalu ada tempatnya, redup sampai biaya diisi: lembar tidak melompat saat mengetik. */}
+        <View style={[styles.takerRow, !f && styles.takerOff]}>
+          <Text style={font(500, 15)}>Dipotong oleh</Text>
+          <View style={styles.takers}>
+            {takers.map((t) => {
+              const on = !!f && side === t.side;
+              return (
+                <Pressable
+                  key={t.side}
+                  disabled={!f}
+                  onPress={() => setSide(on ? null : t.side)}
+                  accessibilityRole="radio"
+                  accessibilityLabel={`Dipotong oleh ${t.name}`}
+                  accessibilityState={{ selected: on, disabled: !f }}
+                  style={[styles.taker, on && styles.segOn]}
+                >
+                  <Text style={font(600, 13, on ? '#FFFFFF' : colors.ink)} numberOfLines={1}>{t.name}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
       </Card>
       <TextInput
         value={note}
@@ -471,6 +500,10 @@ const styles = StyleSheet.create({
   block: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 16, gap: 10 },
   seg: { flexDirection: 'row', backgroundColor: colors.field, borderRadius: 26, padding: 4, gap: 4 },
   segItem: { flex: 1, height: 58, borderRadius: 22, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  takerRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, minHeight: 60 },
+  takerOff: { opacity: 0.4 },
+  takers: { flex: 1, flexDirection: 'row', justifyContent: 'flex-end', gap: 6 },
+  taker: { flexShrink: 1, height: 40, borderRadius: 20, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.field },
   segOn: { backgroundColor: colors.ink },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
   note: { paddingHorizontal: 8 },

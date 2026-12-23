@@ -263,13 +263,13 @@ export function ownerMoney(bizId: string, uid: string, wallet: Wallet, mode: Own
   return batch.commit();
 }
 
-export function moveBalance(bizId: string, uid: string, from: Wallet, to: Wallet, amount: number, fee: number, note = '') {
+export function moveBalance(bizId: string, uid: string, from: Wallet, to: Wallet, amount: number, fee: number, note = '', feeBy?: string) {
   const batch = writeBatch(getFirestore());
   addJournal(batch, bizId, uid, {
     kind: 'move',
     note: note.trim(),
     lines: moveLines(from.id, to.id, amount, fee),
-    meta: { from: from.name, to: to.name },
+    meta: { from: from.name, to: to.name, ...(fee > 0 && feeBy ? { feeBy } : {}) },
   });
   return batch.commit();
 }
@@ -425,7 +425,7 @@ export function voidExpense(bizId: string, uid: string, j: Journal) {
   return batch.commit();
 }
 
-/** Jurnal pengeluaran + pindah saldo (biaya admin bank). */
+/** Jurnal pengeluaran + pindah saldo (biaya admin). */
 export function useExpenseJournal(bizId: string, enabled: boolean) {
   const [rows, setRows] = useState<Journal[] | null>(null);
   const [error, setError] = useState<string | null>(null);

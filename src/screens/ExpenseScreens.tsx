@@ -168,7 +168,7 @@ export function ExpensePage({
             ))}
           </>
         )}
-        <Text style={[type.caption, styles.center]}>Biaya admin bank dari Pindah saldo masuk otomatis — tidak perlu dicatat dua kali.</Text>
+        <Text style={[type.caption, styles.center]}>Biaya admin dari Pindah saldo masuk otomatis — tidak perlu dicatat dua kali.</Text>
       </ScrollView>
       <View style={styles.footer}>
         <Pressable onPress={() => setAdding(true)} accessibilityRole="button" style={({ pressed }) => [styles.action, pressed && { backgroundColor: pressedBg(colors.mint), ...pressedScale }]}>
@@ -372,6 +372,12 @@ function ExpenseDetailSheet({
               <>
                 <Divider />
                 <KV k="Untuk" v={move?.to ? `Pindah ${formatNumber(move.amount)} ke ${move.to}` : 'Pindah saldo'} />
+                {move?.by ? (
+                  <>
+                    <Divider />
+                    <KV k="Dipotong oleh" v={move.by} />
+                  </>
+                ) : null}
               </>
             ) : null}
             {note ? (

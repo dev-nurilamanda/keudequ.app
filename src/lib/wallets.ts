@@ -53,7 +53,7 @@ export type Journal = {
   lines: Line[];
   wallets: string[];
   /** Nama dompet asal/tujuan saat pindah saldo (nama boleh diganti kemudian, jurnal tidak). */
-  meta?: { from?: string; to?: string; trx?: 'transfer' | 'withdraw'; cat?: string; act?: MoveAct; counted?: number };
+  meta?: { from?: string; to?: string; trx?: 'transfer' | 'withdraw'; cat?: string; act?: MoveAct; counted?: number; feeBy?: string };
   /** UID pencatat. */
   by?: string;
   pending?: boolean;
@@ -290,6 +290,10 @@ const shown = (n?: string) => (n ? (findPlatform(n)?.name ?? n) : n);
 
 /** Catatan pemilik di Pindah saldo; catatan otomatis lama "Biaya admin N" diabaikan. */
 export const moveNote = (j: Pick<Journal, 'note'>) => (/^Biaya admin \d+$/.test(j.note) ? '' : j.note.trim());
+
+/** Siapa yang bisa memotong admin saat pindah saldo. Uang tunai tidak memotong apa-apa; yang memungut tempat setor/tariknya. */
+export const feeTaker = (w: Pick<Wallet, 'kind' | 'name'> | undefined, fallback: string) =>
+  !w ? fallback : w.kind === 'cash' ? 'Agen / loket' : (findPlatform(w.name)?.short ?? w.name);
 
 export function describe(j: Journal, walletId: string, amount: number): { title: string; sub: string } {
   switch (j.kind) {
