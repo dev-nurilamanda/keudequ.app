@@ -1,6 +1,7 @@
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import { SheetModal, SheetPanel } from '../components/BottomSheet';
 import { Card, Divider } from '../components/Card';
+import { BonTrail } from '../components/BonTrail';
 import { PillButton } from '../components/PillButton';
 import { formatRupiah } from '../lib/format';
 import { paymentLabel, saleCost, saleTitle, type Sale } from '../lib/ledger';
@@ -158,6 +159,8 @@ export function SaleDetailPanel({ bizId, uid, sale, productExists, onClose, onDo
           </View>
         ))}
       </Card>
+
+      {debt && settlements ? <BonTrail sale={sale} journals={settlements} /> : null}
 
       {sale.voided ? <Text style={[font(500, 12.5, colors.muted), styles.note]}>Dibatalkan, tidak dihitung.</Text> : null}
     </SheetPanel>

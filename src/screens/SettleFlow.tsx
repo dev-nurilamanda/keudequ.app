@@ -10,11 +10,10 @@ import { SegmentedControl } from '../components/SegmentedControl';
 import { Select } from '../components/Select';
 import { groupDebtors, openBons, splitPayment, validateSettle, type Debtor } from '../lib/bon';
 import { formatNumber, formatRupiah } from '../lib/format';
-import { saleTitle } from '../lib/ledger';
+import { saleTitle, type Sale } from '../lib/ledger';
 import { formatDay, formatTime } from '../lib/reports';
-import { useDebtSales } from '../lib/sales';
-import { settleBons, useSettlements } from '../lib/walletStore';
-import { CASH_WALLET, type Wallet } from '../lib/wallets';
+import { settleBons } from '../lib/walletStore';
+import { CASH_WALLET, type Journal, type Wallet } from '../lib/wallets';
 import { colors, font, type } from '../theme';
 import { SaleDetailPanel } from './SaleDetailSheet';
 
@@ -23,6 +22,9 @@ type Props = {
   bizId: string;
   uid: string;
   wallets: Wallet[];
+  /** Semua bon & pelunasannya (dipegang MainTabs, dipakai juga daftar Penjualan). */
+  debts: { sales: Sale[] | null; error: string | null };
+  settlements: { journals: Journal[] | null; error: string | null };
   productExists: (id: string) => boolean;
   onClose: () => void;
   onDone: (message: string) => void;
@@ -32,9 +34,7 @@ type Props = {
  * Pelunasan dari tab Penjualan (usulan Nuril 23 Des, docs/design/piutang/draf.png):
  * daftar orang → bonnya → bayar (boleh mencicil). Satu Modal berganti isi; kembali HP = mundur satu langkah.
  */
-export function SettleFlow({ visible, bizId, uid, wallets, productExists, onClose, onDone }: Props) {
-  const debts = useDebtSales(bizId);
-  const settlements = useSettlements(bizId);
+export function SettleFlow({ visible, bizId, uid, wallets, debts, settlements, productExists, onClose, onDone }: Props) {
   const error = debts.error ?? settlements.error;
   const people = debts.sales && settlements.journals ? groupDebtors(openBons(debts.sales, settlements.journals)) : null;
 

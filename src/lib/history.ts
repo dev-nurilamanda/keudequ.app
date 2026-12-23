@@ -1,5 +1,6 @@
 import type { Sale } from './ledger.ts';
 import { paymentLabel, saleTitle } from './ledger.ts';
+import { settlementsOn } from './bon.ts';
 import { walletAccount } from './journalSheet.ts';
 import { formatNumber } from './format.ts';
 import { findPlatform } from './platforms.ts';
@@ -72,12 +73,15 @@ export function historyEvents(input: {
   day: string;
   journals: Journal[];
   sales: Sale[];
+  /** Semua bon & pelunasannya: bon yang dibayar hari ini bisa dibuat hari lain. null = gagal dimuat, sisa tidak ditampilkan. */
+  bons: { sales: Sale[]; journals: Journal[] } | null;
   wallets: W[];
   /** Tambah modal, saldo awal, dan ambil pribadi hanya untuk pemilik (Nuril 23 Des). */
   isOwner: boolean;
   ownerUid: string;
 }): HistoryEvent[] {
-  const { day, journals, sales, wallets, isOwner, ownerUid } = input;
+  const { day, journals, sales, bons, wallets, isOwner, ownerUid } = input;
+  const settlementOf = new Map((bons ? settlementsOn(day, bons.sales, bons.journals) : []).map((s) => [s.id, s]));
   const saleOf = new Map(sales.map((s) => [s.id, s]));
   /** Nama pendek untuk daftar: "Kas Tunai", "BSI". */
   const short = (id: string | null | undefined) => {
@@ -175,15 +179,17 @@ export function historyEvents(input: {
         const act = j.meta?.act;
         if (act === 'settle' || act === 'unsettle') {
           const amount = -sum(j.lines, 'receivable');
+          const st = settlementOf.get(j.id);
           const w = [...new Set(j.lines.map((l) => walletOf(l.acc)).filter(Boolean))].map(short).join(', ');
           add({
             groups: ['Piutang', 'Dompet'],
             icon: act === 'settle' ? 'settle' : 'void',
-            title: act === 'settle' ? 'Pelunasan bon' : 'Batal: Pelunasan bon',
-            sub: join(note, `${act === 'settle' ? 'masuk' : 'keluar dari'} ${w}`),
+            title: `${act === 'settle' ? '' : 'Batal: '}Pelunasan ${st?.name ?? 'bon'}`,
+            // Nama barangnya ada di detail: di sini yang dicari orang adalah sisanya (Nuril 23 Des).
+            sub: join(st && st.left !== null ? (st.left ? `sisa ${formatNumber(st.left)}` : 'lunas') : note, `${act === 'settle' ? 'masuk' : 'keluar dari'} ${w}`),
             amount,
             tone: direction(amount),
-            facts: [['Bon', note || '—'], [act === 'settle' ? 'Masuk ke' : 'Keluar dari', w], ...by],
+            facts: [['Bon', st?.item || note || '—'], [act === 'settle' ? 'Masuk ke' : 'Keluar dari', w], ...by],
             saleId: j.ref,
           });
         } else if (act === 'count') {

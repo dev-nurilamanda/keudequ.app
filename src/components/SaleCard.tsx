@@ -1,7 +1,9 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import type { Settlement } from '../lib/bon';
 import { formatNumber } from '../lib/format';
 import { paymentLabel, saleCost, saleTitle, type Sale } from '../lib/ledger';
 import { formatTime } from '../lib/reports';
+import { CASH_WALLET } from '../lib/wallets';
 import { colors, font } from '../theme';
 
 const CARD = '#F1F3F4';
@@ -55,6 +57,40 @@ export function SaleCard({ sale, onPress }: { sale: Sale; onPress: () => void })
           <Col label={trx ? 'Biaya' : 'Modal'} value={cost} color={ink} strike={off} />
           <Col label={trx ? 'Admin' : 'Jual'} value={sale.total} color={ink} strike={off} />
           <Col label={loss ? 'Rugi' : 'Untung'} value={sale.profit} color={profitColor} strike={off} />
+        </View>
+      </Pressable>
+    </View>
+  );
+}
+
+/** Pelunasan bon di daftar Penjualan (docs/design/sisa-bon/draf.png). Ketuk → detail bonnya. */
+export function SettlementCard({ pay, walletName, onPress }: { pay: Settlement; walletName: (id: string) => string; onPress: () => void }) {
+  const undo = pay.amount < 0;
+  const title = `${undo ? 'Batal: ' : ''}Pelunasan ${pay.name}`;
+  const into = pay.walletIds.map((id) => (id === CASH_WALLET ? 'Tunai' : walletName(id))).join(', ');
+  const paid = undo ? 'Dikembalikan' : 'Dibayar';
+  return (
+    <View style={styles.item}>
+      <View style={styles.meta}>
+        <Text style={styles.metaText}>{formatTime(pay.at)}</Text>
+        <Text style={[styles.metaText, styles.metaRight]} numberOfLines={1}>
+          {into}
+          {pay.pending ? ' · belum terkirim' : ''}
+        </Text>
+      </View>
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`${title}, ${pay.item}, ${formatTime(pay.at)}, ${into}, ${paid} ${formatNumber(Math.abs(pay.amount))}${pay.left === null ? '' : `, sisa bon ${formatNumber(pay.left)}`}`}
+        style={({ pressed }) => [styles.card, pressed && { backgroundColor: colors.pressed }]}
+      >
+        <Text style={font(600, 15)} numberOfLines={1}>{title}</Text>
+        <Text style={font(500, 12.5, colors.muted)} numberOfLines={1}>{pay.item}</Text>
+        <View style={styles.rule} />
+        <View style={styles.cols}>
+          <Col label={paid} value={Math.abs(pay.amount)} color={undo ? colors.loss : colors.profit} strike={false} />
+          {pay.left === null ? null : <Col label="Sisa bon" value={pay.left} color={pay.left ? colors.debt : colors.profit} strike={false} />}
+          <View style={styles.col} />
         </View>
       </Pressable>
     </View>

@@ -717,3 +717,9 @@ Draf: `docs/design/piutang/draf.png` (angka contoh). Usulan Nuril:
 - Sekalian: garis tipis 1 piksel di antara baris Riwayat (dugaan: celah antar potongan kartu; baris kini saling menindih 1 titik, hasilnya perlu dilihat di HP).
 - **Syarat sebelum kasir pertama masuk**: rules hanya mengizinkan pemilik mencatat pelunasan (jurnal `move`). Buka khusus pelunasan untuk kasir.
 - Orang dikenali dari nama yang diketik (huruf besar & spasi diabaikan): dua orang bernama sama tergabung.
+
+## Sisa bon & perjalanan bon (disetujui & dibangun 23 Des, menunggu uji di HP Nuril)
+Draf: `docs/design/sisa-bon/draf.png` (angka contoh).
+- Penjualan: pelunasan tampil sebagai kartu di daftar, tidak ikut Pendapatan, Untung, atau jumlah transaksi.
+- Riwayat: judul "Pelunasan <nama>", keterangan memuat sisa sesudah pembayaran itu.
+- Detail pelunasan dan detail transaksi bon: "Perjalanan bon" (dibuat, tiap cicilan, pembatalan, sisa).

@@ -6,10 +6,11 @@ import { TabBar } from '../components/TabBar';
 import type { Business } from '../lib/business';
 import { cartCount, cartReducer } from '../lib/cart';
 import type { PaymentAccount, Sale } from '../lib/ledger';
+import { settlementsOn } from '../lib/bon';
 import { useProducts } from '../lib/products';
-import { dayKey, useDaySales } from '../lib/sales';
+import { dayKey, useDaySales, useDebtSales } from '../lib/sales';
 import { useSyncStatus } from '../lib/sync';
-import { createDefaultWallets, renameWallets, useExpenseJournal, useWallets } from '../lib/walletStore';
+import { createDefaultWallets, renameWallets, useExpenseJournal, useSettlements, useWallets } from '../lib/walletStore';
 import { isSource, walletRenames } from '../lib/wallets';
 import { ExpensePage } from '../screens/ExpenseScreens';
 import { PickProductScreen } from '../screens/PickProductScreen';
@@ -69,8 +70,7 @@ export function MainTabs({ user, business }: { user: User; business: Business })
     if (run) progress.value = withTiming(1, SLIDE);
   }, [run, progress]);
   const [picking, setPicking] = useState(false);
-  // Bon baru didengarkan sejak Pelunasan pertama kali dibuka, lalu tetap: buka berikutnya langsung tampil.
-  const [settling, setSettling] = useState<'never' | 'open' | 'closed'>('never');
+  const [settling, setSettling] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [toast, setToast] = useState('');
   const [cart, dispatch] = useReducer(cartReducer, []);
@@ -85,6 +85,10 @@ export function MainTabs({ user, business }: { user: User; business: Business })
   const todayData = useDaySales(business.id, today); // dipakai juga oleh Laporan
   const pastData = useDaySales(business.id, viewingToday ? null : day);
   const shown = viewingToday ? todayData : pastData;
+  // Bon & pelunasan: daftar Penjualan (kartu pelunasan) dan lembar Pelunasan.
+  const debts = useDebtSales(business.id);
+  const settlements = useSettlements(business.id);
+  const settled = settlementsOn(day, debts.sales ?? [], debts.sales ? (settlements.journals ?? []) : []);
   const sync = useSyncStatus(business.id, today);
   const { wallets, empty: noWallets, error: walletError } = useWallets(business.id);
   const isOwner = business.members[user.uid] === 'owner';
@@ -128,7 +132,7 @@ export function MainTabs({ user, business }: { user: User; business: Business })
 
   const productExists = (id: string) => !!products?.some((p) => p.id === id);
   // Ambil versi terbaru dari daftar (status batal/terkirim ikut berubah saat lembar terbuka).
-  const detail: Sale | null = shown.sales?.find((s) => s.id === detailId) ?? null;
+  const detail: Sale | null = (shown.sales?.find((s) => s.id === detailId) ?? debts.sales?.find((s) => s.id === detailId)) ?? null;
   const closePick = useCallback(() => setPicking(false), []);
 
   const renderTab = (t: Tab) =>
@@ -138,6 +142,8 @@ export function MainTabs({ user, business }: { user: User; business: Business })
         today={today}
         onChangeDay={setDay}
         sales={shown.sales}
+        settled={settled}
+        walletName={(id) => wallets?.find((w) => w.id === id)?.name ?? 'Dompet terhapus'}
         error={shown.error}
         sync={sync}
         cartCount={cartCount(cart)}
@@ -148,9 +154,9 @@ export function MainTabs({ user, business }: { user: User; business: Business })
         }}
         onSettle={() => {
           setToast('');
-          setSettling('open');
+          setSettling(true);
         }}
-        onOpenSale={(s) => setDetailId(s.id)}
+        onOpenSale={setDetailId}
       />
     ) : t === 'products' ? (
       <ProductsScreen
@@ -252,20 +258,20 @@ export function MainTabs({ user, business }: { user: User; business: Business })
           say(msg);
         }}
       />
-      {settling !== 'never' ? (
-        <SettleFlow
-          visible={settling === 'open'}
-          bizId={business.id}
-          uid={user.uid}
-          wallets={wallets ?? []}
-          productExists={productExists}
-          onClose={() => setSettling('closed')}
-          onDone={(msg) => {
-            setSettling('closed');
-            say(msg);
-          }}
-        />
-      ) : null}
+      <SettleFlow
+        visible={settling}
+        bizId={business.id}
+        uid={user.uid}
+        wallets={wallets ?? []}
+        debts={debts}
+        settlements={settlements}
+        productExists={productExists}
+        onClose={() => setSettling(false)}
+        onDone={(msg) => {
+          setSettling(false);
+          say(msg);
+        }}
+      />
       {/* Catat transaksi menutupi tab (bukan menggantikannya), supaya tab tidak dibangun ulang sesudahnya. */}
       {picking ? (
         <View style={StyleSheet.absoluteFill}>

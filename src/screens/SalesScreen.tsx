@@ -4,9 +4,10 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { InfoLabel } from '../components/InfoTip';
 import { PillButton } from '../components/PillButton';
-import { SaleCard } from '../components/SaleCard';
+import { SaleCard, SettlementCard } from '../components/SaleCard';
 import { Screen } from '../components/Screen';
 import { SyncBadge } from '../components/SyncBadge';
+import type { Settlement } from '../lib/bon';
 import { formatNumber, formatRupiah } from '../lib/format';
 import { summarize, type Sale } from '../lib/ledger';
 import { formatDay } from '../lib/reports';
@@ -22,23 +23,32 @@ type Props = {
   today: string;
   onChangeDay: (day: string) => void;
   sales: Sale[] | null;
+  /** Pelunasan hari itu: tampil di daftar, tidak dihitung sebagai penjualan. */
+  settled: Settlement[];
+  walletName: (id: string) => string;
   error: string | null;
   sync: SyncStatus;
   cartCount: number;
   toast: string;
   onStart: () => void;
   onSettle: () => void;
-  onOpenSale: (s: Sale) => void;
+  onOpenSale: (saleId: string) => void;
 };
+
+type Row = { id: string; at: number } & ({ sale: Sale } | { pay: Settlement });
 
 /**
  * Layar utama: kartu untung + panel putih berisi kartu transaksi + tombol "Pelunasan" dan "Catat transaksi".
  * Judul, kartu ringkasan, dan tombol diam; hanya daftar di dalam panel yang bergulir.
  * ‹ › di kepala membuka hari lain (riwayat); penjualan baru selalu tercatat hari ini.
  */
-export function SalesScreen({ day, today, onChangeDay, sales, error, sync, cartCount, toast, onStart, onSettle, onOpenSale }: Props) {
+export function SalesScreen({ day, today, onChangeDay, sales, settled, walletName, error, sync, cartCount, toast, onStart, onSettle, onOpenSale }: Props) {
   const list = sales ?? [];
   const sum = summarize(list);
+  const rows: Row[] = [
+    ...list.map((sale) => ({ id: sale.id, at: sale.clientCreatedAt, sale })),
+    ...settled.map((pay) => ({ id: pay.id, at: pay.at, pay })),
+  ].sort((a, b) => b.at - a.at);
   const isToday = day === today;
   const dayLabel = formatDay(day);
   const [scrolled, setScrolled] = useState(false);
@@ -106,7 +116,7 @@ export function SalesScreen({ day, today, onChangeDay, sales, error, sync, cartC
         ) : (
           <FlatList
             key={day}
-            data={list}
+            data={rows}
             keyExtractor={(s) => s.id}
             style={styles.flex}
             contentContainerStyle={[styles.list, { paddingBottom: barHeight + 18 }]}
@@ -115,7 +125,13 @@ export function SalesScreen({ day, today, onChangeDay, sales, error, sync, cartC
               if (y !== scrolled) setScrolled(y);
             }}
             scrollEventThrottle={16}
-            renderItem={({ item }) => <SaleCard sale={item} onPress={() => onOpenSale(item)} />}
+            renderItem={({ item }) =>
+              'sale' in item ? (
+                <SaleCard sale={item.sale} onPress={() => onOpenSale(item.id)} />
+              ) : (
+                <SettlementCard pay={item.pay} walletName={walletName} onPress={() => onOpenSale(item.pay.saleId)} />
+              )
+            }
             ListEmptyComponent={
               <View style={styles.empty}>
                 <Text style={[font(500, 15, colors.muted), styles.centerText]}>

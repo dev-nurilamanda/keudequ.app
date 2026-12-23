@@ -31,7 +31,7 @@ function shop() {
     post('sale', s.journal, { ref: s.id, note: 'Paket' });
     return s;
   };
-  const view = (over = {}) => historyEvents({ day: DAY, journals, sales, wallets, isOwner: true, ownerUid: 'own', ...over });
+  const view = (over = {}) => historyEvents({ day: DAY, journals, sales, bons: { sales: sales.filter((s) => s.paymentMethod === 'debt'), journals }, wallets, isOwner: true, ownerUid: 'own', ...over });
   return { wallets, journals, sales, post, sell, view };
 }
 
@@ -122,8 +122,8 @@ test('batal, pulih, pelunasan, dan batal pengeluaran masing-masing tetap tampil'
   k.post('unexpense', unexpenseLines(e), { ref: e.id, note: 'Salah catat', meta: { cat: 'Listrik' } });
   assert.deepEqual(k.view().map((x) => [x.title, x.sub, x.amount, x.tone]).reverse(), [
     ['Paket', 'bon Budi · sudah dibatalkan', 28_000, 'debt'],
-    ['Pelunasan bon', 'Budi · Paket · masuk Kas Tunai', 28_000, 'in'],
-    ['Batal: Pelunasan bon', 'Budi · Paket · keluar dari Kas Tunai', -28_000, 'out'],
+    ['Pelunasan Budi', 'lunas · masuk Kas Tunai', 28_000, 'in'],
+    ['Batal: Pelunasan Budi', 'sisa 28.000 · keluar dari Kas Tunai', -28_000, 'out'],
     ['Batal: Paket', 'bon Budi', -28_000, 'debt'],
     ['Paket', 'masuk Kas Tunai', 28_000, 'in'],
     ['Batal: Paket', 'keluar dari Kas Tunai', -28_000, 'out'],
@@ -139,7 +139,10 @@ test('pill Piutang: bon baru dan pelunasan; bon tetap ada di Penjualan', () => {
   k.sell('cash');
   k.post('move', settleLines('cash', 5_000), { ref: s.id, note: 'Budi · Paket', meta: { act: 'settle' } });
   const pick = (g) => k.view().filter((e) => e.groups.includes(g)).map((e) => e.title);
-  assert.deepEqual(pick('Piutang'), ['Pelunasan bon', 'Paket']);
+  assert.deepEqual(pick('Piutang'), ['Pelunasan Budi', 'Paket']);
+  assert.equal(k.view().find((e) => e.icon === 'settle').sub, 'sisa 23.000 · masuk Kas Tunai');
+  // Data bon gagal dimuat: tetap tampil, hanya tanpa sisa.
+  assert.equal(k.view({ bons: null }).find((e) => e.icon === 'settle').sub, 'Budi · Paket · masuk Kas Tunai');
   assert.equal(pick('Penjualan').length, 2);
 });
 

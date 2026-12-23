@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SheetModal, SheetPanel } from '../components/BottomSheet';
 import { Card, Divider } from '../components/Card';
+import { BonTrail } from '../components/BonTrail';
 import { ChipRow } from '../components/Chip';
 import { DayNav } from '../components/DayNav';
 import { PillButton } from '../components/PillButton';
@@ -13,10 +14,10 @@ import { formatNumber } from '../lib/format';
 import { HISTORY_GROUPS, historyEvents, type HistoryEvent, type HistoryIcon } from '../lib/history';
 import type { Sale } from '../lib/ledger';
 import { formatDay, formatTime } from '../lib/reports';
-import { useDaySales, useSale } from '../lib/sales';
+import { useDaySales, useDebtSales, useSale } from '../lib/sales';
 import type { SyncStatus } from '../lib/sync';
-import { useJournalSince } from '../lib/walletStore';
-import type { Wallet } from '../lib/wallets';
+import { useJournalSince, useSettlements } from '../lib/walletStore';
+import type { Journal, Wallet } from '../lib/wallets';
 import { colors, font, radius, type } from '../theme';
 import { SaleDetailPanel } from './SaleDetailSheet';
 
@@ -59,7 +60,12 @@ export function HistoryScreen({ bizId, uid, ownerUid, isOwner, todaySales, walle
   const sales = isToday ? todaySales : other.sales;
   const error = journalError ?? (isToday ? null : other.error);
 
-  const events = journals && sales && wallets ? historyEvents({ day, journals, sales, wallets, isOwner, ownerUid }) : null;
+  const debts = useDebtSales(bizId);
+  const settlements = useSettlements(bizId);
+  const bons = debts.sales && settlements.journals ? { sales: debts.sales, journals: settlements.journals } : null;
+  const bonsReady = bons !== null || !!(debts.error ?? settlements.error);
+
+  const events = journals && sales && wallets && bonsReady ? historyEvents({ day, journals, sales, bons, wallets, isOwner, ownerUid }) : null;
   const list = events?.filter((e) => !group || e.groups.includes(group)) ?? [];
 
   // Satu lembar berganti isi (jurnal → transaksi): dua Modal berurutan di Android sering gagal muncul.
@@ -138,7 +144,7 @@ export function HistoryScreen({ bizId, uid, ownerUid, isOwner, todaySales, walle
             </SheetPanel>
           )
         ) : (
-          <JournalPanel event={open} day={day} onClose={close} onOpenSale={setSaleId} />
+          <JournalPanel event={open} day={day} bon={bons?.sales.find((s) => s.id === open.saleId)} settlements={bons?.journals ?? []} onClose={close} onOpenSale={setSaleId} />
         )}
       </SheetModal>
     </Screen>
@@ -180,7 +186,22 @@ function EventRow({ event: e, onPress }: { event: HistoryEvent; onPress: () => v
   );
 }
 
-function JournalPanel({ event: e, day, onClose, onOpenSale }: { event: HistoryEvent; day: string; onClose: () => void; onOpenSale: (id: string) => void }) {
+function JournalPanel({
+  event: e,
+  day,
+  bon,
+  settlements,
+  onClose,
+  onOpenSale,
+}: {
+  event: HistoryEvent;
+  day: string;
+  /** Bon yang menyangkut kejadian ini, bila ada. */
+  bon?: Sale;
+  settlements: Journal[];
+  onClose: () => void;
+  onOpenSale: (id: string) => void;
+}) {
   const { saleId } = e;
   const debit = e.lines.reduce((a, l) => a + Math.max(l.amt, 0), 0);
   const credit = e.lines.reduce((a, l) => a + Math.max(-l.amt, 0), 0);
@@ -204,6 +225,7 @@ function JournalPanel({ event: e, day, onClose, onOpenSale }: { event: HistoryEv
           ))}
         </Card>
       ) : null}
+      {bon ? <BonTrail sale={bon} journals={settlements} /> : null}
       <Text style={[type.section, styles.section]}>Jurnal</Text>
       {e.lines.length ? (
         <>

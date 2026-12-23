@@ -1,6 +1,6 @@
-import type { Sale } from './ledger.ts';
+import { saleTitle, type Sale } from './ledger.ts';
 import type { Journal, Line } from './wallets.ts';
-import { mergeLines, reverseLines } from './wallets.ts';
+import { mergeLines, reverseLines, walletDeltas } from './wallets.ts';
 
 /** Bon pelanggan (piutang) — hitungan murni. Bon = penjualan `debt`; pelunasan = jurnal settle/unsettle. */
 
@@ -17,6 +17,44 @@ export const settledFor = (journals: Journal[], saleId: string) =>
 /** Baris jurnal yang membatalkan semua pelunasan satu bon (uang keluar dari dompet yang dulu menerimanya). */
 export const unsettleLines = (journals: Journal[], saleId: string): Line[] =>
   mergeLines(reverseLines(journals.filter((j) => j.ref === saleId && isSettlement(j)).flatMap((j) => j.lines)));
+
+/** Kartu piutang satu bon: dibuat, tiap cicilan, dan pembatalannya, dengan sisa SESUDAH tiap kejadian. Terlama dulu. */
+export type BonStep = { id: string; at: number; label: string; amount: number; left: number };
+
+export function bonTrail(sale: Pick<Sale, 'id' | 'total' | 'clientCreatedAt'>, journals: Journal[]): BonStep[] {
+  let left = sale.total;
+  const steps: BonStep[] = [{ id: sale.id, at: sale.clientCreatedAt, label: 'Bon dibuat', amount: sale.total, left }];
+  const mine = journals.filter((j) => j.ref === sale.id && isSettlement(j)).sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
+  for (const j of mine) {
+    const paid = settledIn(j);
+    left -= paid;
+    steps.push({ id: j.id, at: j.at, label: paid < 0 ? 'Pelunasan dibatalkan' : 'Dibayar', amount: paid, left });
+  }
+  return steps;
+}
+
+/** Satu pelunasan (atau pembatalannya, amount minus). `left` null = bonnya tidak ditemukan. */
+export type Settlement = { id: string; at: number; saleId: string; name: string; item: string; amount: number; left: number | null; walletIds: string[]; pending: boolean };
+
+/** Pelunasan satu hari usaha, untuk tab Penjualan. Bukan penjualan: tidak ikut pendapatan, untung, dan jumlah transaksi. */
+export function settlementsOn(day: string, sales: Sale[], journals: Journal[]): Settlement[] {
+  return journals
+    .filter((j) => j.day === day && isSettlement(j) && j.ref)
+    .map((j) => {
+      const sale = sales.find((s) => s.id === j.ref);
+      return {
+        id: j.id,
+        at: j.at,
+        saleId: j.ref!,
+        name: sale?.debtor?.trim() || 'bon',
+        item: sale ? saleTitle(sale.items) : j.note,
+        amount: settledIn(j),
+        left: sale ? (bonTrail(sale, journals).find((s) => s.id === j.id)?.left ?? null) : null,
+        walletIds: Object.keys(walletDeltas(j.lines)),
+        pending: !!j.pending,
+      };
+    });
+}
 
 export type Bon = { sale: Sale; settled: number; remaining: number };
 
