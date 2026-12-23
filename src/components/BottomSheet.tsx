@@ -20,7 +20,7 @@ import { RoundButton } from './RoundButton';
  * Satu Modal bisa berganti isi (mis. Isi produk → Pembayaran) tanpa menutup-membuka
  * dua Modal berurutan — di Android itu sering membuat Modal kedua tidak muncul.
  */
-export function SheetModal({ visible, onClose, children }: { visible: boolean; onClose: () => void; children: ReactNode }) {
+export function SheetModal({ visible, onClose, onBack, children }: { visible: boolean; onClose: () => void; /** Tombol kembali HP: mundur satu langkah, bukan menutup. */ onBack?: () => void; children: ReactNode }) {
   return (
     <Modal
       visible={visible}
@@ -28,7 +28,7 @@ export function SheetModal({ visible, onClose, children }: { visible: boolean; o
       animationType="fade"
       statusBarTranslucent
       navigationBarTranslucent
-      onRequestClose={onClose}
+      onRequestClose={onBack ?? onClose}
     >
       <SafeAreaProvider>
         <InfoHost>
@@ -63,16 +63,19 @@ type PanelProps = {
   title: string;
   subtitle?: string;
   onClose: () => void;
+  /** Ada = tombol ‹ di kiri judul. */
+  onBack?: () => void;
   children: ReactNode;
   /** Tombol tetap di bawah, tidak ikut tergulir. */
   footer?: ReactNode;
 };
 
 /** Isi lembar: judul + ✕, isi yang bisa digulir, tombol di bawah. */
-export function SheetPanel({ title, subtitle, onClose, children, footer }: PanelProps) {
+export function SheetPanel({ title, subtitle, onClose, onBack, children, footer }: PanelProps) {
   return (
     <>
       <View style={styles.header}>
+        {onBack ? <RoundButton name="chevron-back" label="Kembali" onPress={onBack} /> : null}
         <View style={styles.flex}>
           <Text style={type.sheetTitle} numberOfLines={2} accessibilityRole="header">{title}</Text>
           {subtitle ? <Text style={[type.small, { color: colors.muted }]}>{subtitle}</Text> : null}

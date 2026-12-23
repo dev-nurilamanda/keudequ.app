@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 import { colors, font, pressedBg, pressedScale, radius } from '../theme';
 
-type Variant = 'primary' | 'dark' | 'secondary' | 'danger' | 'success';
+type Variant = 'primary' | 'dark' | 'secondary' | 'danger' | 'success' | 'soft';
 
 type Props = {
   title: string;
@@ -17,6 +17,7 @@ const LOOK: Record<Variant, { bg: string; fg: string }> = {
   secondary: { bg: colors.card, fg: colors.ink },
   danger: { bg: colors.card, fg: colors.loss }, // "Batalkan transaksi"
   success: { bg: colors.card, fg: colors.profit }, // "Pulihkan transaksi"
+  soft: { bg: colors.field, fg: colors.ink }, // "Pelunasan" di atas panel putih
 };
 
 /** Tombol pil tinggi 54 (target sentuh lega untuk jempol). */

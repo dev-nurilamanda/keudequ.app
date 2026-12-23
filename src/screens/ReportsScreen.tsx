@@ -10,8 +10,8 @@ import { Screen } from '../components/Screen';
 import { SyncBadge } from '../components/SyncBadge';
 import { CLOSE_HOUR, dayKey, dayRange, shiftDay } from '../lib/day';
 import { formatNumber, formatRupiah } from '../lib/format';
-import { openBons, type Bon } from '../lib/bon';
-import { countText, saleTitle, summarize, type Sale } from '../lib/ledger';
+import { openBons, receivableAt } from '../lib/bon';
+import { countText, summarize, type Sale } from '../lib/ledger';
 import { journalRows, journalTsv, withoutJournal } from '../lib/journalSheet';
 import { balancesAt, buildRecap, netHistory } from '../lib/recap';
 import { formatDay, formatShortDay, useDailySummaries, windowStart } from '../lib/reports';
@@ -20,7 +20,7 @@ import type { SyncStatus } from '../lib/sync';
 import { useJournalSince, useSettlements } from '../lib/walletStore';
 import { CASH_WALLET, type Journal, type Wallet } from '../lib/wallets';
 import { colors, font, radius, type } from '../theme';
-import { CountSheet, SettleSheet } from './ReportSheets';
+import { CountSheet } from './ReportSheets';
 
 type Props = {
   bizId: string;
@@ -81,7 +81,6 @@ export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, costs,
   const bonError = debts.error ?? settlements.error;
   const bons = debts.sales && settlements.journals ? openBons(debts.sales, settlements.journals) : null;
   const [counting, setCounting] = useState(false);
-  const [paying, setPaying] = useState<Bon | null>(null);
 
   // Tanda "disalin" milik hari yang disalin; pindah hari → tanda hilang sendiri.
   // Hari dipilih dari riwayat di bawah → naik ke atas, supaya tanggal dan untungnya langsung kelihatan.
@@ -174,37 +173,18 @@ export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, costs,
         <Card>
           {bonError ? (
             <Text style={[font(600, 13, colors.loss), styles.row]}>Bon gagal dimuat: {bonError}</Text>
-          ) : !bons ? (
+          ) : !bons || !view ? (
             <ActivityIndicator style={styles.loading} color={colors.ink} />
           ) : (
-            <>
-              <Row
-                label="Belum dibayar"
-                sub={recap?.saleDebt ? `Bon baru ${isToday ? 'hari ini' : 'hari itu'} ${formatNumber(recap.saleDebt)}` : undefined}
-                value={formatNumber(bons.reduce((a, b) => a + b.remaining, 0))}
-                bold
-              />
-              {bons.map((b) => (
-                <View key={b.sale.id}>
-                  <Divider />
-                  <Pressable
-                    onPress={() => setPaying(b)}
-                    accessibilityRole="button"
-                    accessibilityHint="Catat pelunasan bon ini"
-                    style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-                  >
-                    <View style={styles.flex}>
-                      <Text style={font(600, 14.5)} numberOfLines={1}>{b.sale.debtor || 'Tanpa nama'}</Text>
-                      <Text style={type.tiny} numberOfLines={1}>{formatShortDay(b.sale.day)} · {saleTitle(b.sale.items)}</Text>
-                    </View>
-                    <Text style={font(600, 14.5)}>{formatNumber(b.remaining)}</Text>
-                    <Ionicons name="chevron-forward" size={16} color={colors.muted} />
-                  </Pressable>
-                </View>
-              ))}
-            </>
+            <Row
+              label={isToday ? 'Belum dibayar' : 'Belum dibayar saat tutup'}
+              sub={show(`Bon baru ${isToday ? 'hari ini' : 'hari itu'} ${formatNumber(view.saleDebt)}`)}
+              value={show(formatNumber(receivableAt(bons, journals ?? [], to)))}
+              bold
+            />
           )}
         </Card>
+        <Text style={[type.caption, styles.note]}>Siapa saja dan pelunasannya ada di tab Penjualan.</Text>
 
         <View style={styles.sectionRow}>
           <InfoLabel
@@ -329,7 +309,6 @@ export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, costs,
           onClose={() => setCounting(false)}
         />
       ) : null}
-      <SettleSheet bon={paying} bizId={bizId} uid={uid} wallets={wallets ?? []} onClose={() => setPaying(null)} />
     </Screen>
   );
 }

@@ -16,6 +16,7 @@ import { PickProductScreen } from '../screens/PickProductScreen';
 import { ProductsScreen } from '../screens/ProductsScreen';
 import { SaleDetailSheet } from '../screens/SaleDetailSheet';
 import { SalesScreen } from '../screens/SalesScreen';
+import { SettleFlow } from '../screens/SettleFlow';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import { WalletsScreen } from '../screens/WalletsScreen';
 import { colors } from '../theme';
@@ -68,6 +69,8 @@ export function MainTabs({ user, business }: { user: User; business: Business })
     if (run) progress.value = withTiming(1, SLIDE);
   }, [run, progress]);
   const [picking, setPicking] = useState(false);
+  // Bon baru didengarkan sejak Pelunasan pertama kali dibuka, lalu tetap: buka berikutnya langsung tampil.
+  const [settling, setSettling] = useState<'never' | 'open' | 'closed'>('never');
   const [detailId, setDetailId] = useState<string | null>(null);
   const [toast, setToast] = useState('');
   const [cart, dispatch] = useReducer(cartReducer, []);
@@ -142,6 +145,10 @@ export function MainTabs({ user, business }: { user: User; business: Business })
         onStart={() => {
           setToast('');
           setPicking(true);
+        }}
+        onSettle={() => {
+          setToast('');
+          setSettling('open');
         }}
         onOpenSale={(s) => setDetailId(s.id)}
       />
@@ -245,6 +252,20 @@ export function MainTabs({ user, business }: { user: User; business: Business })
           say(msg);
         }}
       />
+      {settling !== 'never' ? (
+        <SettleFlow
+          visible={settling === 'open'}
+          bizId={business.id}
+          uid={user.uid}
+          wallets={wallets ?? []}
+          productExists={productExists}
+          onClose={() => setSettling('closed')}
+          onDone={(msg) => {
+            setSettling('closed');
+            say(msg);
+          }}
+        />
+      ) : null}
       {/* Catat transaksi menutupi tab (bukan menggantikannya), supaya tab tidak dibangun ulang sesudahnya. */}
       {picking ? (
         <View style={StyleSheet.absoluteFill}>

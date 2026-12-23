@@ -9,7 +9,7 @@ import { CASH_WALLET, OWNER_KINDS, walletDeltas, walletOf, type Journal, type Li
  * Riwayat (permintaan Nuril 23 Des): semua kejadian uang satu hari usaha dalam satu daftar, dari jurnal asli.
  * Hanya untuk dilihat. Transaksi batal tetap tampil: kejadiannya dan pembatalannya, masing-masing satu baris.
  */
-export const HISTORY_GROUPS = ['Penjualan', 'Pengeluaran', 'Dompet'];
+export const HISTORY_GROUPS = ['Penjualan', 'Piutang', 'Pengeluaran', 'Dompet'];
 
 export type HistoryIcon = 'sale' | 'debt' | 'transfer' | 'withdraw' | 'void' | 'expense' | 'settle' | 'count' | 'move' | 'owner';
 
@@ -122,7 +122,8 @@ export function historyEvents(input: {
             ? `bon ${s?.debtor ?? ''}`.trim()
             : !!paidTo && `${j.kind === 'void' ? 'keluar dari' : 'masuk'} ${short(paidTo)}`;
         add({
-          groups: ['Penjualan'],
+          // Bon menjawab dua pertanyaan: berapa penjualan, dan berapa piutang (Nuril 23 Des).
+          groups: debt ? ['Penjualan', 'Piutang'] : ['Penjualan'],
           icon: j.kind === 'void' ? 'void' : trx ?? (debt ? 'debt' : 'sale'),
           title: j.kind === 'void' ? `Batal: ${name}` : j.kind === 'unvoid' ? `Dipulihkan: ${name}` : name,
           sub: join(where, j.kind === 'sale' && s?.voided && 'sudah dibatalkan'),
@@ -176,7 +177,7 @@ export function historyEvents(input: {
           const amount = -sum(j.lines, 'receivable');
           const w = [...new Set(j.lines.map((l) => walletOf(l.acc)).filter(Boolean))].map(short).join(', ');
           add({
-            groups: ['Dompet'],
+            groups: ['Piutang', 'Dompet'],
             icon: act === 'settle' ? 'settle' : 'void',
             title: act === 'settle' ? 'Pelunasan bon' : 'Batal: Pelunasan bon',
             sub: join(note, `${act === 'settle' ? 'masuk' : 'keluar dari'} ${w}`),
@@ -236,7 +237,7 @@ export function historyEvents(input: {
     out.push({
       id: `sale:${s.id}`,
       at: s.clientCreatedAt,
-      groups: ['Penjualan'],
+      groups: debt ? ['Penjualan', 'Piutang'] : ['Penjualan'],
       icon: debt ? 'debt' : 'sale',
       title: saleTitle(s.items),
       sub: join(debt ? `bon ${s.debtor ?? ''}`.trim() : paymentLabel(s), 'tanpa jurnal', s.voided && 'sudah dibatalkan'),

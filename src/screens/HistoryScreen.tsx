@@ -101,7 +101,7 @@ export function HistoryScreen({ bizId, uid, ownerUid, isOwner, todaySales, walle
           keyExtractor={(e) => e.id}
           contentContainerStyle={styles.list}
           renderItem={({ item, index }) => (
-            <View style={[styles.clip, index === 0 && styles.top, index === list.length - 1 && styles.bottom]}>
+            <View style={[styles.clip, index === 0 ? styles.top : styles.joined, index === list.length - 1 && styles.bottom]}>
               {index ? <Divider /> : null}
               <EventRow event={item} onPress={() => setOpenId(item.id)} />
             </View>
@@ -247,6 +247,8 @@ const styles = StyleSheet.create({
   list: { paddingHorizontal: 16, paddingBottom: 32 },
   clip: { overflow: 'hidden', backgroundColor: colors.card },
   top: { borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card },
+  // Baris saling menindih 1 titik: pembulatan piksel tidak lagi menyisakan celah tipis (foto 42577).
+  joined: { marginTop: -1 },
   bottom: { borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 12 },
   icon: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.field, alignItems: 'center', justifyContent: 'center' },

@@ -27,15 +27,16 @@ type Props = {
   cartCount: number;
   toast: string;
   onStart: () => void;
+  onSettle: () => void;
   onOpenSale: (s: Sale) => void;
 };
 
 /**
- * Layar utama: kartu untung + panel putih berisi kartu transaksi + tombol "Catat transaksi".
+ * Layar utama: kartu untung + panel putih berisi kartu transaksi + tombol "Pelunasan" dan "Catat transaksi".
  * Judul, kartu ringkasan, dan tombol diam; hanya daftar di dalam panel yang bergulir.
  * ‹ › di kepala membuka hari lain (riwayat); penjualan baru selalu tercatat hari ini.
  */
-export function SalesScreen({ day, today, onChangeDay, sales, error, sync, cartCount, toast, onStart, onOpenSale }: Props) {
+export function SalesScreen({ day, today, onChangeDay, sales, error, sync, cartCount, toast, onStart, onSettle, onOpenSale }: Props) {
   const list = sales ?? [];
   const sum = summarize(list);
   const isToday = day === today;
@@ -132,10 +133,10 @@ export function SalesScreen({ day, today, onChangeDay, sales, error, sync, cartC
               {toast}
             </Text>
           ) : null}
-          <PillButton
-            title={cartCount ? `Lanjutkan penjualan (${cartCount} barang)` : 'Catat transaksi'}
-            onPress={onStart}
-          />
+          <View style={styles.buttons}>
+            <PillButton title="Pelunasan" variant="soft" onPress={onSettle} style={styles.settle} />
+            <PillButton title={cartCount ? `Lanjutkan (${cartCount} barang)` : 'Catat transaksi'} onPress={onStart} style={styles.record} />
+          </View>
         </View>
       </View>
     </Screen>
@@ -226,6 +227,9 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
     gap: 10,
   },
+  buttons: { flexDirection: 'row', gap: 10 },
+  settle: { flex: 1, paddingHorizontal: 12 },
+  record: { flex: 1.35, paddingHorizontal: 12 },
   dateLink: { textDecorationLine: 'underline', textDecorationColor: colors.line },
   dayNav: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   backToday: { alignSelf: 'flex-start' },

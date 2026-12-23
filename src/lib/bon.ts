@@ -32,9 +32,49 @@ export function openBons(sales: Sale[], journals: Journal[]): Bon[] {
     .sort((a, b) => a.sale.clientCreatedAt - b.sale.clientCreatedAt);
 }
 
+/** Semua bon satu orang. `bons` dari yang paling lama. */
+export type Debtor = { key: string; name: string; bons: Bon[]; total: number };
+
+/** "Budi", "budi ", "BUDI" = orang yang sama. "Bang Budi" tetap orang lain. */
+const debtorKey = (name: string | undefined) => (name ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+
+/** Satu baris per orang; yang bonnya paling lama belum dibayar di atas. */
+export function groupDebtors(bons: Bon[]): Debtor[] {
+  const out = new Map<string, Debtor>();
+  for (const b of bons) {
+    const key = debtorKey(b.sale.debtor);
+    const d = out.get(key) ?? { key, name: b.sale.debtor?.trim() || 'Tanpa nama', bons: [], total: 0 };
+    d.bons.push(b);
+    d.total += b.remaining;
+    out.set(key, d);
+  }
+  return [...out.values()];
+}
+
+/** Bagi satu pembayaran ke bon paling lama dulu. Bon yang tidak kebagian tetap tercantum dengan pay 0. */
+export function splitPayment(bons: Bon[], amount: number): { bon: Bon; pay: number; left: number }[] {
+  let rest = Math.max(0, amount);
+  return bons.map((bon) => {
+    const pay = Math.min(rest, bon.remaining);
+    rest -= pay;
+    return { bon, pay, left: bon.remaining - pay };
+  });
+}
+
+/**
+ * Total piutang pada `to` (akhir hari usaha): sisa sekarang dikurangi semua perubahan sesudahnya, seperti saldo dompet.
+ * Tanpa ini, bon yang dilunasi besok ikut mengubah Laporan hari ini. `journals` harus memuat semua jurnal sejak `to`.
+ */
+export function receivableAt(bons: Bon[], journals: Journal[], to: number): number {
+  let total = 0;
+  for (const b of bons) if (b.sale.journal?.length || b.sale.clientCreatedAt < to) total += b.remaining;
+  for (const j of journals) if (j.at >= to) for (const l of j.lines) if (l.acc === 'receivable') total -= l.amt;
+  return total;
+}
+
 export function validateSettle(remaining: number, amount: number, walletId: string | undefined): string | null {
   if (!walletId) return 'Pilih uangnya masuk ke mana.';
   if (!(amount > 0)) return 'Isi jumlah yang dibayar.';
-  if (amount > remaining) return 'Jumlahnya lebih besar dari sisa bon.';
+  if (amount > remaining) return 'Jumlahnya lebih besar dari utangnya.';
   return null;
 }

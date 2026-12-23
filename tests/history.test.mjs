@@ -133,6 +133,16 @@ test('batal, pulih, pelunasan, dan batal pengeluaran masing-masing tetap tampil'
   ]);
 });
 
+test('pill Piutang: bon baru dan pelunasan; bon tetap ada di Penjualan', () => {
+  const k = shop();
+  const s = k.sell('debt', { debtor: 'Budi' });
+  k.sell('cash');
+  k.post('move', settleLines('cash', 5_000), { ref: s.id, note: 'Budi · Paket', meta: { act: 'settle' } });
+  const pick = (g) => k.view().filter((e) => e.groups.includes(g)).map((e) => e.title);
+  assert.deepEqual(pick('Piutang'), ['Pelunasan bon', 'Paket']);
+  assert.equal(pick('Penjualan').length, 2);
+});
+
 test('penjualan tanpa jurnal tetap tampil; hari lain tidak ikut; pembatalan transaksi hari lain tetap bisa dibuka', () => {
   const k = shop();
   const lost = { ...k.sell('cash'), id: 'lama', journal: undefined };

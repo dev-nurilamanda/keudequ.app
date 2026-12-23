@@ -387,6 +387,18 @@ describe('Dompet & jurnal double entry', () => {
     assertFails(setDoc(doc(db(CASHIER), `${BIZ}/journal/j6`), jr(OWNER, [{ acc: 'w:cash', amt: 1 }, { acc: 'revenue', amt: -1 }]))));
   it('kasir TIDAK bisa pindah saldo / saldo awal (hanya pemilik)', () =>
     assertFails(setDoc(doc(db(CASHIER), `${BIZ}/journal/j7`), jr(CASHIER, [{ acc: 'w:bsi', amt: 1 }, { acc: 'w:cash', amt: -1 }], { kind: 'move' }))));
+  it('pelunasan 20 bon sekaligus: satu jurnal per bon + saldo laci, satu batch', async () => {
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), `${BIZ}/wallets/cash`), wal({ balance: 1000 })));
+    const f = db(OWNER);
+    const b = writeBatch(f);
+    for (let i = 0; i < 20; i++) {
+      b.set(doc(f, `${BIZ}/journal/00017660000000${10 + i}_s`), jr(OWNER, [{ acc: 'w:cash', amt: 5000 }, { acc: 'receivable', amt: -5000 }], { kind: 'move', ref: `bon${i}`, meta: { act: 'settle', to: 'Laci tunai' } }));
+      b.update(doc(f, `${BIZ}/wallets/cash`), { balance: increment(5000) });
+    }
+    await assertSucceeds(b.commit());
+    const cash = await getDoc(doc(f, `${BIZ}/wallets/cash`));
+    if (cash.data().balance !== 101000) throw new Error(`saldo ${cash.data().balance}`);
+  });
   it('jurnal permanen: TIDAK bisa diubah siapa pun; dihapus hanya pemilik (data percobaan)', async () => {
     await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), `${BIZ}/journal/j8`), jr(OWNER, [{ acc: 'w:cash', amt: 1 }, { acc: 'revenue', amt: -1 }])));
     await assertFails(updateDoc(doc(db(OWNER), `${BIZ}/journal/j8`), { note: 'ubah' }));

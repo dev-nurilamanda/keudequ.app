@@ -1,17 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Alert, Text } from 'react-native';
+import { Alert } from 'react-native';
 import { BottomSheet } from '../components/BottomSheet';
-import { Card, Divider } from '../components/Card';
+import { Card } from '../components/Card';
 import { FormRow, MoneyInput } from '../components/FormRow';
 import { PillButton } from '../components/PillButton';
-import { WalletSelect } from '../components/WalletSelect';
-import { validateSettle, type Bon } from '../lib/bon';
-import { formatNumber, formatRupiah } from '../lib/format';
-import { saleTitle } from '../lib/ledger';
-import { formatDay } from '../lib/reports';
-import { countDrawer, settleBon } from '../lib/walletStore';
-import { CASH_WALLET, type Wallet } from '../lib/wallets';
-import { font } from '../theme';
+import { formatRupiah } from '../lib/format';
+import { countDrawer } from '../lib/walletStore';
 
 const warn = (title: string) => (e: Error) => Alert.alert(title, e.message);
 
@@ -65,49 +59,6 @@ export function CountSheet({
         <FormRow label="Hitung fisik" info="Hitung uangnya dulu sampai selesai. Angka catatan dan selisihnya baru muncul setelah disimpan.">
           <MoneyInput value={amt} onChangeText={setAmt} accessibilityLabel="Uang di laci, hitung fisik" autoFocus />
         </FormRow>
-      </Card>
-    </BottomSheet>
-  );
-}
-
-/** Terima pelunasan satu bon, boleh sebagian. */
-export function SettleSheet({ bon, bizId, uid, wallets, onClose }: { bon: Bon | null; bizId: string; uid: string; wallets: Wallet[]; onClose: () => void }) {
-  const list = wallets.filter((w) => w.active && (w.kind === 'cash' || w.payable));
-  const [amt, setAmt] = useState('');
-  const [wid, setWid] = useState<string>(CASH_WALLET);
-  useEffect(() => {
-    if (!bon) return;
-    setAmt(String(bon.remaining));
-    setWid(CASH_WALLET);
-  }, [bon]);
-  const n = Number(amt || 0);
-
-  const save = () => {
-    const w = list.find((x) => x.id === wid);
-    const err = bon ? validateSettle(bon.remaining, n, w?.id) : null;
-    if (err || !bon || !w) return Alert.alert('Periksa lagi', err ?? 'Pilih dompet.');
-    settleBon(bizId, uid, bon.sale.id, w, n, `${bon.sale.debtor ?? ''} · ${saleTitle(bon.sale.items)}`).catch(warn('Gagal mencatat pelunasan'));
-    onClose();
-  };
-
-  return (
-    <BottomSheet
-      visible={bon !== null}
-      title={`Pelunasan ${bon?.sale.debtor ?? 'bon'}`}
-      subtitle={bon ? `${saleTitle(bon.sale.items)} · ${formatDay(bon.sale.day)}` : undefined}
-      onClose={onClose}
-      footer={<PillButton title="Simpan pelunasan" onPress={save} />}
-    >
-      <Card>
-        <FormRow label="Sisa bon">
-          <Text style={font(700, 16)}>{formatNumber(bon?.remaining ?? 0)}</Text>
-        </FormRow>
-        <Divider />
-        <FormRow label="Dibayar" info="Boleh sebagian. Uangnya bertambah, tapi untung tidak: untungnya sudah dihitung saat bon dibuat.">
-          <MoneyInput value={amt} onChangeText={setAmt} accessibilityLabel="Jumlah dibayar" />
-        </FormRow>
-        <Divider />
-        <WalletSelect label="Masuk ke" wallets={list} value={wid} onChange={setWid} />
       </Card>
     </BottomSheet>
   );

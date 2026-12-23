@@ -272,10 +272,14 @@ export function moveBalance(bizId: string, uid: string, from: Wallet, to: Wallet
   return batch.commit();
 }
 
-/** Terima pelunasan bon (boleh sebagian): Dompet (D) / Piutang (K). Bukan pendapatan. */
-export function settleBon(bizId: string, uid: string, saleId: string, wallet: Wallet, amount: number, note: string) {
+/** Terima pelunasan (boleh sebagian): Dompet (D) / Piutang (K). Bukan pendapatan. Satu jurnal per bon, semuanya satu batch. */
+export function settleBons(bizId: string, uid: string, wallet: Pick<Wallet, 'id' | 'name'>, parts: { saleId: string; amount: number; note: string }[]) {
   const batch = writeBatch(getFirestore());
-  addJournal(batch, bizId, uid, { kind: 'move', note, lines: settleLines(wallet.id, amount), ref: saleId, meta: { act: 'settle', to: wallet.name } });
+  const now = Date.now();
+  parts.forEach((p, i) =>
+    // +i ms: urutan di Riwayat sama dengan urutan bon yang dipotong.
+    addJournal(batch, bizId, uid, { kind: 'move', note: p.note, lines: settleLines(wallet.id, p.amount), ref: p.saleId, meta: { act: 'settle', to: wallet.name }, at: now + i }),
+  );
   return batch.commit();
 }
 

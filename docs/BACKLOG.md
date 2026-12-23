@@ -708,10 +708,12 @@ Draf: `docs/design/riwayat/draf.png` (angka contoh).
 - **Syarat sebelum kasir pertama masuk**: modal & ambil pribadi masih terlihat anggota di mutasi dompet dan Salin jurnal,
   dan rules masih mengizinkan semua anggota membaca jurnal. Tutup keduanya dan kunci di rules.
 
-## Pelunasan & pill Piutang (draf 23 Des, BELUM disetujui untuk dibangun)
+## Pelunasan & pill Piutang (disetujui & dibangun 23 Des, menunggu uji di HP Nuril)
 Draf: `docs/design/piutang/draf.png` (angka contoh). Usulan Nuril:
 - Penjualan: dua tombol, Pelunasan (kiri) dan Catat transaksi (kanan). Pelunasan → nama → Bayar → Simpan.
 - Satu orang satu baris, bon paling lama di atas; bayar sebagian memotong bon paling lama dulu (satu jurnal per bon).
 - Riwayat: pill Piutang = bon baru + pelunasan. Bon tetap ada di pill Penjualan.
 - Laporan: satu baris total piutang tanpa nama; angka hari lampau = posisi saat tutup, tidak berubah karena pelunasan sesudahnya.
-- Sekalian: garis tipis 1 piksel di antara baris Riwayat (dugaan: celah antar potongan kartu, belum diuji).
+- Sekalian: garis tipis 1 piksel di antara baris Riwayat (dugaan: celah antar potongan kartu; baris kini saling menindih 1 titik, hasilnya perlu dilihat di HP).
+- **Syarat sebelum kasir pertama masuk**: rules hanya mengizinkan pemilik mencatat pelunasan (jurnal `move`). Buka khusus pelunasan untuk kasir.
+- Orang dikenali dari nama yang diketik (huruf besar & spasi diabaikan): dua orang bernama sama tergabung.
