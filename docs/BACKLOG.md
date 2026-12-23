@@ -696,3 +696,11 @@ Draf: `docs/design/audit-70/draf.png`.
 - **Jurnal 12 baris** (dulu 6; rules ikut): sampai 8 sumber modal per transaksi. Lebih dari itu digabung ke Persediaan.
 - **Status server** memantau dompet dan data usaha, tanpa angka jumlah.
 - **Pembayaran**: pengutang, catatan, dan diskon tetap saat mengubah barang; uang diterima diisi ulang karena total berubah.
+
+## Halaman Riwayat (draf 23 Des, BELUM disetujui untuk dibangun)
+Draf: `docs/design/riwayat/draf.png` (angka contoh).
+- Lainnya → Catatan usaha → Riwayat: semua kejadian uang per hari usaha, terbaru di atas; ketuk → debit & kredit. Hanya untuk dilihat.
+- **Aturan wajib (Nuril 23 Des)**: Tambah modal dan Ambil pribadi ada di Riwayat, tapi hanya tampil untuk pemilik.
+- Usulan: transaksi batal tetap tampil sebagai dua kejadian.
+- **Syarat sebelum kasir pertama masuk**: modal & ambil pribadi masih terlihat anggota di mutasi dompet dan Salin jurnal,
+  dan rules masih mengizinkan semua anggota membaca jurnal. Tutup keduanya dan kunci di rules.
