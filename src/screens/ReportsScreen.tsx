@@ -13,7 +13,7 @@ import { formatNumber, formatRupiah } from '../lib/format';
 import { openBons, receivableAt } from '../lib/bon';
 import { countText, summarize, type Sale } from '../lib/ledger';
 import { journalRows, journalTsv, withoutJournal } from '../lib/journalSheet';
-import { balancesAt, buildRecap, isMoney, netHistory } from '../lib/recap';
+import { balancesAt, buildRecap, isMoney, netHistory, totalAssets } from '../lib/recap';
 import { formatDay, formatShortDay, useDailySummaries, windowStart } from '../lib/reports';
 import { useDaySales, useDebtSales } from '../lib/sales';
 import type { SyncStatus } from '../lib/sync';
@@ -80,6 +80,7 @@ export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, costs,
   const settlements = useSettlements(bizId);
   const bonError = debts.error ?? settlements.error;
   const bons = debts.sales && settlements.journals ? openBons(debts.sales, settlements.journals) : null;
+  const owed = bons ? receivableAt(bons, journals ?? [], to) : null;
   const [counting, setCounting] = useState(false);
 
   // Tanda "disalin" milik hari yang disalin; pindah hari → tanda hilang sendiri.
@@ -173,13 +174,13 @@ export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, costs,
         <Card>
           {bonError ? (
             <Text style={[font(600, 13, colors.loss), styles.row]}>Bon gagal dimuat: {bonError}</Text>
-          ) : !bons || !view ? (
+          ) : owed === null || !view ? (
             <ActivityIndicator style={styles.loading} color={colors.ink} />
           ) : (
             <Row
               label={isToday ? 'Belum dibayar' : 'Belum dibayar saat tutup'}
               sub={show(`Bon baru ${isToday ? 'hari ini' : 'hari itu'} ${formatNumber(view.saleDebt)}`)}
-              value={show(formatNumber(receivableAt(bons, journals ?? [], to)))}
+              value={show(formatNumber(owed))}
               bold
             />
           )}
@@ -252,7 +253,7 @@ export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, costs,
           <InfoLabel
             label={isToday ? 'Posisi uang sekarang' : 'Posisi uang saat tutup'}
             style={type.section}
-            info={`Saldo tiap dompet pada akhir hari usaha (${pad(CLOSE_HOUR - 1)}.59), dihitung dari catatan. Deposit server tidak ikut Total uang karena hanya bisa dipakai untuk jualan pulsa; barang juga tidak, karena baru jadi uang setelah laku.`}
+            info={`Saldo tiap dompet pada akhir hari usaha (${pad(CLOSE_HOUR - 1)}.59), dihitung dari catatan. Deposit server tidak ikut Total uang karena hanya bisa dipakai untuk jualan pulsa; barang juga tidak, karena baru jadi uang setelah laku. Total harta menjumlahkan semuanya, termasuk piutang.`}
           />
         </View>
         <Card>
@@ -288,6 +289,13 @@ export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, costs,
                   ))}
                 </>
               ) : null}
+              <Divider />
+              <Row
+                label="Total harta"
+                sub="Uang + deposit + barang + piutang"
+                value={hideDrawer || bonError ? '—' : owed === null ? '…' : show(formatNumber(totalAssets(view.wallets, owed)))}
+                bold
+              />
             </>
           )}
         </Card>

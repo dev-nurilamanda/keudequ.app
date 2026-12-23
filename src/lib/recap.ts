@@ -141,6 +141,12 @@ export type Recap = {
   totalMoney: number;
 };
 
+/**
+ * Total harta kios = semua dompet (uang + deposit + barang) + piutang (Nuril 24 Des).
+ * Selalu sama dengan modal masuk + untung − ambil pribadi, selama semua modal barang punya dompet.
+ */
+export const totalAssets = (wallets: Pick<RecapWallet, 'balance'>[], receivable: number) => wallets.reduce((s, w) => s + w.balance, receivable);
+
 type RecapSale = Pick<Sale, 'items' | 'total' | 'paymentMethod' | 'voided' | 'trx'>;
 
 export function buildRecap(day: string, sales: RecapSale[], journals: Journal[], wallets: RecapWallet[]): Recap {

@@ -734,3 +734,7 @@ Draf: `docs/design/sisa-bon/draf.png` (angka contoh).
 ## Biaya admin menyebut tujuannya (disetujui & dibangun 23 Des, menunggu uji di HP Nuril)
 - Daftar Pengeluaran "asal → tujuan"; rincian "Untuk: Pindah N ke X" + catatan; mutasi dompet asal "+ admin N". Dibaca dari jurnal, catatan lama ikut.
 - **#77:** "Biaya admin bank" jadi "Biaya admin"; Pindah saldo menyimpan "Dipotong oleh" (asal / tujuan, boleh dikosongkan, `meta.feeBy`). Asal/tujuan tunai = "Agen / loket". Catatan lama tidak menebak.
+
+## Total harta di Laporan (temuan Nuril 24 Des, dibangun, menunggu uji di HP Nuril)
+- Baris "Total harta" = uang + deposit + barang + piutang pada akhir hari usaha; tertutup sampai laci dihitung.
+- Judul di Dompet jadi "Uang + deposit" bila ada dompet server, karena "Total uang" di Laporan tidak memuat deposit.

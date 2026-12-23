@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { openBons, settledFor, unsettleLines, validateSettle } from '../src/lib/bon.ts';
 import { journalRows, journalTsv, withoutJournal } from '../src/lib/journalSheet.ts';
-import { balancesAt, buildRecap, expenseOn, netHistory, orderWallets } from '../src/lib/recap.ts';
+import { totalAssets, balancesAt, buildRecap, expenseOn, netHistory, orderWallets } from '../src/lib/recap.ts';
 import { trxLines, trxMoney } from '../src/lib/transfer.ts';
 import { expenseLines, validateExpense } from '../src/lib/expenses.ts';
 import { countLines, isBalanced, moveLines, ownerLines, reverseLines, saleLines, settleLines, uncutSources, walletDeltas } from '../src/lib/wallets.ts';
@@ -294,4 +294,22 @@ test('kulakan ke dompet Barang: Total uang turun, untung tetap, jurnal salinan s
   assert.deepEqual([r.totalMoney, r.netProfit, r.expense], [437_000, 0, 0]);
   assert.deepEqual(r.wallets.map((w) => w.id), ['cash', 'wk', 'rak'], 'Barang paling bawah');
   assert.deepEqual(journalRows(DAY, [move], ws, []).map((x) => [x.account, x.debit, x.credit]), [['Kas Tunai', 0, 600_000], ['Persediaan', 600_000, 0]]);
+});
+
+test('Total harta = modal + untung − ambil pribadi: tunai, bon, kulakan, admin, selisih laci', () => {
+  const k = shop();
+  const start = totalAssets(k.wallets, 0);
+  k.wallets.push({ ...W('rak', 'Persediaan', 'goods', 0, 9), source: true });
+  k.post('capital', ownerLines('capital', 'cash', 100_000));
+  k.post('drawing', ownerLines('drawing', 'cash', 30_000));
+  k.post('move', moveLines('cash', 'rak', 60_000, 0));
+  k.post('move', moveLines('cash', 'bsi', 50_000, 2_500));
+  k.sell(17_000, 14_500, 'Persediaan', 'cash');
+  k.sell(20_000, 17_800, 'Persediaan', 'debt', undefined, 'Budi');
+  k.count(k.wallets[0].balance - 1_000);
+  const owed = k.journals.flatMap((j) => j.lines).reduce((s, l) => s + (l.acc === 'receivable' ? l.amt : 0), 0);
+  const r = k.recap();
+  assert.equal(owed, 20_000);
+  assert.equal(r.netProfit, 2_500 + 2_200 - 2_500 - 1_000);
+  assert.equal(totalAssets(r.wallets, owed), start + r.capital - r.drawn + r.netProfit);
 });

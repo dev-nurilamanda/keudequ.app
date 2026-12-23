@@ -180,7 +180,7 @@ export function WalletsScreen({ bizId, uid, isOwner, wallets, error, sync }: Pro
           <>
             <View style={styles.hero}>
               <View style={styles.heroTop}>
-                <Text style={font(500, 14, '#FFFFFF')}>Total uang</Text>
+                <Text style={font(500, 14, '#FFFFFF')}>{active.some((w) => w.kind === 'server') ? 'Uang + deposit' : 'Total uang'}</Text>
                 <Text style={font(500, 12.5, colors.heroMuted)}>{active.length} dompet</Text>
               </View>
               <Text style={[font(800, 28, '#FFFFFF'), styles.tight]} numberOfLines={1} adjustsFontSizeToFit>
