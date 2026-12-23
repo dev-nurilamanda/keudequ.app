@@ -738,3 +738,11 @@ Draf: `docs/design/sisa-bon/draf.png` (angka contoh).
 ## Total harta di Laporan (temuan Nuril 24 Des, dibangun, menunggu uji di HP Nuril)
 - Baris "Total harta" = uang + deposit + barang + piutang pada akhir hari usaha; tertutup sampai laci dihitung.
 - Judul di Dompet jadi "Uang + deposit" bila ada dompet server, karena "Total uang" di Laporan tidak memuat deposit.
+
+## Hitung uang per pecahan (konsep Nuril dari Google Sheet, 24 Des; dibangun, menunggu uji di HP Nuril)
+- Isi hitungan laci: tabel 500 s.d. 100.000 (koin & kertas 1.000 satu baris) atau ketik total, lalu "Apakah hitungan ini sudah benar?".
+- Hanya total yang disimpan; rincian lembar tidak. Saldo catatan tetap tidak ditampilkan sebelum disimpan.
+
+## Nomor akun (usul Nuril 24 Des; dibangun, menunggu uji di HP Nuril)
+- Salin jurnal: kolom B = nomor akun (daftar di `src/lib/accountCodes.ts`). Sheet lama perlu satu kolom kosong di B.
+- Dompet: nomor otomatis menurut jenis, disimpan di dokumen dompet, tidak bisa diubah (rules).

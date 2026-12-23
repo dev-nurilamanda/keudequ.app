@@ -5,7 +5,7 @@ import {
   assertSucceeds,
   initializeTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { doc, getDoc, increment, serverTimestamp, setDoc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
+import { deleteField, doc, getDoc, increment, serverTimestamp, setDoc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
 
 let env;
 const OWNER = 'nuril';
@@ -288,6 +288,18 @@ describe('Dompet & jurnal double entry', () => {
     await assertFails(setDoc(doc(db(CASHIER), `${BIZ}/wallets/rak2`), goods));
     await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), `${BIZ}/wallets/lama`), { ...goods, kind: 'server' }));
     await assertSucceeds(updateDoc(doc(db(OWNER), `${BIZ}/wallets/lama`), { kind: 'goods' }));
+  });
+  it('nomor akun: pemilik mengisi sekali, sesudah itu tetap; saldo dan nama tetap bisa berubah', async () => {
+    await seed();
+    const cash = (who) => doc(db(who), `${BIZ}/wallets/cash`);
+    await assertFails(updateDoc(cash(CASHIER), { code: 1101 }));
+    await assertFails(updateDoc(cash(OWNER), { code: 11 }));
+    await assertSucceeds(updateDoc(cash(OWNER), { code: 1101 }));
+    await assertFails(updateDoc(cash(OWNER), { code: 1102 }));
+    await assertFails(updateDoc(cash(OWNER), { code: deleteField() }));
+    await assertSucceeds(updateDoc(cash(OWNER), { name: 'Laci depan' }));
+    await assertSucceeds(updateDoc(cash(CASHIER), { balance: increment(12000) }));
+    await assertSucceeds(setDoc(doc(db(OWNER), `${BIZ}/wallets/baru`), wal({ code: 1302 })));
   });
   it('kasir TIDAK bisa menambah dompet', () => assertFails(setDoc(doc(db(CASHIER), `${BIZ}/wallets/x`), wal())));
   it('TIDAK bisa jenis dompet tak dikenal / saldo pecahan', async () => {

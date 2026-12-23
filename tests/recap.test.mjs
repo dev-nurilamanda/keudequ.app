@@ -6,6 +6,7 @@ import { journalRows, journalTsv, withoutJournal } from '../src/lib/journalSheet
 import { totalAssets, balancesAt, buildRecap, expenseOn, netHistory, orderWallets } from '../src/lib/recap.ts';
 import { trxLines, trxMoney } from '../src/lib/transfer.ts';
 import { expenseLines, validateExpense } from '../src/lib/expenses.ts';
+import { withCodes } from '../src/lib/accountCodes.ts';
 import { countLines, isBalanced, moveLines, ownerLines, reverseLines, saleLines, settleLines, uncutSources, walletDeltas } from '../src/lib/wallets.ts';
 
 const DAY = '2026-12-21';
@@ -21,7 +22,7 @@ const start = () => [
 
 /** Kios mini: memakai penyusun jurnal ASLI aplikasi, saldo dompet mengikuti jurnal. */
 function shop() {
-  const wallets = start();
+  const wallets = withCodes(start());
   const sales = [];
   const journals = [];
   let n = 0;
@@ -62,7 +63,7 @@ function shop() {
 }
 const sal = (r, id) => r.wallets.find((w) => w.id === id).balance;
 
-test('salin jurnal: bentuk tabel Nuril, tanpa judul, angka polos, 0 tidak kosong', () => {
+test('salin jurnal: bentuk tabel Nuril dengan nomor akun, tanpa judul, angka polos, 0 tidak kosong', () => {
   const k = shop();
   assert.equal(journalTsv(DAY, journalRows(DAY, k.journals, k.wallets, k.sales)), '', 'hari kosong');
   k.sell(100_000, 80_000, 'WeKios', 'cash');
@@ -70,15 +71,15 @@ test('salin jurnal: bentuk tabel Nuril, tanpa judul, angka polos, 0 tidak kosong
   k.trx('transfer', 500_000, 5_000);
   k.trx('withdraw', 300_000, 5_000);
   assert.deepEqual(journalTsv(DAY, journalRows(DAY, k.journals, k.wallets, k.sales)).split('\n'), [
-    '21/12/2026\tKas Tunai\tKas Tunai bertambah per Tanggal 21/12/2026\t305000\t0',
-    '21/12/2026\tBank Syariah Indonesia (BSI)\tSaldo Bank Syariah Indonesia (BSI) berkurang per Tanggal 21/12/2026\t0\t195000',
-    '21/12/2026\tPiutang\tBon Budi per Tanggal 21/12/2026\t35000\t0',
-    '21/12/2026\tPenjualan\tPenjualan per Tanggal 21/12/2026\t0\t135000',
-    '21/12/2026\tPendapatan Transfer\tPendapatan Transfer per Tanggal 21/12/2026\t0\t5000',
-    '21/12/2026\tPendapatan Tarik Tunai\tPendapatan Tarik Tunai per Tanggal 21/12/2026\t0\t5000',
-    '21/12/2026\tHPP\tModal Penjualan per Tanggal 21/12/2026\t100000\t0',
-    '21/12/2026\tWeKios\tSaldo WeKios berkurang per Tanggal 21/12/2026\t0\t80000',
-    '21/12/2026\tPersediaan\tModal barang terjual per Tanggal 21/12/2026\t0\t20000',
+    '21/12/2026\t1101\tKas Tunai\tKas Tunai bertambah per Tanggal 21/12/2026\t305000\t0',
+    '21/12/2026\t1201\tBank Syariah Indonesia (BSI)\tSaldo Bank Syariah Indonesia (BSI) berkurang per Tanggal 21/12/2026\t0\t195000',
+    '21/12/2026\t1501\tPiutang\tBon Budi per Tanggal 21/12/2026\t35000\t0',
+    '21/12/2026\t4101\tPenjualan\tPenjualan per Tanggal 21/12/2026\t0\t135000',
+    '21/12/2026\t4102\tPendapatan Transfer\tPendapatan Transfer per Tanggal 21/12/2026\t0\t5000',
+    '21/12/2026\t4103\tPendapatan Tarik Tunai\tPendapatan Tarik Tunai per Tanggal 21/12/2026\t0\t5000',
+    '21/12/2026\t5101\tHPP\tModal Penjualan per Tanggal 21/12/2026\t100000\t0',
+    '21/12/2026\t1401\tWeKios\tSaldo WeKios berkurang per Tanggal 21/12/2026\t0\t80000',
+    '21/12/2026\t1600\tPersediaan\tModal barang terjual per Tanggal 21/12/2026\t0\t20000',
   ]);
 });
 

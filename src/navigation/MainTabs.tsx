@@ -10,7 +10,7 @@ import { settlementsOn } from '../lib/bon';
 import { useProducts } from '../lib/products';
 import { dayKey, useDaySales, useDebtSales } from '../lib/sales';
 import { useSyncStatus } from '../lib/sync';
-import { createDefaultWallets, renameWallets, useExpenseJournal, useSettlements, useWallets } from '../lib/walletStore';
+import { createDefaultWallets, renameWallets, saveCodes, useExpenseJournal, useSettlements, useWallets } from '../lib/walletStore';
 import { isSource, walletRenames } from '../lib/wallets';
 import { ExpensePage } from '../screens/ExpenseScreens';
 import { PickProductScreen } from '../screens/PickProductScreen';
@@ -90,7 +90,7 @@ export function MainTabs({ user, business }: { user: User; business: Business })
   const settlements = useSettlements(business.id);
   const settled = settlementsOn(day, debts.sales ?? [], debts.sales ? (settlements.journals ?? []) : []);
   const sync = useSyncStatus(business.id, today);
-  const { wallets, empty: noWallets, error: walletError } = useWallets(business.id);
+  const { wallets, empty: noWallets, uncoded, error: walletError } = useWallets(business.id);
   const isOwner = business.members[user.uid] === 'owner';
   const expenses = useExpenseJournal(business.id, visited.includes('expenses') || visited.includes('settings'));
 
@@ -103,6 +103,15 @@ export function MainTabs({ user, business }: { user: User; business: Business })
       seeded.current = false;
     });
   }, [noWallets, isOwner, business.id, business.paymentAccounts]);
+
+  // Nomor akun dompet lama disimpan sekali (pemilik). Ditolak server = tidak diulang terus untuk dompet yang sama.
+  const codedFor = useRef('');
+  useEffect(() => {
+    const ids = uncoded.map((w) => w.id).join();
+    if (!ids || !isOwner || codedFor.current === ids) return;
+    codedFor.current = ids;
+    saveCodes(business.id, uncoded).catch(() => {});
+  }, [uncoded, isOwner, business.id]);
 
   // Nama dompet bank/e-wallet diserasikan ke daftar resmi ("Dana" → "DANA"), sekali per buka aplikasi (pemilik).
   const renamed = useRef(false);

@@ -32,6 +32,8 @@ export type Wallet = {
   opened: boolean;
   active: boolean;
   order: number;
+  /** Nomor akun (accountCodes.ts), tetap sejak pertama diberikan. */
+  code?: number;
   pending?: boolean;
 };
 

@@ -284,7 +284,7 @@ export function WalletsScreen({ bizId, uid, isOwner, wallets, error, sync }: Pro
 
 function WalletRow({ wallet: w, onPress, dim }: { wallet: Wallet; onPress: () => void; dim?: boolean }) {
   const low = isLow(w);
-  const sub = !w.opened ? 'Saldo awal belum diisi' : low ? 'Saldo menipis' : KIND_HINT[w.kind];
+  const sub = `${!w.opened ? 'Saldo awal belum diisi' : low ? 'Saldo menipis' : KIND_HINT[w.kind]} · ${w.code}`;
   return (
     <Pressable
       onPress={onPress}
@@ -368,7 +368,7 @@ function WalletDetail({
             {formatRupiah(w.balance)}
           </Text>
           <Text style={font(500, 12.5, colors.heroMuted)}>
-            {KIND_HINT[w.kind]}
+            {KIND_HINT[w.kind]} · {w.code}
             {w.lowAt ? ` · batas tipis ${formatNumber(w.lowAt)}` : ''}
           </Text>
         </View>

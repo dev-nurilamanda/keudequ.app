@@ -19,6 +19,7 @@ import {
 import { useEffect, useState } from 'react';
 import { EXPENSE_KINDS, expenseLines, unexpenseLines, type ExpenseType } from './expenses';
 import type { PaymentAccount } from './ledger';
+import { nextCode, withCodes } from './accountCodes';
 import { unsettleLines } from './bon';
 import {
   CASH_WALLET,
@@ -63,6 +64,7 @@ function toWallet(id: string, d: Record<string, unknown>, pending: boolean): Wal
     opened: d.opened === true,
     active: d.active !== false,
     order: Number(d.order ?? 0),
+    code: typeof d.code === 'number' ? d.code : undefined,
     pending,
   };
 }
@@ -71,6 +73,8 @@ function toWallet(id: string, d: Record<string, unknown>, pending: boolean): Wal
 export function useWallets(bizId: string) {
   const [wallets, setWallets] = useState<Wallet[] | null>(null);
   const [empty, setEmpty] = useState(false);
+  /** Belum punya nomor akun di server; nomornya sudah dihitung di sini, tinggal disimpan (saveCodes). */
+  const [uncoded, setUncoded] = useState<Wallet[]>([]);
   const [error, setError] = useState<string | null>(null);
   useEffect(
     () =>
@@ -80,11 +84,12 @@ export function useWallets(bizId: string) {
         (snap) => {
           setError(null);
           setEmpty(snap.empty && !snap.metadata.fromCache);
-          setWallets(
-            snap.docs
-              .map((d) => toWallet(d.id, d.data(), d.metadata.hasPendingWrites))
-              .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name)),
-          );
+          const raw = snap.docs
+            .map((d) => toWallet(d.id, d.data(), d.metadata.hasPendingWrites))
+            .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
+          const list = withCodes(raw);
+          setWallets(list);
+          setUncoded(snap.metadata.fromCache ? [] : list.filter((_, i) => raw[i].code === undefined));
         },
         (e) => {
           setWallets(null);
@@ -93,7 +98,15 @@ export function useWallets(bizId: string) {
       ),
     [bizId],
   );
-  return { wallets, empty, error };
+  return { wallets, empty, uncoded, error };
+}
+
+/** Simpan nomor akun dompet yang belum punya (hanya pemilik). Sesudah ini nomornya tetap. */
+export function saveCodes(bizId: string, wallets: Wallet[]) {
+  const db = getFirestore();
+  const batch = writeBatch(db);
+  for (const w of wallets) batch.update(doc(db, `businesses/${bizId}/wallets/${w.id}`), { code: w.code });
+  return batch.commit();
 }
 
 /** Tulis satu jurnal + ubah saldo dompet yang tersentuh, di batch yang sama. */
@@ -154,12 +167,12 @@ const clean = (w: WalletInput) => {
 };
 
 /** Dompet baru + jurnal saldo awal (Dompet D / Modal pemilik K) dalam satu batch. */
-export function addWallet(bizId: string, uid: string, w: WalletInput, opening: number, order: number) {
+export function addWallet(bizId: string, uid: string, w: WalletInput, opening: number, wallets: Wallet[]) {
   const db = getFirestore();
   const ref = doc(collection(db, `businesses/${bizId}/wallets`));
   const batch = writeBatch(db);
   // Saldo langsung = saldo awal (satu dokumen ditulis sekali dalam batch), jurnalnya menyusul.
-  batch.set(ref, { ...clean(w), balance: opening, opened: true, active: true, order, createdAt: serverTimestamp() });
+  batch.set(ref, { ...clean(w), balance: opening, opened: true, active: true, order: wallets.length, code: nextCode(w.kind, wallets), createdAt: serverTimestamp() });
   if (opening > 0)
     addJournal(batch, bizId, uid, { kind: 'opening', note: 'Saldo awal', lines: openingLines(ref.id, opening) }, [ref.id]);
   return batch.commit();

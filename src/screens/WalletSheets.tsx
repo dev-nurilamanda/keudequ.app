@@ -82,7 +82,7 @@ export function WalletFormSheet({
     const target = targets.find((x) => x.id === moveTo);
     if (needMove && !target) return Alert.alert('Saldo masih ada', `Pilih dompet tujuan untuk ${formatRupiah(cur!.balance)} yang tersisa.`);
     if (cur) updateWallet(bizId, uid, cur, { ...input, active }, needMove ? target : undefined).catch(warn('Gagal menyimpan dompet'));
-    else addWallet(bizId, uid, input, amount, wallets.length).catch(warn('Gagal menambah dompet'));
+    else addWallet(bizId, uid, input, amount, wallets).catch(warn('Gagal menambah dompet'));
     onClose(); // tersimpan di HP dulu, terkirim saat ada sinyal
   };
 

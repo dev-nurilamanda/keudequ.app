@@ -1,10 +1,11 @@
+import { ACCOUNT_CODE } from './accountCodes.ts';
 import type { Sale } from './ledger.ts';
 import { findPlatform } from './platforms.ts';
-import { CASH_WALLET, walletOf, type Journal, type Wallet, type WalletKind } from './wallets.ts';
+import { CASH_WALLET, STOCK_WALLET, walletOf, type Journal, type Wallet, type WalletKind } from './wallets.ts';
 
 /**
  * Jurnal satu hari usaha untuk ditempel ke Google Sheet (bentuk dari Nuril, 22 Des):
- *   Tanggal · Akun · Keterangan · Debit · Kredit
+ *   Tanggal · Nomor akun · Akun · Keterangan · Debit · Kredit
  *
  * Diringkas dari jurnal asli per akun, bukan dihitung ulang. Karena tiap jurnal seimbang, ringkasannya
  * pasti seimbang. Kas & bank berisi PERUBAHAN hari itu, bukan saldo; nominal titipan transfer/tarik tunai
@@ -12,7 +13,7 @@ import { CASH_WALLET, walletOf, type Journal, type Wallet, type WalletKind } fro
  *
  * Pembatalan masuk ke hari pembatalannya: baris yang sudah ditempel kemarin tidak perlu diubah.
  */
-export type SheetRow = { account: string; note: string; debit: number; credit: number };
+export type SheetRow = { code: number | ''; account: string; note: string; debit: number; credit: number };
 
 const PLACES: WalletKind[] = ['cash', 'bank', 'ewallet'];
 
@@ -28,7 +29,7 @@ export const walletAccount = (w: Pick<Wallet, 'id' | 'name'>) => (w.id === CASH_
 export function journalRows(
   day: string,
   journals: Journal[],
-  wallets: Pick<Wallet, 'id' | 'name' | 'kind' | 'order'>[],
+  wallets: Pick<Wallet, 'id' | 'name' | 'kind' | 'order' | 'code'>[],
   sales: Pick<Sale, 'paymentMethod' | 'voided' | 'debtor'>[],
 ): SheetRow[] {
   const sum = new Map<string, number>();
@@ -49,36 +50,37 @@ export function journalRows(
 
   const date = sheetDate(day);
   const rows: SheetRow[] = [];
-  const put = (key: string, account: string, note: string | ((amt: number) => string)) => {
+  const put = (key: string, code: number | '', account: string, note: string | ((amt: number) => string)) => {
     const amt = sum.get(key) ?? 0;
     sum.delete(key);
-    if (amt) rows.push({ account, note: `${typeof note === 'string' ? note : note(amt)} per Tanggal ${date}`, debit: Math.max(amt, 0), credit: Math.max(-amt, 0) });
+    if (amt) rows.push({ code, account, note: `${typeof note === 'string' ? note : note(amt)} per Tanggal ${date}`, debit: Math.max(amt, 0), credit: Math.max(-amt, 0) });
   };
   const putWallets = (kinds: WalletKind[]) => {
     for (const k of kinds)
       for (const w of wallets.filter((x) => x.kind === k).sort((a, b) => a.order - b.order)) {
         const name = walletAccount(w);
-        put(`w:${w.id}`, name, (a) => `${w.id === CASH_WALLET ? name : `Saldo ${name}`} ${a > 0 ? 'bertambah' : 'berkurang'}`);
+        put(`w:${w.id}`, w.code ?? '', name, (a) => `${w.id === CASH_WALLET ? name : `Saldo ${name}`} ${a > 0 ? 'bertambah' : 'berkurang'}`);
       }
   };
 
   const debtors = debtorNames(sales);
   putWallets(PLACES);
-  put('receivable', 'Piutang', (a) => (a < 0 ? 'Bon dibatalkan' : debtors ? `Bon ${debtors}` : 'Bon baru'));
-  put('settled', 'Piutang', (a) => (a < 0 ? 'Pelunasan bon' : 'Pelunasan bon dibatalkan'));
-  put('sales', 'Penjualan', 'Penjualan');
-  put('transfer', 'Pendapatan Transfer', 'Pendapatan Transfer');
-  put('withdraw', 'Pendapatan Tarik Tunai', 'Pendapatan Tarik Tunai');
-  put('cogs', 'HPP', 'Modal Penjualan');
+  put('receivable', ACCOUNT_CODE.receivable, 'Piutang', (a) => (a < 0 ? 'Bon dibatalkan' : debtors ? `Bon ${debtors}` : 'Bon baru'));
+  put('settled', ACCOUNT_CODE.receivable, 'Piutang', (a) => (a < 0 ? 'Pelunasan bon' : 'Pelunasan bon dibatalkan'));
+  put('sales', ACCOUNT_CODE.sales, 'Penjualan', 'Penjualan');
+  put('transfer', ACCOUNT_CODE.transfer, 'Pendapatan Transfer', 'Pendapatan Transfer');
+  put('withdraw', ACCOUNT_CODE.withdraw, 'Pendapatan Tarik Tunai', 'Pendapatan Tarik Tunai');
+  put('cogs', ACCOUNT_CODE.cogs, 'HPP', 'Modal Penjualan');
   putWallets(['server', 'goods']);
-  put('stock', 'Persediaan', 'Modal barang terjual');
-  for (const key of [...sum.keys()].filter((k) => k.startsWith('expense:')).sort()) put(key, 'Pengeluaran', expenseName.get(key) ?? 'Pengeluaran');
-  put('fee', 'Pengeluaran', 'Biaya admin');
-  put('cashdiff', 'Selisih Kas', (a) => (a > 0 ? 'Laci kurang' : 'Laci lebih'));
-  put('equity', 'Modal Pemilik', 'Modal masuk');
-  put('drawing', 'Prive', 'Ambil pribadi');
+  // Nama akun sama = nomor sama: ikut dompet Persediaan bila ada.
+  put('stock', wallets.find((w) => w.kind === 'goods' && w.name === STOCK_WALLET)?.code ?? ACCOUNT_CODE.stock, STOCK_WALLET, 'Modal barang terjual');
+  for (const key of [...sum.keys()].filter((k) => k.startsWith('expense:')).sort()) put(key, ACCOUNT_CODE.expense, 'Pengeluaran', expenseName.get(key) ?? 'Pengeluaran');
+  put('fee', ACCOUNT_CODE.expense, 'Pengeluaran', 'Biaya admin');
+  put('cashdiff', ACCOUNT_CODE.cashdiff, 'Selisih Kas', (a) => (a > 0 ? 'Laci kurang' : 'Laci lebih'));
+  put('equity', ACCOUNT_CODE.equity, 'Modal Pemilik', 'Modal masuk');
+  put('drawing', ACCOUNT_CODE.drawing, 'Prive', 'Ambil pribadi');
   // Akun yang tidak dikenal (mis. dompet terhapus) tetap ditulis: jurnal tidak boleh diam-diam pincang.
-  for (const key of [...sum.keys()]) put(key, walletOf(key) ? 'Dompet terhapus' : key, 'Mutasi');
+  for (const key of [...sum.keys()]) put(key, '', walletOf(key) ? 'Dompet terhapus' : key, 'Mutasi');
   return rows;
 }
 
@@ -90,4 +92,4 @@ const sheetDate = (day: string) => day.split('-').reverse().join('/');
 
 /** Tanpa baris judul: di Sheet judulnya cukup sekali, lalu tiap hari ditempel di bawahnya. Angka polos. */
 export const journalTsv = (day: string, rows: SheetRow[]) =>
-  rows.map((r) => [sheetDate(day), r.account, r.note.replace(/\s+/g, ' '), r.debit, r.credit].join('\t')).join('\n');
+  rows.map((r) => [sheetDate(day), r.code, r.account, r.note.replace(/\s+/g, ' '), r.debit, r.credit].join('\t')).join('\n');

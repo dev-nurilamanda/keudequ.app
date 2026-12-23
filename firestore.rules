@@ -137,19 +137,24 @@ service cloud.firestore {
           return n is number && n == math.floor(n);
         }
         function validWallet(w) {
-          return w.keys().hasOnly(['name', 'kind', 'payable', 'source', 'lowAt', 'balance', 'opened', 'active', 'order', 'createdAt'])
+          return w.keys().hasOnly(['name', 'kind', 'payable', 'source', 'lowAt', 'balance', 'opened', 'active', 'order', 'code', 'createdAt'])
             && w.name is string && w.name.size() > 0 && w.name.size() <= 40
             && w.kind in ['cash', 'bank', 'ewallet', 'server', 'goods']
             && w.payable is bool && w.opened is bool && w.active is bool
             && wholeNumber(w.balance)
             && (!('source' in w) || w.source is bool)
             && (!('lowAt' in w) || (w.lowAt is int && w.lowAt >= 0))
-            && (!('order' in w) || w.order is number);
+            && (!('order' in w) || w.order is number)
+            && (!('code' in w) || (wholeNumber(w.code) && w.code > 1100 && w.code < 1700));
+        }
+        // Nomor akun dipakai baris lama di Google Sheet: sekali diberikan, tidak berubah.
+        function sameCode() {
+          return !('code' in resource.data) || request.resource.data.get('code', null) == resource.data.code;
         }
         allow read: if isMember(bizId);
         allow create: if isOwner(bizId) && validWallet(request.resource.data);
         // Pemilik mengatur dompet; kasir hanya ikut mengubah saldo lewat penjualan/batal.
-        allow update: if (isOwner(bizId) && validWallet(request.resource.data))
+        allow update: if (isOwner(bizId) && validWallet(request.resource.data) && sameCode())
           || (isMember(bizId) && onlyChanges(['balance']) && wholeNumber(request.resource.data.balance));
         // Hapus hanya dompet salah buat: saldo 0, bukan Laci tunai. Aplikasi memastikan dulu ke server
         // bahwa dompet ini belum pernah punya mutasi; yang pernah dipakai cukup dinonaktifkan.
