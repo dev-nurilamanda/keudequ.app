@@ -707,3 +707,11 @@ Draf: `docs/design/riwayat/draf.png` (angka contoh).
 - Laporan: bagian "Uang pemilik" (Tambah modal termasuk saldo awal, Ambil pribadi), khusus pemilik, tidak mengubah untung.
 - **Syarat sebelum kasir pertama masuk**: modal & ambil pribadi masih terlihat anggota di mutasi dompet dan Salin jurnal,
   dan rules masih mengizinkan semua anggota membaca jurnal. Tutup keduanya dan kunci di rules.
+
+## Pelunasan & pill Piutang (draf 23 Des, BELUM disetujui untuk dibangun)
+Draf: `docs/design/piutang/draf.png` (angka contoh). Usulan Nuril:
+- Penjualan: dua tombol, Pelunasan (kiri) dan Catat transaksi (kanan). Pelunasan → nama → Bayar → Simpan.
+- Satu orang satu baris, bon paling lama di atas; bayar sebagian memotong bon paling lama dulu (satu jurnal per bon).
+- Riwayat: pill Piutang = bon baru + pelunasan. Bon tetap ada di pill Penjualan.
+- Laporan: satu baris total piutang tanpa nama; angka hari lampau = posisi saat tutup, tidak berubah karena pelunasan sesudahnya.
+- Sekalian: garis tipis 1 piksel di antara baris Riwayat (dugaan: celah antar potongan kartu, belum diuji).
