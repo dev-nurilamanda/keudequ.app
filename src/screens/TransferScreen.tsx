@@ -16,6 +16,7 @@ import { lastPairFee, recordTransfer } from '../lib/sales';
 import {
   adminFor,
   defaultFee,
+  isApart,
   isOwed,
   pairKey,
   samePlatform,
@@ -55,6 +56,9 @@ const KIND_OPTIONS: { value: TrxKind; label: string }[] = [
   { value: 'withdraw', label: 'Tarik tunai' },
 ];
 
+/** Dari mana admin diambil. Terpisah (hanya tarik tunai) = dibayar sendiri, tidak ikut uang yang ditarik. */
+type AdminMode = 'add' | 'cut' | 'apart';
+
 type Pay = 'cash' | 'debt';
 const PAY_OPTIONS: { value: Pay; label: string }[] = [
   { value: 'cash', label: 'Tunai' },
@@ -73,7 +77,8 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
   const [kind, setKind] = useState<TrxKind>('transfer');
   const [nominal, setNominal] = useState('');
   const [admin, setAdmin] = useState('');
-  const [cut, setCut] = useState(false);
+  const [mode, setMode] = useState<AdminMode>('add');
+  const [adminPick, setAdminPick] = useState(CASH_WALLET);
   const [walletId, setWalletId] = useState('');
   const [platform, setPlatform] = useState<Platform | null>(null);
   const [fee, setFee] = useState('');
@@ -101,7 +106,8 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
     setKind(initialKind);
     setNominal('');
     setAdmin('');
-    setCut(false);
+    setMode('add');
+    setAdminPick(CASH_WALLET);
     setPlatform(null);
     setFee('');
     setNote('');
@@ -124,6 +130,14 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
       return choices.find((w) => w.id === last)?.id ?? choices[0]?.id ?? '';
     });
   }, [visible, kind, choices]);
+
+  // Admin terpisah ke dompet yang sama = Ditambah, jadi dompet itu tidak ditawarkan.
+  const adminWallets = [...(cash ? [cash] : []), ...choices.filter((w) => w.id !== wallet?.id)];
+  const adminTo = adminWallets.some((w) => w.id === adminPick) ? adminPick : CASH_WALLET;
+  const changeKind = (k: TrxKind) => {
+    setKind(k);
+    if (k === 'transfer') setMode((m) => (m === 'apart' ? 'add' : m));
+  };
 
   // Admin otomatis dari tarif bertingkat.
   const n = num(nominal);
@@ -154,8 +168,9 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
   }, [pair]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const discount = discountOf(fromKey(discKey), num(admin));
-  const input: TrxInput = { kind, nominal: n, admin: num(admin), cut, fee: num(fee), walletId: wallet?.id ?? '', discount, ...(kind === 'transfer' && pay === 'debt' ? { debtor } : {}) };
+  const input: TrxInput = { kind, nominal: n, admin: num(admin), cut: mode === 'cut', fee: num(fee), walletId: wallet?.id ?? '', discount, ...(kind === 'transfer' && pay === 'debt' ? { debtor } : {}), ...(kind === 'withdraw' && mode === 'apart' ? { adminTo } : {}) };
   const owed = isOwed(input);
+  const apart = isApart(input);
   const money = trxMoney(input);
   const short = shortage(input, wallet, cash);
   const transfer = kind === 'transfer';
@@ -196,7 +211,7 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
       }
     >
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-        <SegmentedControl options={KIND_OPTIONS} value={kind} onChange={setKind} />
+        <SegmentedControl options={KIND_OPTIONS} value={kind} onChange={changeKind} />
 
         <Card>
           <FormRow label="Nominal">
@@ -206,7 +221,7 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
           <View style={styles.block}>
             <FormRow
               label="Admin"
-              info="Tarif jasamu, terisi otomatis dari tarif di Pengaturan. Ditambah: pelanggan membayar nominal + admin. Dipotong: admin diambil dari nominal."
+              info={`Tarif jasamu, terisi otomatis dari tarif di Pengaturan. Ditambah: pelanggan membayar nominal + admin. Dipotong: admin diambil dari nominal.${transfer ? '' : ' Terpisah: yang dikirim dan diterima sama-sama pas, admin dibayar sendiri.'}`}
             >
               <MoneyInput
                 value={admin}
@@ -217,8 +232,19 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
                 accessibilityLabel="Admin"
               />
             </FormRow>
-            <Mini value={cut} onChange={setCut} />
+            <Mini value={mode} onChange={setMode} apart={!transfer} />
           </View>
+          {apart ? (
+            <>
+              <Divider />
+              <Select
+                label="Admin masuk ke"
+                options={adminWallets.map((w) => ({ value: w.id, title: w.name, sub: w.id === CASH_WALLET ? undefined : `saldo ${formatNumber(w.balance)}` }))}
+                value={adminTo}
+                onChange={setAdminPick}
+              />
+            </>
+          ) : null}
           <Divider />
           {choices.length ? (
             <WalletSelect label={transfer ? 'Transfer dari' : 'Masuk ke'} wallets={choices} value={walletId} onChange={setWalletId} />
@@ -307,7 +333,7 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
             <Text style={font(500, 12.5, colors.muted)}>
               {transfer
                 ? `${owed ? 'Belum dibayar' : 'Bayar tunai'} ${formatNumber(money.customerPays - downNum)} · kamu kirim ${formatNumber(money.customerGets)}`
-                : `Pelanggan kirim ${formatNumber(money.customerPays)} · terima tunai ${formatNumber(money.customerGets)}`}
+                : `Pelanggan kirim ${formatNumber(money.customerPays)} · terima tunai ${formatNumber(money.customerGets)}${apart ? ` · admin ${formatNumber(money.charged)} terpisah` : ''}`}
             </Text>
             {(transfer
               ? [
@@ -317,7 +343,11 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
                 ]
               : [
                   [wallet.name, money.wallet],
-                  [cash.name, money.cash],
+                  ...(!apart
+                    ? [[cash.name, money.cash]]
+                    : adminTo === CASH_WALLET
+                      ? [[`${cash.name}, diserahkan`, -money.customerGets], [`${cash.name}, admin masuk`, money.charged]]
+                      : [[cash.name, money.cash], [`${adminWallets.find((w) => w.id === adminTo)?.name}, admin masuk`, money.charged]]),
                 ]
             ).map(([name, v]) => (
               <View key={`${name}${v}`} style={styles.deltaRow}>
@@ -339,19 +369,21 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
   );
 }
 
-/** Ditambah | Dipotong — pilihan kecil di bawah Admin. */
-function Mini({ value, onChange }: { value: boolean; onChange: (cut: boolean) => void }) {
+/** Ditambah | Dipotong | Terpisah (tarik tunai) — pilihan kecil di bawah Admin. */
+function Mini({ value, onChange, apart }: { value: AdminMode; onChange: (m: AdminMode) => void; apart: boolean }) {
+  const options: { mode: AdminMode; label: string }[] = [
+    { mode: 'add', label: 'Ditambah' },
+    { mode: 'cut', label: 'Dipotong' },
+    ...(apart ? [{ mode: 'apart' as const, label: 'Terpisah' }] : []),
+  ];
   return (
     <View style={styles.mini} accessibilityRole="radiogroup">
-      {[
-        { cut: false, label: 'Ditambah' },
-        { cut: true, label: 'Dipotong' },
-      ].map((o) => {
-        const on = o.cut === value;
+      {options.map((o) => {
+        const on = o.mode === value;
         return (
           <Pressable
             key={o.label}
-            onPress={() => onChange(o.cut)}
+            onPress={() => onChange(o.mode)}
             accessibilityRole="radio"
             accessibilityState={{ selected: on }}
             style={[styles.miniItem, on && styles.miniOn]}

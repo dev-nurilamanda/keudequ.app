@@ -47,7 +47,7 @@ export function SaleDetailPanel({ bizId, uid, sale, productExists, onClose, onDo
   const info: [string, string][] = t
     ? [
         ['Nominal', formatRupiah(t.nominal)],
-        ['Admin', `${formatRupiah(t.admin)} · ${t.cut ? 'dipotong' : 'ditambah'}`],
+        ['Admin', `${formatRupiah(t.admin)} · ${t.adminTo ? `terpisah, ke ${t.adminToName}` : t.cut ? 'dipotong' : 'ditambah'}`],
         [t.kind === 'transfer' ? 'Transfer dari' : 'Masuk ke', t.walletName],
         [t.kind === 'transfer' ? 'Tujuan' : 'Dari', t.platform],
         ...(sale.discount ? [['Diskon', `−${formatRupiah(sale.discount)}`] as [string, string]] : []),

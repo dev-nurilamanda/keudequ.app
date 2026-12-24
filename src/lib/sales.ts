@@ -15,7 +15,7 @@ import {
 import { useEffect, useState } from 'react';
 import { cartProfit, cartTotal, type Cart } from './cart';
 import { methodKey, saleTitle, type Payment, type PaymentMethod, type Sale, type SaleItem, type SaleTrx } from './ledger';
-import { isOwed, trxLines, trxMoney, trxTitle, type Platform, type TrxInput } from './transfer';
+import { isApart, isOwed, trxLines, trxMoney, trxTitle, type Platform, type TrxInput } from './transfer';
 import { findPlatform } from './platforms';
 import { addJournal, addSettlement } from './walletStore';
 import { CASH_WALLET, reverseLines, saleLines, type Wallet } from './wallets';
@@ -176,6 +176,8 @@ export function recordTransfer(input: RecordTransferInput) {
   const wallet = wallets.find((w) => w.id === t.walletId);
   if (!wallet) throw new Error('Dompet tidak ditemukan.');
   if (!wallets.some((w) => w.id === CASH_WALLET)) throw new Error('Laci tunai belum ada.');
+  const adminWallet = isApart(t) ? wallets.find((w) => w.id === t.adminTo) : undefined;
+  if (isApart(t) && !adminWallet) throw new Error('Dompet penerima admin tidak ditemukan.');
   const db = getFirestore();
   const biz = `businesses/${businessId}`;
   const saleRef = doc(collection(db, `${biz}/sales`));
@@ -189,6 +191,7 @@ export function recordTransfer(input: RecordTransferInput) {
     nominal: t.nominal,
     admin: t.admin,
     cut: t.cut,
+    ...(adminWallet ? { adminTo: adminWallet.id, adminToName: adminWallet.name } : {}),
     fee: t.fee,
     ...(money.discount ? { discount: money.discount } : {}),
     walletId: wallet.id,
@@ -196,11 +199,13 @@ export function recordTransfer(input: RecordTransferInput) {
     platform: platform.name,
     pair,
   };
-  // Transfer: dibayar tunai, atau jadi bon (talangan + admin, lihat owedOf). Tarik tunai: admin masuk lewat dompet kita.
+  // Transfer: dibayar tunai, atau jadi bon (talangan + admin, lihat owedOf).
+  // Tarik tunai: admin masuk lewat dompet kita, atau ke tempat lain bila dibayar terpisah.
+  const adminIn = adminWallet ?? wallet;
   const pay: Record<string, unknown> =
     isOwed(t)
       ? { paymentMethod: 'debt', debtor: (t.debtor ?? '').trim() }
-      : t.kind === 'transfer' ? { paymentMethod: 'cash' } : { paymentMethod: 'account', accountId: wallet.id, accountName: wallet.name };
+      : t.kind === 'transfer' || adminIn.id === CASH_WALLET ? { paymentMethod: 'cash' } : { paymentMethod: 'account', accountId: adminIn.id, accountName: adminIn.name };
   const sale: Record<string, unknown> = {
     items: [{ productId: `trx_${t.kind}`, name: title, type: 'service', price: t.admin, cost: t.fee, qty: 1 }],
     total: money.charged,

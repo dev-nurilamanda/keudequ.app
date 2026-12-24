@@ -770,3 +770,8 @@ Draf: `docs/design/transfer-utang/draf.png` (nama & angka contoh).
 - Catatan bon tampil di daftar bon Pelunasan. **Keputusan:** jatuh tempo cukup di Catatan, tanpa kolom tanggal.
 - Pengingat 20.00 setiap hari selama masih ada bon (`src/lib/reminder.ts`), dijadwalkan di HP. Tanpa nama & jumlah. Perlu dibuktikan di Xiaomi.
 - **Sebelum ada kasir:** rules menolak jurnal `move` dari kasir, jadi "Dibayar sekarang" oleh kasir akan ditolak bersama penjualannya. Buka khusus pelunasan dulu.
+
+## Admin tarik tunai dibayar terpisah (temuan Nuril 25 Des, dibangun, menunggu uji di HP Nuril)
+- Tarik tunai: Ditambah | Dipotong | Terpisah. Terpisah = kirim pas, terima pas, admin dibayar sendiri; "Admin masuk ke" Laci tunai atau dompet lain (`trx.adminTo`).
+- Satu jurnal, tanpa Pindah saldo pura-pura. Admin tunai: jurnalnya sama dengan Dipotong, hanya layarnya yang menulis sesuai kejadian.
+- Transfer tidak punya pilihan ini.

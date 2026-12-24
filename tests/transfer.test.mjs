@@ -149,3 +149,28 @@ test('diskon admin: pelanggan bayar admin − diskon, pendapatan tetap penuh, di
   assert.equal(free.profit, 0);
   assert.equal(validateTrx({ ...t, discount: 6000 }, { name: 'BCA', short: 'BCA', kind: 'bank' }), 'Diskon tidak boleh lebih besar dari admin.');
 });
+
+test('tarik tunai, admin terpisah tunai: dompet +50.000, Laci −45.000 (keluar 50.000, masuk 5.000)', () => {
+  const t = { kind: 'withdraw', nominal: 50000, admin: 5000, cut: false, fee: 0, walletId: 'bsi', adminTo: 'cash' };
+  const m = trxMoney(t);
+  assert.deepEqual([m.customerPays, m.customerGets, m.profit], [50000, 50000, 5000]);
+  assert.deepEqual(walletDeltas(trxLines(t)), { bsi: 50000, cash: -45000 });
+  assert.deepEqual(trxLines(t), trxLines({ ...t, adminTo: undefined, cut: true }), 'jurnalnya sama dengan Dipotong');
+  assert.ok(isBalanced(trxLines(t)));
+});
+
+test('tarik tunai, admin terpisah lewat DANA: BSI +50.000, DANA +5.000, Laci −50.000; diskon & biaya bank tetap seimbang', () => {
+  const t = { kind: 'withdraw', nominal: 50000, admin: 5000, cut: false, fee: 0, walletId: 'bsi', adminTo: 'dana' };
+  assert.deepEqual(walletDeltas(trxLines(t)), { bsi: 50000, dana: 5000, cash: -50000 });
+  assert.ok(isBalanced(trxLines(t)));
+  const d = { ...t, discount: 1000, fee: 500 };
+  assert.deepEqual(walletDeltas(trxLines(d)), { bsi: 49500, dana: 4000, cash: -50000 });
+  assert.equal(trxMoney(d).profit, 3500);
+  assert.ok(isBalanced(trxLines(d)));
+  assert.equal(validateTrx({ ...t, nominal: 5000 }, P('BSI') ?? P('DANA')), null, 'admin terpisah boleh sebesar nominal');
+});
+
+test('transfer mengabaikan admin terpisah', () => {
+  const t = { kind: 'transfer', nominal: 50000, admin: 5000, cut: false, fee: 0, walletId: 'bsi' };
+  assert.deepEqual(trxLines({ ...t, adminTo: 'dana' }), trxLines(t));
+});

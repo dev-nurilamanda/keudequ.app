@@ -57,6 +57,9 @@ export type SaleTrx = {
   admin: number;
   /** true = admin dipotong dari nominal. */
   cut: boolean;
+  /** Tarik tunai, admin dibayar terpisah: dompet penerimanya. */
+  adminTo?: string;
+  adminToName?: string;
   fee: number;
   /** Diskon atas admin. */
   discount?: number;
