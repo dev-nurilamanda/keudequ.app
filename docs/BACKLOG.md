@@ -776,19 +776,21 @@ Draf: `docs/design/transfer-utang/draf.png` (nama & angka contoh).
 - Satu jurnal, tanpa Pindah saldo pura-pura. Admin tunai: jurnalnya sama dengan Dipotong, hanya layarnya yang menulis sesuai kejadian.
 - Transfer tidak punya pilihan ini.
 
-## IDE, BELUM DIPUTUSKAN: ganti hari jam 00.00, hitung laci kapan saja (temuan Nuril 25 Des)
-**Masalah:** transaksi jam 00.00–03.59 masuk tanggal sebelumnya, sedangkan server (WeKios, DigiposAja), DANA, dan BSI sudah memakai tanggal baru. Saat rekonsiliasi tanggalnya berbeda dan harus diingat-ingat.
-**Akar masalah (Nuril):** aplikasi mengikat ganti hari dengan hitung laci setiap tutup kios. Itu dua hal terpisah.
-**Usulan:**
-- Hari berganti jam 00.00, sama dengan server dan bank.
-- Laci dihitung kapan saja. Hitungan dibandingkan dengan catatan pada saat itu; selisihnya masuk ke tanggal menghitung.
+## KERJAKAN BERIKUTNYA: hitung laci tanpa batas jam, hari berganti 00.00 (temuan Nuril 25 Des, menunggu "kerjakan")
+**Masalah 1:** tanggal di KeudeQu tidak sinkron dengan riwayat aplikasi server, bank, dan e-wallet. Contoh: voucher terjual 25 Des 01.19, tercatat 24 Des.
+**Masalah 2, AKARNYA:** hitung laci dikejar jam 04.00. Batas 04.00 dibuat supaya laci sempat dihitung setelah tutup, dan batas itulah yang membuat tanggal tidak sinkron.
 
-**Harganya:** satu malam jualan terbelah ke dua laporan.
-**Yang harus diputuskan dulu bersama Nuril:**
-- Kapan waktu paling enak menghitung laci, dan apa yang berat: menghitungnya, atau wajib setiap tutup?
-- Salin jurnal dan Total harta sekarang menunggu laci dihitung. Syarat barunya apa?
-- Data lama memakai batas 04.00: dibiarkan dan aturan baru mulai dari tanggal tertentu, atau dihitung ulang?
+**Solusi:**
+1. Hitung laci kapan saja, tanpa batas jam. Dicocokkan dengan catatan pada saat menghitung; selisihnya masuk tanggal menghitung.
+2. Hari berganti jam 00.00, sama dengan server, bank, dan e-wallet.
+3. Tanggal dan jam selalu tanggal asli di: detail transaksi, Pelunasan, kartu piutang, Riwayat, Pengeluaran, dan file ekspor CSV.
 
-**Alternatif bila 04.00 dipertahankan:** tanggal asli ditulis di atas transaksi lewat tengah malam di daftar Penjualan.
-**Bug, betulkan apa pun keputusannya:** detail transaksi, Pelunasan, kartu piutang, Riwayat, dan Pengeluaran menulis tanggal hari usaha bersama jam asli ("Kam, 24 Des, pukul 00.45", padahal sudah 25 Des).
-**Fakta:** laci hari kemarin sudah bisa dihitung keesokan paginya, asal sebelum transaksi pertama. Yang harus dicatat sebelum 04.00 hanya transaksinya.
+**Contoh yang harus benar:**
+- Given voucher terjual 25 Des 01.19, When dilihat di Penjualan, Laporan, dan CSV, Then semuanya 25 Des 01.19.
+- Given catatan laci 571.500, When laci dihitung 25 Des 04.10 sebesar 571.500, Then selisih 0, tercatat 25 Des.
+- Given laci 24 Des belum dihitung, When hari berganti, Then tidak ada yang terkunci dan tidak ada yang harus dikejar.
+
+**Urutan kerja:** draf, disetujui Nuril, baru dikerjakan.
+**Tanyakan saat membahas draf:** data sebelum perubahan dibiarkan atau disesuaikan; Salin jurnal boleh tanpa hitung laci (usul: boleh).
+**Konsekuensi:** jualan sebelum dan sesudah tengah malam masuk dua laporan.
+**Sementara di versi sekarang:** hitungan 24 Des tetap bisa disimpan lewat Laporan 24 Des setelah jam 04.00, asal laci hari sesudahnya belum dihitung.
