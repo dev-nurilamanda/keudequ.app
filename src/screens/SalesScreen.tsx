@@ -37,23 +37,75 @@ type Props = {
 
 type Row = { id: string; at: number } & ({ sale: Sale } | { pay: Settlement });
 
+/** Baris "Transaksi": isi pertama daftar. Nomor 0 = kartu untung, jadi yang menempel nomor 1. */
+const HEAD = { id: 'head', head: true as const };
+const STICKY = [1];
+
 /**
  * Layar utama: kartu untung + panel putih berisi kartu transaksi + tombol "Pelunasan" dan "Catat transaksi".
- * Judul, kartu ringkasan, dan tombol diam; hanya daftar di dalam panel yang bergulir.
+ * Judul dan tombol diam; kartu untung ikut naik, lalu baris "Transaksi" menempel di bawah judul.
  * ‹ › di kepala membuka hari lain (riwayat); penjualan baru selalu tercatat hari ini.
  */
 export function SalesScreen({ day, today, onChangeDay, sales, settled, walletName, error, sync, cartCount, toast, onStart, onSettle, onOpenSale }: Props) {
-  const list = sales ?? [];
+  const list = error ? [] : (sales ?? []);
   const sum = summarize(list);
   const rows: Row[] = [
     ...list.map((sale) => ({ id: sale.id, at: sale.clientCreatedAt, sale })),
-    ...settled.map((pay) => ({ id: pay.id, at: pay.at, pay })),
+    ...(error || !sales ? [] : settled).map((pay) => ({ id: pay.id, at: pay.at, pay })),
   ].sort((a, b) => b.at - a.at);
   const isToday = day === today;
   const dayLabel = formatDay(day);
   const [scrolled, setScrolled] = useState(false);
   const [barHeight, setBarHeight] = useState(0);
+  const [heroHeight, setHeroHeight] = useState(0);
   useEffect(() => setScrolled(false), [day]); // daftar hari baru mulai dari atas
+
+  // Ikut naik saat daftar digulir, supaya daftarnya dapat tempat (Nuril 24 Des).
+  const hero = (
+    <View style={styles.pad} onLayout={(e) => setHeroHeight(e.nativeEvent.layout.height)}>
+      <View style={styles.hero}>
+        <View style={styles.heroTop}>
+          <InfoLabel
+            label={isToday ? 'Untung kotor hari ini' : `Untung kotor ${dayLabel}`}
+            style={font(500, 14, '#FFFFFF')}
+            color={colors.heroMuted}
+            info="Harga jual dikurangi modal, diskon, dan biaya bank transfer. Belum dipotong Pengeluaran dan selisih laci. Untung bersihnya ada di Laporan."
+          />
+          <Text
+            style={[font(800, 28, !sum.count ? colors.heroMuted : sum.profit < 0 ? '#FF8A80' : colors.mint), styles.tight]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+          >
+            {formatRupiah(sum.profit)}
+          </Text>
+        </View>
+        <View style={styles.heroGrid}>
+          <Stat label="Pendapatan" value={sum.revenue} />
+          <Stat label="Modal" value={sum.cost} />
+          <Stat label="Bon" value={sum.debt} />
+        </View>
+      </View>
+    </View>
+  );
+
+  // Berhenti di bawah judul halaman saat daftar digulir. Latar abu di belakang sudutnya menutup kartu yang lewat.
+  const head = (
+    <View style={styles.corner}>
+      <View style={[styles.panelHead, scrolled && styles.panelHeadLine]}>
+        <View style={styles.panelTitleRow}>
+          <Text style={font(700, 16)}>Transaksi</Text>
+          <Text style={font(500, 13, colors.muted)} numberOfLines={1}>
+            {DATE_FMT.format(fromDayKey(day))} · {sum.count}
+          </Text>
+        </View>
+        {!isToday && (
+          <Pressable onPress={() => onChangeDay(today)} hitSlop={8} style={styles.backToday} accessibilityRole="button">
+            <Text style={font(600, 13, colors.profit)}>Kembali ke hari ini</Text>
+          </Pressable>
+        )}
+      </View>
+    </View>
+  );
 
   return (
     <Screen
@@ -65,82 +117,53 @@ export function SalesScreen({ day, today, onChangeDay, sales, settled, walletNam
         </>
       }
     >
-      <View style={styles.pad}>
-        <View style={styles.hero}>
-          <View style={styles.heroTop}>
-            <InfoLabel
-              label={isToday ? 'Untung kotor hari ini' : `Untung kotor ${dayLabel}`}
-              style={font(500, 14, '#FFFFFF')}
-              color={colors.heroMuted}
-              info="Harga jual dikurangi modal, diskon, dan biaya bank transfer. Belum dipotong Pengeluaran dan selisih laci. Untung bersihnya ada di Laporan."
-            />
-            <Text
-              style={[font(800, 28, !sum.count ? colors.heroMuted : sum.profit < 0 ? '#FF8A80' : colors.mint), styles.tight]}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-            >
-              {formatRupiah(sum.profit)}
-            </Text>
-          </View>
-          <View style={styles.heroGrid}>
-            <Stat label="Pendapatan" value={sum.revenue} />
-            <Stat label="Modal" value={sum.cost} />
-            <Stat label="Bon" value={sum.debt} />
-          </View>
-        </View>
-      </View>
-
-      {/* Panel putih selebar layar: hanya daftar di dalamnya yang bergulir. */}
-      <View style={styles.panel}>
-        <View style={[styles.panelHead, scrolled && styles.panelHeadLine]}>
-          <View style={styles.panelTitleRow}>
-            <Text style={font(700, 16)}>Transaksi</Text>
-            <Text style={font(500, 13, colors.muted)} numberOfLines={1}>
-              {DATE_FMT.format(fromDayKey(day))} · {sum.count}
-            </Text>
-          </View>
-          {!isToday && (
-            <Pressable onPress={() => onChangeDay(today)} hitSlop={8} style={styles.backToday} accessibilityRole="button">
-              <Text style={font(600, 13, colors.profit)}>Kembali ke hari ini</Text>
-            </Pressable>
-          )}
-        </View>
-
-        {error ? (
-          <View style={styles.center}>
-            <Text style={[font(700, 15, colors.loss), styles.centerText]}>Penjualan gagal dimuat</Text>
-            <Text style={[type.caption, styles.centerText]}>{error}</Text>
-          </View>
-        ) : !sales ? (
-          <ActivityIndicator style={{ marginTop: 24 }} color={colors.ink} />
-        ) : (
-          <FlatList
-            key={day}
-            data={rows}
-            keyExtractor={(s) => s.id}
-            style={styles.flex}
-            contentContainerStyle={[styles.list, { paddingBottom: barHeight + 18 }]}
-            onScroll={(e) => {
-              const y = e.nativeEvent.contentOffset.y > 0;
-              if (y !== scrolled) setScrolled(y);
-            }}
-            scrollEventThrottle={16}
-            renderItem={({ item }) =>
-              'sale' in item ? (
-                <SaleCard sale={item.sale} onPress={() => onOpenSale(item.id)} />
-              ) : (
-                <SettlementCard pay={item.pay} walletName={walletName} onPress={() => onOpenSale(item.pay.saleId)} />
-              )
-            }
-            ListEmptyComponent={
-              <View style={styles.empty}>
-                <Text style={[font(500, 15, colors.muted), styles.centerText]}>
-                  {isToday ? 'Belum ada penjualan hari ini' : `Tidak ada penjualan pada ${dayLabel}`}
-                </Text>
+      <View style={styles.flex}>
+        <FlatList
+          key={day}
+          data={[HEAD, ...rows]}
+          keyExtractor={(s) => s.id}
+          style={styles.flex}
+          contentContainerStyle={styles.list}
+          stickyHeaderIndices={STICKY}
+          onScroll={(e) => {
+            const y = heroHeight > 0 && e.nativeEvent.contentOffset.y > heroHeight;
+            if (y !== scrolled) setScrolled(y);
+          }}
+          scrollEventThrottle={16}
+          ListHeaderComponent={hero}
+          renderItem={({ item }) =>
+            'head' in item ? (
+              head
+            ) : (
+              <View style={styles.sheet}>
+                {'sale' in item ? (
+                  <SaleCard sale={item.sale} onPress={() => onOpenSale(item.id)} />
+                ) : (
+                  <SettlementCard pay={item.pay} walletName={walletName} onPress={() => onOpenSale(item.pay.saleId)} />
+                )}
               </View>
-            }
-          />
-        )}
+            )
+          }
+          ListFooterComponent={
+            <View style={[styles.rest, { paddingBottom: barHeight + 18 }]}>
+              {error ? (
+                <View style={styles.center}>
+                  <Text style={[font(700, 15, colors.loss), styles.centerText]}>Penjualan gagal dimuat</Text>
+                  <Text style={[type.caption, styles.centerText]}>{error}</Text>
+                </View>
+              ) : !sales ? (
+                <ActivityIndicator style={{ marginTop: 24 }} color={colors.ink} />
+              ) : rows.length === 0 ? (
+                <View style={styles.empty}>
+                  <Text style={[font(500, 15, colors.muted), styles.centerText]}>
+                    {isToday ? 'Belum ada penjualan hari ini' : `Tidak ada penjualan pada ${dayLabel}`}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+          }
+          ListFooterComponentStyle={[styles.rest, styles.overlap]}
+        />
 
         {/* Tombol di depan panel, berlatar putih supaya kartu tidak terlihat di selanya. */}
         <View style={styles.bottomBar} onLayout={(e) => setBarHeight(e.nativeEvent.layout.height)}>
@@ -218,17 +241,15 @@ const styles = StyleSheet.create({
   heroTop: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
   tight: { letterSpacing: -0.5, flexShrink: 1 },
   heroGrid: { flexDirection: 'row', gap: 12 },
-  panel: {
-    flex: 1,
-    backgroundColor: colors.card,
-    borderTopLeftRadius: 36,
-    borderTopRightRadius: 36,
-    overflow: 'hidden',
-  },
-  panelHead: { paddingTop: 20, paddingHorizontal: 22, paddingBottom: 12, gap: 8, borderBottomWidth: 1, borderBottomColor: 'transparent' },
+  corner: { backgroundColor: colors.background },
+  panelHead: { backgroundColor: colors.card, borderTopLeftRadius: 36, borderTopRightRadius: 36, paddingTop: 20, paddingHorizontal: 22, paddingBottom: 12, gap: 8, borderBottomWidth: 1, borderBottomColor: 'transparent' },
   panelHeadLine: { borderBottomColor: 'rgba(16,20,24,0.10)' },
   panelTitleRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
   list: { flexGrow: 1 },
+  // Saling menindih 1 titik: pembulatan piksel tidak menyisakan garis abu di antara potongan.
+  sheet: { backgroundColor: colors.card, marginTop: -1, paddingTop: 1 },
+  rest: { flexGrow: 1, backgroundColor: colors.card },
+  overlap: { marginTop: -1, paddingTop: 1 },
   center: { padding: 24, gap: 6 },
   centerText: { textAlign: 'center' },
   empty: { flex: 1, justifyContent: 'center', paddingHorizontal: 24 },

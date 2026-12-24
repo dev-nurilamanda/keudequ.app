@@ -752,3 +752,8 @@ Draf: `docs/design/transfer-utang/draf.png` (nama & angka contoh).
 - Halaman Transfer: "Pelanggan bayar: Tunai | Utang". Utang wajib bernama; Laci tidak bertambah, tagihannya jadi piutang.
 - Nilai bon = talangan + admin (`owedOf`), sedangkan pendapatan tetap hanya admin. Dilunasi lewat Pelunasan seperti bon lain.
 - Tarik tunai tidak punya pilihan ini.
+
+## Kartu untung ikut tergulir di Penjualan (temuan Nuril 24 Des, dibangun, menunggu uji di HP Nuril)
+- Daftar transaksi dulu hanya dapat sekitar 47% tinggi layar. Kini kartu untung ikut naik, baris "Transaksi" menempel di bawah judul.
+- Judul, tanggal, Pelunasan, Catat transaksi, dan navbar tetap diam.
+- **Ditunda (hanya kenyamanan):** tanda "Lunas" hijau menggantikan "Utang" di daftar bila bonnya sudah lunas. Kerjakan bila Nuril sering memencet kartu hanya untuk mengecek.
