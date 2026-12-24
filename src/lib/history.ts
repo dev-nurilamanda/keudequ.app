@@ -121,7 +121,7 @@ export function historyEvents(input: {
         // Baris pertama jurnal penjualan = tempat uangnya masuk (lihat saleLines).
         const paidTo = walletOf(j.lines[0]?.acc ?? '');
         const where = trx
-          ? 'pendapatan admin'
+          ? join('pendapatan admin', debt && `bon ${s?.debtor ?? ''} ${formatNumber(Math.abs(sum(j.lines, 'receivable')))}`.replace(/\s+/g, ' '))
           : debt
             ? `bon ${s?.debtor ?? ''}`.trim()
             : !!paidTo && `${j.kind === 'void' ? 'keluar dari' : 'masuk'} ${short(paidTo)}`;
@@ -134,7 +134,7 @@ export function historyEvents(input: {
           amount,
           tone: debt ? 'debt' : direction(amount),
           facts: [
-            ...(s && !trx ? [['Pembayaran', paymentLabel(s)] as [string, string]] : []),
+            ...(s && (!trx || debt) ? [['Pembayaran', paymentLabel(s)] as [string, string]] : []),
             ...by,
           ],
           saleId: j.ref,

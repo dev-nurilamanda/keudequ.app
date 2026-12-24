@@ -14,6 +14,7 @@ import { lastPairFee, recordTransfer } from '../lib/sales';
 import {
   adminFor,
   defaultFee,
+  isOwed,
   pairKey,
   samePlatform,
   shortage,
@@ -52,6 +53,12 @@ const KIND_OPTIONS: { value: TrxKind; label: string }[] = [
   { value: 'withdraw', label: 'Tarik tunai' },
 ];
 
+type Pay = 'cash' | 'debt';
+const PAY_OPTIONS: { value: Pay; label: string }[] = [
+  { value: 'cash', label: 'Tunai' },
+  { value: 'debt', label: 'Utang' },
+];
+
 const num = (s: string) => Number(s || 0);
 const signed = (n: number) => (n > 0 ? `+${formatNumber(n)}` : formatNumber(n));
 
@@ -69,6 +76,8 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
   const [platform, setPlatform] = useState<Platform | null>(null);
   const [fee, setFee] = useState('');
   const [note, setNote] = useState('');
+  const [pay, setPay] = useState<Pay>('cash');
+  const [debtor, setDebtor] = useState('');
   const [discKey, setDiscKey] = useState('none');
   const [picking, setPicking] = useState(false);
   // Diubah tangan = jangan ditimpa angka otomatis.
@@ -92,6 +101,8 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
     setPlatform(null);
     setFee('');
     setNote('');
+    setPay('cash');
+    setDebtor('');
     setDiscKey('none');
     setPicking(false);
     adminTouched.current = false;
@@ -137,7 +148,8 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
   }, [pair]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const discount = discountOf(fromKey(discKey), num(admin));
-  const input: TrxInput = { kind, nominal: n, admin: num(admin), cut, fee: num(fee), walletId: wallet?.id ?? '', discount };
+  const input: TrxInput = { kind, nominal: n, admin: num(admin), cut, fee: num(fee), walletId: wallet?.id ?? '', discount, ...(kind === 'transfer' && pay === 'debt' ? { debtor } : {}) };
+  const owed = isOwed(input);
   const money = trxMoney(input);
   const short = shortage(input, wallet, cash);
   const transfer = kind === 'transfer';
@@ -149,7 +161,7 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
       const res = recordTransfer({ ...input, businessId: bizId, cashierUid: uid, platform, pair, note, wallets });
       res.synced.catch((e: Error) => Alert.alert('Server menolak transaksi', e.message));
       rememberWallet(kind, input.walletId);
-      onSaved(`${res.title} tercatat · untung ${formatRupiah(money.profit)}`);
+      onSaved(`${res.title} tercatat · ${owed ? `bon ${debtor.trim()} ${formatRupiah(money.customerPays)}` : `untung ${formatRupiah(money.profit)}`}`);
     } catch (e) {
       Alert.alert('Gagal mencatat', (e as Error).message);
     }
@@ -242,6 +254,25 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
           </FormRow>
         </Card>
 
+        {transfer ? (
+          <>
+            <Text style={[font(600, 13.5, colors.muted), styles.payLabel]}>Pelanggan bayar</Text>
+            <SegmentedControl options={PAY_OPTIONS} value={pay} onChange={setPay} />
+            {owed ? (
+              <TextInput
+                value={debtor}
+                onChangeText={setDebtor}
+                placeholder="Nama yang berutang"
+                placeholderTextColor={colors.muted}
+                accessibilityLabel="Nama yang berutang"
+                maxLength={60}
+                autoCapitalize="words"
+                style={[font(500, 15), styles.note]}
+              />
+            ) : null}
+          </>
+        ) : null}
+
         <TextInput
           value={note}
           onChangeText={setNote}
@@ -264,12 +295,12 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
           <Card style={styles.summary}>
             <Text style={font(500, 12.5, colors.muted)}>
               {transfer
-                ? `Bayar tunai ${formatNumber(money.customerPays)} · kamu kirim ${formatNumber(money.customerGets)}`
+                ? `${owed ? 'Belum dibayar' : 'Bayar tunai'} ${formatNumber(money.customerPays)} · kamu kirim ${formatNumber(money.customerGets)}`
                 : `Pelanggan kirim ${formatNumber(money.customerPays)} · terima tunai ${formatNumber(money.customerGets)}`}
             </Text>
             {(transfer
               ? [
-                  [cash.name, money.cash],
+                  [owed ? `Bon ${debtor.trim()}`.trim() : cash.name, money.cash],
                   [wallet.name, money.wallet],
                 ]
               : [
@@ -325,6 +356,7 @@ const styles = StyleSheet.create({
   body: { paddingHorizontal: 16, paddingBottom: 24, gap: 12 },
   block: { paddingBottom: 14, gap: 2 },
   discNote: { paddingHorizontal: 16, paddingBottom: 14, textAlign: 'right' },
+  payLabel: { paddingHorizontal: 8 },
   warn: { paddingHorizontal: 16, paddingBottom: 14 },
   platformRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, minHeight: 60 },
   platformValue: { flex: 1, textAlign: 'right' },

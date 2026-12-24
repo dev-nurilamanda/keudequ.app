@@ -15,7 +15,7 @@ import {
 import { useEffect, useState } from 'react';
 import { cartProfit, cartTotal, type Cart } from './cart';
 import { methodKey, saleTitle, type Payment, type PaymentMethod, type Sale, type SaleItem, type SaleTrx } from './ledger';
-import { trxLines, trxMoney, trxTitle, type Platform, type TrxInput } from './transfer';
+import { isOwed, trxLines, trxMoney, trxTitle, type Platform, type TrxInput } from './transfer';
 import { findPlatform } from './platforms';
 import { addJournal } from './walletStore';
 import { CASH_WALLET, reverseLines, saleLines, type Wallet } from './wallets';
@@ -185,9 +185,11 @@ export function recordTransfer(input: RecordTransferInput) {
     platform: platform.name,
     pair,
   };
-  // Transfer: admin dibayar tunai. Tarik tunai: admin masuk lewat dompet kita.
+  // Transfer: dibayar tunai, atau jadi bon (talangan + admin, lihat owedOf). Tarik tunai: admin masuk lewat dompet kita.
   const pay: Record<string, unknown> =
-    t.kind === 'transfer' ? { paymentMethod: 'cash' } : { paymentMethod: 'account', accountId: wallet.id, accountName: wallet.name };
+    isOwed(t)
+      ? { paymentMethod: 'debt', debtor: (t.debtor ?? '').trim() }
+      : t.kind === 'transfer' ? { paymentMethod: 'cash' } : { paymentMethod: 'account', accountId: wallet.id, accountName: wallet.name };
   const sale: Record<string, unknown> = {
     items: [{ productId: `trx_${t.kind}`, name: title, type: 'service', price: t.admin, cost: t.fee, qty: 1 }],
     total: money.charged,

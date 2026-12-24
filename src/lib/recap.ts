@@ -1,4 +1,4 @@
-import { saleCost, type Sale } from './ledger.ts';
+import { owedOf, saleCost, type Sale } from './ledger.ts';
 import type { Journal, Wallet, WalletKind } from './wallets.ts';
 import { CASH_WALLET, walletDeltas } from './wallets.ts';
 
@@ -155,7 +155,7 @@ export function buildRecap(day: string, sales: RecapSale[], journals: Journal[],
   const services = ok.filter((s) => s.trx);
   const sum = <T,>(list: T[], f: (x: T) => number) => list.reduce((a, x) => a + f(x), 0);
 
-  const saleDebt = sum(products, (s) => (s.paymentMethod === 'debt' ? s.total : 0));
+  const saleDebt = sum(ok, (s) => (s.paymentMethod === 'debt' ? owedOf(s) : 0));
   const productRevenue = sum(products, (s) => s.total);
   const serviceRevenue = sum(services, (s) => s.total);
 

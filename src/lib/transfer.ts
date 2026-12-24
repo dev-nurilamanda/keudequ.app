@@ -77,7 +77,12 @@ export type TrxInput = {
   walletId: string;
   /** Diskon atas admin (pengurang pendapatan); 0/undefined = tanpa diskon. */
   discount?: number;
+  /** Transfer yang dibayar nanti: nama yang berutang. undefined = dibayar tunai. Tarik tunai tidak punya utang. */
+  debtor?: string;
 };
+
+/** Pelanggan belum membayar: tagihannya jadi piutang, Laci tunai tidak berubah. */
+export const isOwed = (t: Pick<TrxInput, 'kind' | 'debtor'>) => t.kind === 'transfer' && t.debtor !== undefined;
 
 /**
  * Pergerakan uang satu transaksi.
@@ -101,11 +106,12 @@ export function trxMoney(t: TrxInput) {
  * Jurnal:  Laci tunai (±) · Dompet (±) · Pendapatan (K) admin · HPP (D) biaya bank.
  * Contoh transfer 500.000 + admin 5.000, biaya 2.500:
  *   Laci +505.000 · BSI −502.500 · revenue −5.000 · cogs +2.500  (jumlah 0).
+ * Dibayar nanti: Piutang +505.000 menggantikan Laci.
  */
 export function trxLines(t: TrxInput): Line[] {
   const m = trxMoney(t);
   return mergeLines([
-    { acc: wacc(CASH_WALLET), amt: m.cash },
+    { acc: isOwed(t) ? 'receivable' : wacc(CASH_WALLET), amt: m.cash },
     { acc: wacc(t.walletId), amt: m.wallet },
     { acc: 'discount', amt: m.discount },
     { acc: 'revenue', amt: -t.admin },
@@ -118,6 +124,7 @@ export function validateTrx(t: TrxInput, platform: Platform | null): string | nu
   if (!t.walletId) return t.kind === 'transfer' ? 'Pilih dompet untuk transfer.' : 'Pilih dompet tempat uang masuk.';
   if (t.walletId === CASH_WALLET) return 'Pilih dompet bank atau e-wallet, bukan Laci tunai.';
   if (!platform) return t.kind === 'transfer' ? 'Pilih tujuan.' : 'Pilih asal uang pelanggan.';
+  if (isOwed(t) && !t.debtor?.trim()) return 'Tulis nama yang berutang.';
   if (t.admin < 0 || t.fee < 0) return 'Angka tidak boleh minus.';
   if ((t.discount ?? 0) > t.admin) return 'Diskon tidak boleh lebih besar dari admin.';
   if (t.cut && t.admin >= t.nominal) return 'Admin yang dipotong harus lebih kecil dari nominal.';

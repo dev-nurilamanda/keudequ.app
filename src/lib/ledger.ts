@@ -69,11 +69,18 @@ export type SaleTrx = {
 };
 
 type SaleLike = Pick<Sale, 'items' | 'total' | 'profit' | 'paymentMethod' | 'voided'> &
-  Partial<Pick<Sale, 'accountId' | 'accountName' | 'debtor'>>;
+  Partial<Pick<Sale, 'accountId' | 'accountName' | 'debtor' | 'trx'>>;
 
 /** Modal satu transaksi; baris lama tanpa modal tidak dihitung. */
 export const saleCost = (s: Pick<Sale, 'items'>) =>
   s.items.reduce((sum, i) => (i.cost === undefined ? sum : sum + i.cost * i.qty), 0);
+
+/**
+ * Yang harus dibayar pelanggan = nilai bonnya bila utang. Penjualan biasa: total.
+ * Transfer: `total` hanya admin (pendapatan), sedangkan talangannya juga ditagih.
+ */
+export const owedOf = (s: Pick<Sale, 'total'> & Partial<Pick<Sale, 'trx'>>) =>
+  s.trx?.kind === 'transfer' ? s.trx.nominal + (s.trx.cut ? 0 : s.total) : s.total;
 
 /** Kunci di dailySummary.byMethod. Akun pakai ID (nama boleh diganti, ID tetap). */
 export function methodKey(s: Pick<SaleLike, 'paymentMethod' | 'accountId'>) {
@@ -113,7 +120,7 @@ export function summarize(sales: SaleLike[]) {
     revenue,
     profit,
     cost: ok.reduce((a, s) => a + saleCost(s), 0),
-    debt: ok.reduce((a, s) => a + (s.paymentMethod === 'debt' ? s.total : 0), 0),
+    debt: ok.reduce((a, s) => a + (s.paymentMethod === 'debt' ? owedOf(s) : 0), 0),
   };
 }
 

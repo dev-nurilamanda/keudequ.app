@@ -4,7 +4,7 @@ import { Card, Divider } from '../components/Card';
 import { BonTrail } from '../components/BonTrail';
 import { PillButton } from '../components/PillButton';
 import { formatRupiah } from '../lib/format';
-import { paymentLabel, saleCost, saleTitle, type Sale } from '../lib/ledger';
+import { owedOf, paymentLabel, saleCost, saleTitle, type Sale } from '../lib/ledger';
 import { formatDay, formatTime } from '../lib/reports';
 import { settledFor } from '../lib/bon';
 import { setSaleVoided } from '../lib/sales';
@@ -39,6 +39,10 @@ export function SaleDetailPanel({ bizId, uid, sale, productExists, onClose, onDo
 
   const settled = debt && settlements ? settledFor(settlements, sale.id) : 0;
 
+  const left = owedOf(sale) - settled;
+  const bonRow: [string, string][] =
+    debt && settlements && !sale.voided ? [left <= 0 ? ['Bon', 'Lunas'] : ['Sisa bon', formatRupiah(left)]] : [];
+
   const t = sale.trx;
   const info: [string, string][] = t
     ? [
@@ -48,6 +52,7 @@ export function SaleDetailPanel({ bizId, uid, sale, productExists, onClose, onDo
         [t.kind === 'transfer' ? 'Tujuan' : 'Dari', t.platform],
         ...(sale.discount ? [['Diskon', `−${formatRupiah(sale.discount)}`] as [string, string]] : []),
         ['Biaya bank', formatRupiah(t.fee)],
+        ...(debt ? [['Cara bayar', paymentLabel(sale)] as [string, string], ...bonRow] : []),
         [sale.profit < 0 ? 'Rugi' : 'Untung', formatRupiah(Math.abs(sale.profit))],
         ...(sale.note ? [[t.kind === 'transfer' ? 'Penerima' : 'Catatan', sale.note] as [string, string]] : []),
       ]
@@ -63,9 +68,7 @@ export function SaleDetailPanel({ bizId, uid, sale, productExists, onClose, onDo
       : [['Harga jual', formatRupiah(sale.total)] as [string, string]]),
     [sale.profit < 0 ? 'Rugi' : 'Untung', formatRupiah(Math.abs(sale.profit))],
     ['Cara bayar', paymentLabel(sale)],
-    ...(debt && settlements && !sale.voided
-      ? [(settled >= sale.total ? ['Bon', 'Lunas'] : ['Sisa bon', formatRupiah(sale.total - settled)]) as [string, string]]
-      : []),
+    ...bonRow,
     ...(sale.paymentMethod === 'cash' && sale.change > 0
       ? ([
           ['Uang diterima', formatRupiah(sale.paid)],

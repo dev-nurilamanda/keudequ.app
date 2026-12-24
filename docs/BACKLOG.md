@@ -746,3 +746,9 @@ Draf: `docs/design/sisa-bon/draf.png` (angka contoh).
 ## Nomor akun (usul Nuril 24 Des; dibangun, menunggu uji di HP Nuril)
 - Salin jurnal: kolom B = nomor akun (daftar di `src/lib/accountCodes.ts`). Sheet lama perlu satu kolom kosong di B.
 - Dompet: nomor otomatis menurut jenis, disimpan di dokumen dompet, tidak bisa diubah (rules).
+
+## Transfer dibayar nanti (temuan Nuril 24 Des, dibangun, menunggu uji di HP Nuril)
+Draf: `docs/design/transfer-utang/draf.png` (nama & angka contoh).
+- Halaman Transfer: "Pelanggan bayar: Tunai | Utang". Utang wajib bernama; Laci tidak bertambah, tagihannya jadi piutang.
+- Nilai bon = talangan + admin (`owedOf`), sedangkan pendapatan tetap hanya admin. Dilunasi lewat Pelunasan seperti bon lain.
+- Tarik tunai tidak punya pilihan ini.

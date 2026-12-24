@@ -1,4 +1,4 @@
-import { saleTitle, type Sale } from './ledger.ts';
+import { owedOf, saleTitle, type Sale } from './ledger.ts';
 import type { Journal, Line } from './wallets.ts';
 import { mergeLines, reverseLines, walletDeltas } from './wallets.ts';
 
@@ -21,9 +21,10 @@ export const unsettleLines = (journals: Journal[], saleId: string): Line[] =>
 /** Kartu piutang satu bon: dibuat, tiap cicilan, dan pembatalannya, dengan sisa SESUDAH tiap kejadian. Terlama dulu. */
 export type BonStep = { id: string; at: number; label: string; amount: number; left: number };
 
-export function bonTrail(sale: Pick<Sale, 'id' | 'total' | 'clientCreatedAt'>, journals: Journal[]): BonStep[] {
-  let left = sale.total;
-  const steps: BonStep[] = [{ id: sale.id, at: sale.clientCreatedAt, label: 'Bon dibuat', amount: sale.total, left }];
+export function bonTrail(sale: Pick<Sale, 'id' | 'total' | 'clientCreatedAt' | 'trx'>, journals: Journal[]): BonStep[] {
+  const owed = owedOf(sale);
+  let left = owed;
+  const steps: BonStep[] = [{ id: sale.id, at: sale.clientCreatedAt, label: 'Bon dibuat', amount: owed, left }];
   const mine = journals.filter((j) => j.ref === sale.id && isSettlement(j)).sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
   for (const j of mine) {
     const paid = settledIn(j);
@@ -64,7 +65,7 @@ export function openBons(sales: Sale[], journals: Journal[]): Bon[] {
     .filter((s) => s.paymentMethod === 'debt' && !s.voided)
     .map((sale) => {
       const settled = settledFor(journals, sale.id);
-      return { sale, settled, remaining: sale.total - settled };
+      return { sale, settled, remaining: owedOf(sale) - settled };
     })
     .filter((b) => b.remaining > 0)
     .sort((a, b) => a.sale.clientCreatedAt - b.sale.clientCreatedAt);
