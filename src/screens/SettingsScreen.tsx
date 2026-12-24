@@ -16,7 +16,7 @@ import { accountTitle } from '../lib/profile';
 import { RESET_OPTIONS, resetPlan, resetSummary, type ResetMode } from '../lib/reset';
 import { fetchResetData, runReset } from '../lib/resetStore';
 import type { Sale } from '../lib/ledger';
-import type { Journal, Wallet } from '../lib/wallets';
+import type { Wallet } from '../lib/wallets';
 import { BUILD } from '../lib/currentBuild';
 import type { SyncStatus } from '../lib/sync';
 import { useTabActive } from '../navigation/tabActive';
@@ -35,11 +35,13 @@ type Props = {
   sync: SyncStatus;
   todaySales: Sale[] | null;
   wallets: Wallet[] | null;
-  /** Jurnal pengeluaran, pindah saldo & hitung laci: untung bersih tiap hari. */
-  costs: { journals: Journal[] | null; error: string | null };
   productExists: (id: string) => boolean;
-  /** Ketuk baris hari di Laporan → tab Penjualan pada hari itu. */
+  /** "Lihat transaksi" di Laporan → tab Penjualan pada hari itu. */
   onOpenDay: (day: string) => void;
+  /** Ketuk dompet di Laporan → mutasinya di tab Dompet. */
+  onOpenWallet: (id: string) => void;
+  /** "Buka Pelunasan" di Laporan. */
+  onSettle: () => void;
 };
 
 const SYNC_TEXT: Record<SyncStatus['state'], string> = {
@@ -58,7 +60,7 @@ const SYNC_SUB: Record<SyncStatus['state'], string> = {
  * Tab "Lainnya" (dulu Pengaturan): akun paling atas (judul bagian = nama pemilik), lalu Catatan usaha
  * (Laporan), Pengaturan, Data. Akun, Laporan & Data dibuka sebagai halaman sendiri; Pengeluaran jadi tab (Nuril 21 Des).
  */
-export function SettingsScreen({ user, business, sync, todaySales, wallets, costs, productExists, onOpenDay }: Props) {
+export function SettingsScreen({ user, business, sync, todaySales, wallets, productExists, onOpenDay, onOpenWallet, onSettle }: Props) {
   const [open, setOpen] = useState<'export' | 'tariff' | 'discount' | null>(null);
   const [page, setPage] = useState<'account' | 'reports' | 'history' | 'data' | 'about' | null>(null);
   const isOwner = business.members[user.uid] === 'owner';
@@ -103,9 +105,10 @@ export function SettingsScreen({ user, business, sync, todaySales, wallets, cost
         bizId={business.id}
         todaySales={todaySales}
         wallets={wallets}
-        costs={costs}
         sync={sync}
         onOpenDay={onOpenDay}
+        onOpenWallet={onOpenWallet}
+        onSettle={onSettle}
         onBack={() => setPage(null)}
       />
     );

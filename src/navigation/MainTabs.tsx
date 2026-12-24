@@ -2,6 +2,7 @@ import type { User } from '@react-native-firebase/auth';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
+import { StatusBar } from 'expo-status-bar';
 import { TabBar } from '../components/TabBar';
 import type { Business } from '../lib/business';
 import { cartCount, cartReducer } from '../lib/cart';
@@ -71,6 +72,7 @@ export function MainTabs({ user, business }: { user: User; business: Business })
     if (run) progress.value = withTiming(1, SLIDE);
   }, [run, progress]);
   const [picking, setPicking] = useState(false);
+  const [walletRequest, setWalletRequest] = useState<{ id: string } | null>(null);
   const [settling, setSettling] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [toast, setToast] = useState('');
@@ -94,7 +96,7 @@ export function MainTabs({ user, business }: { user: User; business: Business })
   const sync = useSyncStatus(business.id, today);
   const { wallets, empty: noWallets, uncoded, error: walletError } = useWallets(business.id);
   const isOwner = business.members[user.uid] === 'owner';
-  const expenses = useExpenseJournal(business.id, visited.includes('expenses') || visited.includes('settings'));
+  const expenses = useExpenseJournal(business.id, visited.includes('expenses'));
 
   // Pertama kali: Laci tunai + akun pembayaran lama menjadi dompet (hanya pemilik, sekali).
   const seeded = useRef(false);
@@ -177,7 +179,7 @@ export function MainTabs({ user, business }: { user: User; business: Business })
         walletNames={(wallets ?? []).filter(isSource).map((w) => w.name)}
       />
     ) : t === 'wallets' ? (
-      <WalletsScreen bizId={business.id} uid={user.uid} isOwner={isOwner} wallets={wallets} error={walletError} sync={sync} />
+      <WalletsScreen bizId={business.id} uid={user.uid} isOwner={isOwner} wallets={wallets} error={walletError} sync={sync} request={walletRequest} />
     ) : t === 'expenses' ? (
       <ExpensePage
         business={business}
@@ -194,17 +196,23 @@ export function MainTabs({ user, business }: { user: User; business: Business })
         sync={sync}
         todaySales={todayData.sales}
         wallets={wallets}
-        costs={expenses}
         productExists={productExists}
         onOpenDay={(d) => {
           setDay(d);
           go('sales');
         }}
+        onOpenWallet={(id) => {
+          setWalletRequest({ id });
+          go('wallets');
+        }}
+        onSettle={() => setSettling(true)}
       />
     );
 
   return (
     <View style={styles.root}>
+      {/* Penjualan berkepala hitam: jam & baterai HP harus putih di sana. */}
+      <StatusBar style={tab === 'sales' && !picking ? 'light' : 'dark'} />
       <View style={styles.stage}>
         {visited.map((t) => (
           <TabPage

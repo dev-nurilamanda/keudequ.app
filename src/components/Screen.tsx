@@ -10,28 +10,32 @@ type Props = {
   aside?: ReactNode;
   /** Ada → dibuka sebagai halaman (tombol kembali + judul tengah), mis. Laporan dari Lainnya. */
   onBack?: () => void;
+  /** Hanya dengan onBack: isi lebar di kanan (mis. tanggal), judulnya jadi rata kiri. */
+  nav?: ReactNode;
+  /** Kepala hitam menyatu dengan isi: hanya Penjualan (Nuril 25 Des), supaya tetap istimewa. */
+  dark?: boolean;
   children: ReactNode;
 };
 
 /** Kerangka layar tab: judul 28/800 + jarak aman dari status bar (edge-to-edge). */
-export function Screen({ title, aside, onBack, children }: Props) {
+export function Screen({ title, aside, onBack, nav, dark, children }: Props) {
   const insets = useSafeAreaInsets();
   if (onBack) {
     return (
       <View style={[styles.root, { paddingTop: insets.top }]}>
         <View style={styles.head}>
           <RoundButton name="chevron-back" label="Kembali" onPress={onBack} />
-          <Text style={[type.navTitle, styles.headTitle]} numberOfLines={1} accessibilityRole="header">{title}</Text>
-          <View style={styles.side}>{aside}</View>
+          <Text style={[type.navTitle, styles.headTitle, !!nav && styles.left]} numberOfLines={1} accessibilityRole="header">{title}</Text>
+          {nav ? <View style={styles.aside}>{nav}</View> : <View style={styles.side}>{aside}</View>}
         </View>
         <View style={styles.body}>{children}</View>
       </View>
     );
   }
   return (
-    <View style={[styles.root, { paddingTop: insets.top + 20 }]}>
+    <View style={[styles.root, dark && { backgroundColor: colors.ink }, { paddingTop: insets.top + 20 }]}>
       <View style={styles.header}>
-        <Text style={[type.title, styles.title]} numberOfLines={1} accessibilityRole="header">{title}</Text>
+        <Text style={[type.title, styles.title, dark && { color: '#FFFFFF' }]} numberOfLines={1} accessibilityRole="header">{title}</Text>
         {aside ? <View style={styles.aside}>{aside}</View> : null}
       </View>
       <View style={styles.body}>{children}</View>
@@ -46,6 +50,7 @@ const styles = StyleSheet.create({
   aside: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12 },
   headTitle: { flex: 1, textAlign: 'center' },
+  left: { textAlign: 'left' },
   side: { width: 44, alignItems: 'flex-end' },
   body: { flex: 1 },
 });

@@ -7,7 +7,7 @@ import { findPlatform } from './platforms.ts';
 import { CASH_WALLET, OWNER_KINDS, moveNote, walletDeltas, walletOf, type Journal, type Line, type Wallet } from './wallets.ts';
 
 /**
- * Riwayat (permintaan Nuril 23 Des): semua kejadian uang satu hari usaha dalam satu daftar, dari jurnal asli.
+ * Riwayat (permintaan Nuril 23 Des): semua kejadian uang satu hari dalam satu daftar, dari jurnal asli.
  * Hanya untuk dilihat. Transaksi batal tetap tampil: kejadiannya dan pembatalannya, masing-masing satu baris.
  */
 export const HISTORY_GROUPS = ['Penjualan', 'Piutang', 'Pengeluaran', 'Dompet'];

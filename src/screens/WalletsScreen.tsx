@@ -10,7 +10,7 @@ import { Screen } from '../components/Screen';
 import { SyncBadge } from '../components/SyncBadge';
 import { formatNumber, formatRupiah } from '../lib/format';
 import { formatDay } from '../lib/reports';
-import { dayKey } from '../lib/sales';
+import { calendarKey, dayKey } from '../lib/day';
 import type { SyncStatus } from '../lib/sync';
 import { useOwnerJournal, useWalletJournal } from '../lib/walletStore';
 import {
@@ -36,6 +36,8 @@ type Props = {
   wallets: Wallet[] | null;
   error: string | null;
   sync: SyncStatus;
+  /** Diminta dari Laporan: buka mutasi dompet ini. Objek baru = permintaan baru. */
+  request: { id: string } | null;
 };
 
 type SheetState =
@@ -47,7 +49,7 @@ type SheetState =
   | null;
 
 /** Tab Dompet (docs/design/dompet): total uang, daftar dompet, mutasi per dompet, pindah saldo. */
-export function WalletsScreen({ bizId, uid, isOwner, wallets, error, sync }: Props) {
+export function WalletsScreen({ bizId, uid, isOwner, wallets, error, sync, request }: Props) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [ownerOpen, setOwnerOpen] = useState(false);
   // Uang pemilik hanya untuk pemilik: berapa yang diambil pemilik bukan urusan kasir.
@@ -58,6 +60,12 @@ export function WalletsScreen({ bizId, uid, isOwner, wallets, error, sync }: Pro
   const [toast, setToast] = useState('');
   const list = wallets ?? [];
   const open = list.find((w) => w.id === openId) ?? null;
+
+  useEffect(() => {
+    if (!request) return;
+    setOwnerOpen(false);
+    setOpenId(request.id);
+  }, [request]);
 
   // Dompet yang sedang dibuka baru saja dihapus → kembali ke daftar.
   const gone = !!openId && !!wallets && !open;
@@ -350,8 +358,9 @@ function WalletDetail({
   const groups: { day: string; rows: NonNullable<typeof rows> }[] = [];
   for (const r of rows ?? []) {
     const g = groups[groups.length - 1];
-    if (g && g.day === r.j.day) g.rows.push(r);
-    else groups.push({ day: r.j.day, rows: [r] });
+    const date = calendarKey(new Date(r.j.at));
+    if (g && g.day === date) g.rows.push(r);
+    else groups.push({ day: date, rows: [r] });
   }
 
   return (
@@ -468,8 +477,9 @@ function OwnerDetail({
   const groups: { day: string; rows: NonNullable<typeof s>['rows'] }[] = [];
   for (const r of s?.rows ?? []) {
     const g = groups[groups.length - 1];
-    if (g && g.day === r.j.day) g.rows.push(r);
-    else groups.push({ day: r.j.day, rows: [r] });
+    const date = calendarKey(new Date(r.j.at));
+    if (g && g.day === date) g.rows.push(r);
+    else groups.push({ day: date, rows: [r] });
   }
   const today = dayKey();
   const atNow = month >= thisMonth;

@@ -11,7 +11,7 @@ import { Select } from '../components/Select';
 import { groupDebtors, openBons, splitPayment, validateSettle, type Debtor } from '../lib/bon';
 import { formatNumber, formatRupiah } from '../lib/format';
 import { saleTitle, type Sale } from '../lib/ledger';
-import { formatDay, formatTime } from '../lib/reports';
+import { formatWhen } from '../lib/reports';
 import { settleBons } from '../lib/walletStore';
 import { CASH_WALLET, type Journal, type Wallet } from '../lib/wallets';
 import { colors, font, type } from '../theme';
@@ -96,7 +96,7 @@ export function SettleFlow({ visible, bizId, uid, wallets, debts, settlements, p
               <View key={b.sale.id}>
                 <Row
                   title={saleTitle(b.sale.items)}
-                  sub={`${formatDay(b.sale.day)} · ${formatTime(b.sale.clientCreatedAt)}${b.settled ? ` · sudah dibayar ${formatNumber(b.settled)}` : ''}`}
+                  sub={`${formatWhen(b.sale.clientCreatedAt)}${b.settled ? ` · sudah dibayar ${formatNumber(b.settled)}` : ''}`}
                   note={b.sale.note}
                   value={b.remaining}
                   hint="Lihat detail transaksi"
@@ -127,7 +127,7 @@ export function SettleFlow({ visible, bizId, uid, wallets, debts, settlements, p
                   {i ? <Divider /> : null}
                   <Row
                     title={p.name}
-                    sub={`Sejak ${formatDay(p.bons[0].sale.day)} ${formatTime(p.bons[0].sale.clientCreatedAt)} · ${p.bons.length} bon`}
+                    sub={`Sejak ${formatWhen(p.bons[0].sale.clientCreatedAt)} · ${p.bons.length} bon`}
                     value={p.total}
                     hint="Lihat bon dan bayar"
                     onPress={() => setWho(p.key)}

@@ -13,7 +13,7 @@ import { dayKey, dayRange } from '../lib/day';
 import { formatNumber } from '../lib/format';
 import { HISTORY_GROUPS, historyEvents, type HistoryEvent, type HistoryIcon } from '../lib/history';
 import type { Sale } from '../lib/ledger';
-import { formatDay, formatTime } from '../lib/reports';
+import { formatTime, formatWhen } from '../lib/reports';
 import { useDaySales, useDebtSales, useSale } from '../lib/sales';
 import type { SyncStatus } from '../lib/sync';
 import { useJournalSince, useSettlements } from '../lib/walletStore';
@@ -144,7 +144,7 @@ export function HistoryScreen({ bizId, uid, ownerUid, isOwner, todaySales, walle
             </SheetPanel>
           )
         ) : (
-          <JournalPanel event={open} day={day} bon={bons?.sales.find((s) => s.id === open.saleId)} settlements={bons?.journals ?? []} onClose={close} onOpenSale={setSaleId} />
+          <JournalPanel event={open} bon={bons?.sales.find((s) => s.id === open.saleId)} settlements={bons?.journals ?? []} onClose={close} onOpenSale={setSaleId} />
         )}
       </SheetModal>
     </Screen>
@@ -188,14 +188,12 @@ function EventRow({ event: e, onPress }: { event: HistoryEvent; onPress: () => v
 
 function JournalPanel({
   event: e,
-  day,
   bon,
   settlements,
   onClose,
   onOpenSale,
 }: {
   event: HistoryEvent;
-  day: string;
   /** Bon yang menyangkut kejadian ini, bila ada. */
   bon?: Sale;
   settlements: Journal[];
@@ -208,7 +206,7 @@ function JournalPanel({
   return (
     <SheetPanel
       title={e.title}
-      subtitle={`${formatDay(day)} · ${formatTime(e.at)}${e.pending ? ' · belum terkirim' : ''}`}
+      subtitle={`${formatWhen(e.at)}${e.pending ? ' · belum terkirim' : ''}`}
       onClose={onClose}
       footer={saleId ? <PillButton title="Lihat transaksi" variant="secondary" onPress={() => onOpenSale(saleId)} /> : undefined}
     >

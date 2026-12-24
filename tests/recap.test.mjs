@@ -3,14 +3,14 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { openBons, settledFor, unsettleLines, validateSettle } from '../src/lib/bon.ts';
 import { journalRows, journalTsv, withoutJournal } from '../src/lib/journalSheet.ts';
-import { totalAssets, balancesAt, buildRecap, expenseOn, netHistory, orderWallets } from '../src/lib/recap.ts';
+import { totalAssets, balancesAt, buildRecap, drawerFlow, expenseOn, orderWallets } from '../src/lib/recap.ts';
 import { trxLines, trxMoney } from '../src/lib/transfer.ts';
 import { expenseLines, validateExpense } from '../src/lib/expenses.ts';
 import { withCodes } from '../src/lib/accountCodes.ts';
 import { countLines, isBalanced, moveLines, ownerLines, reverseLines, saleLines, settleLines, uncutSources, walletDeltas } from '../src/lib/wallets.ts';
 
 const DAY = '2026-12-21';
-const end = new Date(2026, 11, 22, 4).getTime(); // akhir hari usaha 21 Des
+const end = new Date(2026, 11, 22, 4).getTime(); // akhir hari 21 Des (hari lama, 04.00)
 const W = (id, name, kind, balance, order = 0, active = true) => ({ id, name, kind, balance, order, active, payable: true, source: kind === 'server', opened: true });
 const start = () => [
   W('cash', 'Laci tunai', 'cash', 1_000_000, 0),
@@ -273,18 +273,34 @@ test('dompet yang dinonaktifkan kemudian tetap dihitung di total hari lama', () 
   assert.equal(balancesAt(ws, [move], end + 2).length, 1, 'sesudah kosong tidak tampil lagi');
 });
 
-test('riwayat: untung bersih sama persis dengan Laporan; hari yang hanya berisi pengeluaran ikut', () => {
+test('laci: saldo awal + masuk − keluar + selisih = saldo akhir', () => {
   const k = shop();
   k.sell(84_000, 72_960, 'WeKios', 'cash');
-  k.trx('transfer', 500_000, 5_000, 2_500);
   k.post('expense', expenseLines('listrik', 'cash', 5_000));
-  k.post('move', moveLines('cash', 'bsi', 100_000, 1_500));
   k.count(k.wallets[0].balance - 2_000);
-  const gross = k.sales.reduce((a, s) => a + s.profit, 0);
-  const only = { id: 'x', day: '2026-12-20', at: 1, kind: 'expense', lines: expenseLines('gaji', 'cash', 7_000) };
-  const old = { ...only, id: 'y', day: '2026-10-01' };
-  const rows = netHistory([{ day: DAY, total: 89_000, count: 2, profit: gross, voided: 0 }], [...k.journals, only, old], '2026-11-22');
-  assert.deepEqual(rows.map((r) => [r.day, r.profit]), [[DAY, k.recap().netProfit], ['2026-12-20', -7_000]]);
+  k.sell(10_000, 8_000, 'WeKios', 'cash');
+  const r = k.recap();
+  assert.deepEqual(drawerFlow(k.journals, DAY, r.drawerBalance), { start: 1_000_000, in: 94_000, out: 5_000 });
+  assert.equal(r.drawerBalance, 1_000_000 + 94_000 - 5_000 - 2_000);
+});
+
+test('hitung laci lewat tengah malam: selisih masuk tanggal dihitung, hari sebelumnya tidak berubah', () => {
+  // Jual 26 Des 22.00, laci dihitung 27 Des 01.30 dan kurang 5.000.
+  const mid = new Date(2026, 11, 27).getTime();
+  const lines = [{ acc: 'w:cash', amt: 20_000 }, { acc: 'revenue', amt: -20_000 }];
+  const js = [
+    { id: 'a', day: '2026-12-26', at: mid - 7_200_000, kind: 'sale', lines },
+    { id: 'b', day: '2026-12-27', at: mid + 5_400_000, kind: 'move', lines: countLines(-5_000), meta: { act: 'count', counted: 515_000 } },
+  ];
+  const ws = [W('cash', 'Laci tunai', 'cash', 515_000)];
+  const r26 = buildRecap('2026-12-26', [], js, balancesAt(ws, js, mid));
+  const r27 = buildRecap('2026-12-27', [], js, balancesAt(ws, js, mid + 86_400_000));
+  assert.deepEqual([r26.drawerBalance, r26.counted, r26.drawerDiff, r26.netProfit], [520_000, false, 0, 0]);
+  assert.deepEqual([r27.drawerCount, r27.countedAt, r27.drawerDiff, r27.netProfit], [515_000, mid + 5_400_000, -5_000, -5_000]);
+  // Jurnal 26 Des bisa disalin tanpa hitung laci, tetap seimbang; selisihnya ada di jurnal 27 Des.
+  const rows = journalRows('2026-12-26', js, withCodes(ws), []);
+  assert.deepEqual(rows.map((x) => [x.account, x.debit, x.credit]), [['Kas Tunai', 20_000, 0], ['Penjualan', 0, 20_000]]);
+  assert.deepEqual(journalRows('2026-12-27', js, withCodes(ws), []).map((x) => [x.account, x.debit, x.credit]), [['Kas Tunai', 0, 5_000], ['Selisih Kas', 5_000, 0]]);
 });
 
 test('kulakan ke dompet Barang: Total uang turun, untung tetap, jurnal salinan seimbang dengan akun Persediaan', () => {

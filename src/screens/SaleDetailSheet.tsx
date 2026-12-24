@@ -5,7 +5,7 @@ import { BonTrail } from '../components/BonTrail';
 import { PillButton } from '../components/PillButton';
 import { formatRupiah } from '../lib/format';
 import { owedOf, paymentLabel, saleCost, saleTitle, type Sale } from '../lib/ledger';
-import { formatDay, formatTime } from '../lib/reports';
+import { formatWhen } from '../lib/reports';
 import { settledFor } from '../lib/bon';
 import { setSaleVoided } from '../lib/sales';
 import { unsettleBon, useSettlements } from '../lib/walletStore';
@@ -118,7 +118,7 @@ export function SaleDetailPanel({ bizId, uid, sale, productExists, onClose, onDo
   return (
     <SheetPanel
       title={title}
-      subtitle={`Dicatat ${formatDay(sale.day)}, pukul ${formatTime(sale.clientCreatedAt)}${sale.pending ? ' · belum terkirim' : ''}`}
+      subtitle={`Dicatat ${formatWhen(sale.clientCreatedAt)}${sale.pending ? ' · belum terkirim' : ''}`}
       onClose={onClose}
       footer={
         <PillButton

@@ -1,9 +1,8 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { dayKey } from '../lib/day';
 import { bonTrail } from '../lib/bon';
 import { formatNumber } from '../lib/format';
 import type { Sale } from '../lib/ledger';
-import { formatShortDay, formatTime } from '../lib/reports';
+import { formatWhen } from '../lib/reports';
 import type { Journal } from '../lib/wallets';
 import { colors, font, type } from '../theme';
 import { Card, Divider } from './Card';
@@ -27,7 +26,7 @@ export function BonTrail({ sale, journals }: { sale: Sale; journals: Journal[] }
             <View style={styles.row}>
               <View style={styles.flex}>
                 <Text style={font(600, 14)}>{s.label}</Text>
-                <Text style={type.tiny}>{formatShortDay(dayKey(new Date(s.at)))} · {formatTime(s.at)}</Text>
+                <Text style={type.tiny}>{formatWhen(s.at)}</Text>
               </View>
               <Text style={[font(600, 14), styles.num]} numberOfLines={1} adjustsFontSizeToFit>{formatNumber(s.amount)}</Text>
               <Text style={[font(700, 14, s.left ? colors.debt : colors.profit), styles.num]} numberOfLines={1} adjustsFontSizeToFit>

@@ -311,12 +311,12 @@ export function unsettleBon(bizId: string, uid: string, saleId: string, journals
 }
 
 /**
- * Simpan hitungan fisik laci. `diff` = fisik − saldo laci sekarang di catatan hari itu.
- * `at` = akhir hari usaha bila yang dihitung hari sebelumnya.
+ * Simpan hitungan fisik laci. `diff` = fisik − saldo laci di catatan saat ini juga.
+ * Boleh kapan saja; selisihnya tercatat pada saat dihitung, tidak pernah mundur ke hari sebelumnya.
  */
-export function countDrawer(bizId: string, uid: string, counted: number, diff: number, at?: number) {
+export function countDrawer(bizId: string, uid: string, counted: number, diff: number) {
   const batch = writeBatch(getFirestore());
-  addJournal(batch, bizId, uid, { kind: 'move', note: 'Hitung fisik laci', lines: countLines(diff), meta: { act: 'count', counted }, at });
+  addJournal(batch, bizId, uid, { kind: 'move', note: 'Hitung fisik laci', lines: countLines(diff), meta: { act: 'count', counted } });
   return batch.commit();
 }
 

@@ -1,7 +1,6 @@
-import { Ionicons } from '@expo/vector-icons';
-import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { DayPicker } from '../components/DayPicker';
 import { InfoLabel } from '../components/InfoTip';
 import { PillButton } from '../components/PillButton';
 import { SaleCard, SettlementCard } from '../components/SaleCard';
@@ -9,13 +8,10 @@ import { Screen } from '../components/Screen';
 import { SyncBadge } from '../components/SyncBadge';
 import type { Settlement } from '../lib/bon';
 import { formatNumber, formatRupiah } from '../lib/format';
-import { summarize, type Sale } from '../lib/ledger';
+import { countText, summarize, type Sale } from '../lib/ledger';
 import { formatDay } from '../lib/reports';
-import { calendarKey, dayKey, fromDayKey, shiftDay } from '../lib/day';
 import type { SyncStatus } from '../lib/sync';
-import { colors, font, radius, type } from '../theme';
-
-const DATE_FMT = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'short' });
+import { colors, font, type } from '../theme';
 
 type Props = {
   /** Hari yang dilihat (yyyy-mm-dd) & hari ini. */
@@ -37,13 +33,13 @@ type Props = {
 
 type Row = { id: string; at: number } & ({ sale: Sale } | { pay: Settlement });
 
-/** Baris "Transaksi": isi pertama daftar. Nomor 0 = kartu untung, jadi yang menempel nomor 1. */
+/** Baris "Transaksi": isi pertama daftar. Nomor 0 = untung, jadi yang menempel nomor 1. */
 const HEAD = { id: 'head', head: true as const };
 const STICKY = [1];
 
 /**
- * Layar utama: kartu untung + panel putih berisi kartu transaksi + tombol "Pelunasan" dan "Catat transaksi".
- * Judul dan tombol diam; kartu untung ikut naik, lalu baris "Transaksi" menempel di bawah judul.
+ * Layar utama: kepala hitam berisi untung + panel putih berisi kartu transaksi + tombol "Pelunasan" dan "Catat transaksi".
+ * Judul dan tombol diam; untungnya ikut naik, lalu baris "Transaksi" menempel di bawah judul.
  * ‹ › di kepala membuka hari lain (riwayat); penjualan baru selalu tercatat hari ini.
  */
 export function SalesScreen({ day, today, onChangeDay, sales, settled, walletName, error, sync, cartCount, toast, onStart, onSettle, onOpenSale }: Props) {
@@ -62,33 +58,31 @@ export function SalesScreen({ day, today, onChangeDay, sales, settled, walletNam
 
   // Ikut naik saat daftar digulir, supaya daftarnya dapat tempat (Nuril 24 Des).
   const hero = (
-    <View style={styles.pad} onLayout={(e) => setHeroHeight(e.nativeEvent.layout.height)}>
-      <View style={styles.hero}>
-        <View style={styles.heroTop}>
-          <InfoLabel
-            label={isToday ? 'Untung kotor hari ini' : `Untung kotor ${dayLabel}`}
-            style={font(500, 14, '#FFFFFF')}
-            color={colors.heroMuted}
-            info="Harga jual dikurangi modal, diskon, dan biaya bank transfer. Belum dipotong Pengeluaran dan selisih laci. Untung bersihnya ada di Laporan."
-          />
-          <Text
-            style={[font(800, 28, !sum.count ? colors.heroMuted : sum.profit < 0 ? '#FF8A80' : colors.mint), styles.tight]}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-          >
-            {formatRupiah(sum.profit)}
-          </Text>
-        </View>
-        <View style={styles.heroGrid}>
-          <Stat label="Pendapatan" value={sum.revenue} />
-          <Stat label="Modal" value={sum.cost} />
-          <Stat label="Bon" value={sum.debt} />
-        </View>
+    <View style={styles.hero} onLayout={(e) => setHeroHeight(e.nativeEvent.layout.height)}>
+      <View style={styles.heroTop}>
+        <InfoLabel
+          label={isToday ? 'Untung kotor hari ini' : `Untung kotor ${dayLabel}`}
+          style={font(500, 14, '#FFFFFF')}
+          color={colors.heroMuted}
+          info="Harga jual dikurangi modal, diskon, dan biaya bank transfer. Belum dipotong Pengeluaran dan selisih laci. Untung bersihnya ada di Laporan."
+        />
+        <Text
+          style={[font(800, 28, !sum.count ? colors.heroMuted : sum.profit < 0 ? '#FF8A80' : colors.mint), styles.tight]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+        >
+          {formatRupiah(sum.profit)}
+        </Text>
+      </View>
+      <View style={styles.heroGrid}>
+        <Stat label="Pendapatan" value={sum.revenue} />
+        <Stat label="Modal" value={sum.cost} />
+        <Stat label="Bon" value={sum.debt} />
       </View>
     </View>
   );
 
-  // Berhenti di bawah judul halaman saat daftar digulir. Latar abu hanya setinggi sudutnya:
+  // Berhenti di bawah judul halaman saat daftar digulir. Latar hitam hanya setinggi sudutnya:
   // menutup kartu yang lewat, tanpa garis samar di tepi dan di bawah baris ini.
   const head = (
     <View style={styles.sheetTop}>
@@ -97,7 +91,7 @@ export function SalesScreen({ day, today, onChangeDay, sales, settled, walletNam
         <View style={styles.panelTitleRow}>
           <Text style={font(700, 16)}>Transaksi</Text>
           <Text style={font(500, 13, colors.muted)} numberOfLines={1}>
-            {DATE_FMT.format(fromDayKey(day))} · {sum.count}
+            {sum.count ? countText(sum.count, 0) : ''}
           </Text>
         </View>
         {!isToday && (
@@ -112,9 +106,10 @@ export function SalesScreen({ day, today, onChangeDay, sales, settled, walletNam
   return (
     <Screen
       title="Penjualan"
+      dark
       aside={
         <>
-          <DayNav day={day} isToday={isToday} onChange={onChangeDay} />
+          <DayPicker day={day} today={today} onChange={onChangeDay} dark />
           <SyncBadge status={sync} compact quiet />
         </>
       }
@@ -184,49 +179,6 @@ export function SalesScreen({ day, today, onChangeDay, sales, settled, walletNam
   );
 }
 
-/**
- * ‹ Jumat, 18 Des ›  — › mati di hari ini (tidak ada penjualan masa depan).
- * Ketuk tanggal → kalender Android untuk melompat ke tanggal mana pun (paling akhir hari ini).
- */
-function DayNav({ day, isToday, onChange }: { day: string; isToday: boolean; onChange: (d: string) => void }) {
-  return (
-    <View style={styles.dayNav}>
-      <Pressable onPress={() => onChange(shiftDay(day, -1))} hitSlop={10} accessibilityLabel="Hari sebelumnya">
-        <Ionicons name="chevron-back" size={20} color={colors.ink} />
-      </Pressable>
-      <Pressable
-        onPress={() =>
-          DateTimePickerAndroid.open({
-            value: fromDayKey(day),
-            mode: 'date',
-            maximumDate: fromDayKey(dayKey()),
-            onChange: (e, d) => {
-              // Kalender memberi tanggal kalender; hari usaha bertanggal sama (mulai 04.00).
-              if (e.type === 'set' && d) onChange(calendarKey(d));
-            },
-          })
-        }
-        hitSlop={6}
-        accessibilityRole="button"
-        accessibilityLabel={`${DATE_FMT.format(fromDayKey(day))}, ketuk untuk memilih tanggal`}
-      >
-        <Text style={[font(500, 13, colors.muted), styles.dateLink]} accessibilityLiveRegion="polite">
-          {DATE_FMT.format(fromDayKey(day))}
-        </Text>
-      </Pressable>
-      <Pressable
-        onPress={() => onChange(shiftDay(day, 1))}
-        disabled={isToday}
-        hitSlop={10}
-        accessibilityLabel="Hari berikutnya"
-        accessibilityState={{ disabled: isToday }}
-      >
-        <Ionicons name="chevron-forward" size={20} color={isToday ? colors.line : colors.ink} />
-      </Pressable>
-    </View>
-  );
-}
-
 function Stat({ label, value }: { label: string; value: number }) {
   return (
     <View style={styles.flex}>
@@ -238,18 +190,17 @@ function Stat({ label, value }: { label: string; value: number }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  pad: { paddingHorizontal: 16, paddingBottom: 14 },
-  hero: { borderRadius: radius.card, backgroundColor: colors.ink, paddingVertical: 18, paddingHorizontal: 20, gap: 14 },
+  hero: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 20, gap: 14 },
   heroTop: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
   tight: { letterSpacing: -0.5, flexShrink: 1 },
   heroGrid: { flexDirection: 'row', gap: 12 },
   sheetTop: { backgroundColor: colors.card },
-  corner: { position: 'absolute', top: 0, left: 0, right: 0, height: 36, backgroundColor: colors.background },
+  corner: { position: 'absolute', top: 0, left: 0, right: 0, height: 36, backgroundColor: colors.ink },
   panelHead: { backgroundColor: colors.card, borderTopLeftRadius: 36, borderTopRightRadius: 36, paddingTop: 20, paddingHorizontal: 22, paddingBottom: 12, gap: 8, borderBottomWidth: 1, borderBottomColor: 'transparent' },
   panelHeadLine: { borderBottomColor: 'rgba(16,20,24,0.10)' },
   panelTitleRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
   list: { flexGrow: 1 },
-  // Saling menindih 1 titik: pembulatan piksel tidak menyisakan garis abu di antara potongan.
+  // Saling menindih 1 titik: pembulatan piksel tidak menyisakan garis di antara potongan.
   sheet: { backgroundColor: colors.card, marginTop: -1, paddingTop: 1 },
   rest: { flexGrow: 1, backgroundColor: colors.card },
   overlap: { marginTop: -1, paddingTop: 1 },
@@ -270,7 +221,5 @@ const styles = StyleSheet.create({
   buttons: { flexDirection: 'row', gap: 10 },
   settle: { flex: 1, paddingHorizontal: 12 },
   record: { flex: 1.35, paddingHorizontal: 12 },
-  dateLink: { textDecorationLine: 'underline', textDecorationColor: colors.line },
-  dayNav: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   backToday: { alignSelf: 'flex-start' },
 });

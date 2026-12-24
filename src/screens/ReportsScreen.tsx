@@ -1,469 +1,301 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Card, Divider } from '../components/Card';
-import { InfoLabel } from '../components/InfoTip';
-import { DayNav } from '../components/DayNav';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { DayPicker } from '../components/DayPicker';
 import { PillButton } from '../components/PillButton';
 import { Screen } from '../components/Screen';
 import { SyncBadge } from '../components/SyncBadge';
-import { CLOSE_HOUR, dayKey, dayRange, shiftDay } from '../lib/day';
-import { formatNumber, formatRupiah } from '../lib/format';
 import { openBons, receivableAt } from '../lib/bon';
-import { countText, summarize, type Sale } from '../lib/ledger';
+import { dayKey, dayRange } from '../lib/day';
+import { formatNumber, formatRupiah } from '../lib/format';
 import { journalRows, journalTsv, withoutJournal } from '../lib/journalSheet';
-import { balancesAt, buildRecap, isMoney, netHistory, totalAssets } from '../lib/recap';
-import { formatDay, formatShortDay, useDailySummaries, windowStart } from '../lib/reports';
+import { summarize, type Sale } from '../lib/ledger';
+import { balancesAt, buildRecap, drawerFlow, totalAssets } from '../lib/recap';
+import { formatShortDay, formatTime } from '../lib/reports';
 import { useDaySales, useDebtSales } from '../lib/sales';
 import type { SyncStatus } from '../lib/sync';
 import { useJournalSince, useSettlements } from '../lib/walletStore';
-import { CASH_WALLET, type Journal, type Wallet } from '../lib/wallets';
-import { colors, font, radius, type } from '../theme';
+import { CASH_WALLET, type Wallet, type WalletKind } from '../lib/wallets';
+import { colors, font, pressedBg, pressedScale, type } from '../theme';
+import { ReportDetailSheet, type ReportDetail } from './ReportDetailSheet';
 import { CountSheet } from './ReportSheets';
 
 type Props = {
   bizId: string;
   uid: string;
-  /** Bagian Uang pemilik hanya untuk pemilik. */
+  /** Tambah modal & Ambil pribadi hanya untuk pemilik. */
   isOwner: boolean;
   todaySales: Sale[] | null;
   wallets: Wallet[] | null;
-  /** Jurnal pengeluaran, pindah saldo & hitung laci: untung bersih tiap hari di riwayat. */
-  costs: { journals: Journal[] | null; error: string | null };
   sync: SyncStatus;
   /** "Lihat transaksi" → tab Penjualan pada hari itu. */
   onOpenDay: (day: string) => void;
-  /** Dibuka dari Lainnya → ada tombol kembali. */
-  onBack?: () => void;
+  /** Ketuk satu dompet → mutasinya di tab Dompet. */
+  onOpenWallet: (id: string) => void;
+  /** Buka lembar Pelunasan. */
+  onSettle: () => void;
+  onBack: () => void;
 };
 
-const pad = (n: number) => String(n).padStart(2, '0');
-const hh = (h: number) => `${pad(h)}.00`;
+const KIND_TILE: Record<Exclude<WalletKind, 'cash'>, { label: string; icon: ComponentProps<typeof Ionicons>['name']; unit: string }> = {
+  bank: { label: 'Bank', icon: 'card-outline', unit: 'rekening' },
+  ewallet: { label: 'E-wallet', icon: 'wallet-outline', unit: 'dompet' },
+  server: { label: 'Deposit server', icon: 'phone-portrait-outline', unit: 'aplikasi' },
+  goods: { label: 'Barang', icon: 'cube-outline', unit: 'dompet' },
+};
 
 /**
- * Laporan = rekap tutup kios (Nuril 21 Des, draf rekap.png): satu hari usaha (04.00–03.59),
- * hasil hari itu, bon, hitung fisik laci, posisi uang saat tutup, lalu "Salin jurnal" → Google Sheet.
+ * Laporan satu layar (Nuril 25 Des, docs/design/laporan/draf.png): untung, total harta, lalu enam kotak
+ * tempat uangnya berada (jumlahnya = total harta). Rinciannya di lembar bawah, supaya tidak perlu menggulir.
+ * Laci dihitung kapan saja; Salin jurnal tidak menunggu laci dihitung.
  */
-export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, costs, sync, onOpenDay, onBack }: Props) {
+export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, sync, onOpenDay, onOpenWallet, onSettle, onBack }: Props) {
   const today = dayKey();
-  const [day, setDay] = useState(today);
+  // null = hari ini, ikut berganti saat lewat tengah malam.
+  const [picked, setPicked] = useState<string | null>(null);
+  const day = picked && picked < today ? picked : today;
   const isToday = day === today;
   const other = useDaySales(bizId, isToday ? null : day);
   const sales = isToday ? todaySales : other.sales;
-  const salesError = isToday ? null : other.error;
   const { from, to } = dayRange(day);
   const { journals, error: journalError } = useJournalSince(bizId, from);
-  const { days, error } = useDailySummaries(bizId, 30);
-
-  const sum = summarize(sales ?? []);
-  const ready = sales !== null && journals !== null && wallets !== null;
-  const recap = ready ? buildRecap(day, sales, journals, balancesAt(wallets, journals, to)) : null;
-  // Selama memuat: susunan barisnya sama, angkanya "…". Kartu yang menyusut jadi putaran membuat halaman
-  // memendek lalu memanjang, dan posisi gulir terlempar ke tengah (video 42504).
-  const view = recap ?? (wallets ? buildRecap(day, [], [], balancesAt(wallets, [], to)) : null);
-  const show = (text: string) => (recap ? text : '…');
-  const opened = wallets?.find((w) => w.id === CASH_WALLET)?.opened === true;
-  // Hari lama tidak bisa dihitung lagi bila laci sudah dihitung sesudahnya: saldo yang sudah cocok akan rusak.
-  const countedLater = (journals ?? []).some((j) => j.at >= to && j.meta?.act === 'count');
-  const canCount = opened && !countedLater;
-
-  // Hitung tanpa mengintip (Nuril 22 Des): angka catatan laci baru tampil sesudah hitungan fisik disimpan.
-  const hideDrawer = !!recap && !recap.counted && canCount;
-
-  // Hari yang tidak bisa dihitung lagi tetap boleh disalin: satu hari terlewat membuat saldo di Sheet tidak cocok.
-  const rows = ready ? journalRows(day, journals, wallets, sales) : [];
-  const canCopy = !!recap && !hideDrawer && rows.length > 0;
-  const missing = withoutJournal(sales ?? []);
-
   const debts = useDebtSales(bizId);
   const settlements = useSettlements(bizId);
   const bonError = debts.error ?? settlements.error;
-  const bons = debts.sales && settlements.journals ? openBons(debts.sales, settlements.journals) : null;
-  const owed = bons ? receivableAt(bons, journals ?? [], to) : null;
-  const [counting, setCounting] = useState(false);
+  const error = (isToday ? null : other.error) ?? journalError;
 
-  // Tanda "disalin" milik hari yang disalin; pindah hari → tanda hilang sendiri.
-  // Hari dipilih dari riwayat di bawah → naik ke atas, supaya tanggal dan untungnya langsung kelihatan.
-  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
-  const pick = (d: string) => {
-    setDay(d);
-    scroller.current?.scrollTo({ y: 0, animated: true });
+  const ready = sales !== null && journals !== null && wallets !== null;
+  const recap = ready ? buildRecap(day, sales, journals, balancesAt(wallets, journals, to)) : null;
+  const bons = debts.sales && settlements.journals ? openBons(debts.sales, settlements.journals) : null;
+  const owed = bons && journals ? receivableAt(bons, journals, to) : null;
+  // Siapa yang berutang pada akhir hari itu, bukan sekarang.
+  const bonsThen =
+    debts.sales && settlements.journals
+      ? openBons(debts.sales.filter((s) => s.clientCreatedAt < to), settlements.journals.filter((j) => j.at < to))
+      : [];
+  const people = new Set(bonsThen.map((b) => (b.sale.debtor ?? '').trim().toLowerCase())).size;
+
+  const opened = wallets?.find((w) => w.id === CASH_WALLET)?.opened === true;
+  // Hitung tanpa mengintip (Nuril 22 Des): angka catatan laci hari ini baru tampil sesudah dihitung.
+  const hideDrawer = isToday && opened && !!recap && !recap.counted;
+  const assets = recap && owed !== null && !hideDrawer ? totalAssets(recap.wallets, owed) : null;
+
+  const rows = ready ? journalRows(day, journals, wallets, sales) : [];
+  const missing = withoutJournal(sales ?? []);
+
+  const [detail, setDetail] = useState<ReportDetail | null>(null);
+  const [counting, setCounting] = useState(false);
+  const count = () => {
+    if (!recap) return;
+    if (opened) setCounting(true);
+    else Alert.alert('Saldo awal belum diisi', 'Isi saldo awal Laci tunai dulu di tab Dompet, baru laci bisa dihitung.');
   };
 
+  // Tanda "disalin" milik hari yang disalin; pindah hari → tanda hilang sendiri.
   const [copiedDay, setCopiedDay] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   const copy = async () => {
-    if (!canCopy) return;
     await Clipboard.setStringAsync(journalTsv(day, rows));
     setCopiedDay(day);
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setCopiedDay(null), 2500);
   };
 
+  const wait = error ? '—' : '…';
+  const num = (n: number | undefined) => (n === undefined ? wait : formatNumber(n));
+  const bonWait = bonError ? '—' : wait;
+  const kindTile = (kind: Exclude<WalletKind, 'cash'>) => {
+    const { label, icon, unit } = KIND_TILE[kind];
+    const list = recap?.wallets.filter((w) => w.kind === kind);
+    return (
+      <Tile
+        icon={icon}
+        label={label}
+        value={num(list?.reduce((a, w) => a + w.balance, 0))}
+        sub={!list ? '' : !list.length ? 'Belum ada' : kind === 'goods' && list.length === 1 ? 'Harga modal' : `${list.length} ${unit}`}
+        onPress={() => recap && setDetail(kind)}
+      />
+    );
+  };
+
+  const net = recap?.netProfit;
   return (
-    <Screen title="Laporan" aside={<SyncBadge status={sync} quiet />} onBack={onBack}>
-      <ScrollView ref={scroller} contentContainerStyle={styles.content}>
-        <DayNav
-          day={day}
-          today={today}
-          sub={`Hari usaha ${formatShortDay(day)} ${hh(CLOSE_HOUR)} – ${formatShortDay(shiftDay(day, 1))} ${pad(CLOSE_HOUR - 1)}.59`}
-          onChange={setDay}
-        />
+    <Screen
+      title="Laporan"
+      onBack={onBack}
+      nav={
+        <>
+          <SyncBadge status={sync} compact quiet />
+          <DayPicker day={day} today={today} onChange={(d) => setPicked(d >= today ? null : d)} />
+        </>
+      }
+    >
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {error ? <Text style={[font(600, 13, colors.loss), styles.note]}>Data gagal dimuat: {error}</Text> : null}
+        {bonError ? <Text style={[font(600, 13, colors.loss), styles.note]}>Bon gagal dimuat: {bonError}</Text> : null}
 
-        <View style={styles.hero}>
-          <Text style={font(500, 13.5, colors.heroMuted)}>{isToday ? 'Untung bersih hari ini' : 'Untung bersih'}</Text>
-          <Text
-            style={font(800, 30, !recap || (!sum.count && !recap.netProfit) ? colors.heroMuted : recap.netProfit < 0 ? '#FF8A80' : colors.mint)}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-          >
-            {recap ? formatRupiah(recap.netProfit) : '—'}
-          </Text>
-          <View style={styles.heroRow}>
-            <Hero label="Pendapatan" value={recap?.revenue} />
-            <Hero label="HPP" value={recap?.cost} />
-            <Hero label="Pengeluaran" value={recap?.expense} />
+        <Pressable
+          onPress={() => recap && setDetail('profit')}
+          accessibilityRole="button"
+          accessibilityHint="Lihat rincian untung"
+          style={({ pressed }) => [styles.hero, { backgroundColor: pressed ? pressedBg(colors.ink) : colors.ink }]}
+        >
+          <View style={styles.line}>
+            <Text style={[font(500, 14, '#FFFFFF'), styles.flex]}>{isToday ? 'Untung bersih hari ini' : 'Untung bersih'}</Text>
+            <Text
+              style={[font(800, 27, !net ? colors.heroMuted : net < 0 ? '#FF8A80' : colors.mint), styles.big]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+            >
+              {net === undefined ? wait : formatRupiah(net)}
+            </Text>
+            <Ionicons name="chevron-forward" size={16} color={colors.heroMuted} />
           </View>
-        </View>
+          <View style={styles.stats}>
+            <Stat label="Pendapatan" value={num(recap?.revenue)} />
+            <Stat label="HPP" value={num(recap?.cost)} />
+            <Stat label="Pengeluaran" value={num(recap?.expense)} />
+          </View>
+        </Pressable>
 
-        {salesError || journalError ? (
-          <Text style={[font(600, 13, colors.loss), styles.note]}>Data gagal dimuat: {salesError ?? journalError}</Text>
-        ) : null}
-
-        <Text style={[type.section, styles.sectionTitle]}>Hasil {isToday ? 'hari ini' : 'hari itu'}</Text>
-        <Card>
-          {!view ? (
-            <ActivityIndicator style={styles.loading} color={colors.ink} />
-          ) : (
-            <>
-              <Row label="Penjualan produk" value={show(formatNumber(view.productRevenue))} />
-              <Divider />
-              <Row label="Pendapatan jasa" sub="Admin transfer + tarik tunai" value={show(formatNumber(view.serviceRevenue))} />
-              <Divider />
-              <Row label="Total pendapatan" sub={show(countText(sum.count, (sales ?? []).filter((s) => s.voided).length))} value={show(formatNumber(view.revenue))} bold />
-              <Divider />
-              <Row label="HPP (modal terjual)" value={show(minus(view.cost))} />
-              <Divider />
-              <Row
-                label="Pengeluaran"
-                sub={view.bankFee ? `Termasuk biaya bank transfer ${formatNumber(view.bankFee)}` : undefined}
-                value={show(minus(view.expense))}
-              />
-              <Divider />
-              <Row label="Selisih laci" sub={!recap || recap.counted ? undefined : 'Laci belum dihitung'} value={show(signed(view.drawerDiff))} />
-              <Divider />
-              <Row
-                label="Untung bersih"
-                value={show(formatNumber(view.netProfit))}
-                bold
-                color={!recap ? colors.muted : recap.netProfit < 0 ? colors.loss : colors.profit}
-              />
-            </>
-          )}
-        </Card>
-        {sum.count || !recap ? (
-          <Pressable onPress={() => onOpenDay(day)} hitSlop={6} accessibilityRole="button" style={styles.link}>
-            <Text style={font(600, 13.5, colors.profit)}>Lihat transaksi {isToday ? 'hari ini' : 'hari itu'}</Text>
-            <Ionicons name="chevron-forward" size={15} color={colors.profit} />
-          </Pressable>
-        ) : null}
-
-        <Text style={[type.section, styles.sectionTitle]}>Bon pelanggan (piutang)</Text>
-        <Card>
-          {bonError ? (
-            <Text style={[font(600, 13, colors.loss), styles.row]}>Bon gagal dimuat: {bonError}</Text>
-          ) : owed === null || !view ? (
-            <ActivityIndicator style={styles.loading} color={colors.ink} />
-          ) : (
-            <Row
-              label={isToday ? 'Belum dibayar' : 'Belum dibayar saat tutup'}
-              sub={show(`Bon baru ${isToday ? 'hari ini' : 'hari itu'} ${formatNumber(view.saleDebt)}`)}
-              value={show(formatNumber(owed))}
-              bold
-            />
-          )}
-        </Card>
-        <Text style={[type.caption, styles.note]}>Siapa saja dan pelunasannya ada di tab Penjualan.</Text>
-
-        <View style={styles.sectionRow}>
-          <InfoLabel
-            label="Uang di laci"
-            style={type.section}
-            info="Hitung uang di laci saat tutup, lalu isi di sini. Selisihnya ikut mengubah untung bersih, dan saldo laci disamakan dengan hitunganmu supaya besok mulai dari angka yang benar."
-          />
-        </View>
-        <Card>
-          {!view ? (
-            <ActivityIndicator style={styles.loading} color={colors.ink} />
-          ) : (
-            <>
-              <Row label="Laci menurut catatan" value={hideDrawer ? 'Tampil setelah dihitung' : show(formatNumber(view.drawerBook))} />
-              <Divider />
-              <Row
-                label="Laci hitung fisik"
-                sub={view.drawerAfter ? `Sesudah dihitung: ${signed(view.drawerAfter)}` : undefined}
-                value={show(view.counted ? formatNumber(view.drawerCount) : 'Belum dihitung')}
-              />
-              <Divider />
-              <Row
-                label="Selisih"
-                value={show(view.counted ? signed(view.drawerDiff) : '—')}
-                bold
-                color={view.drawerDiff < 0 ? colors.loss : undefined}
-              />
-            </>
-          )}
-        </Card>
-        {recap && !canCount ? (
-          <Text style={[type.caption, styles.note]}>
-            {opened
-              ? 'Laci sudah dihitung pada hari sesudahnya, jadi hari ini tidak bisa dihitung lagi.'
-              : 'Isi saldo awal Laci tunai dulu di tab Dompet.'}
+        <Pressable
+          onPress={() => (hideDrawer ? count() : assets !== null && setDetail('assets'))}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.assets, styles.line, pressed && { backgroundColor: colors.pressed }]}
+        >
+          <Text style={[font(500, 14), styles.flex]}>{isToday ? 'Total harta' : 'Total harta akhir hari'}</Text>
+          <Text style={[hideDrawer ? font(600, 13.5, colors.muted) : font(800, 20), styles.big]} numberOfLines={1} adjustsFontSizeToFit>
+            {hideDrawer ? 'Hitung laci dulu' : assets === null ? bonWait : formatRupiah(assets)}
           </Text>
-        ) : (
-          <PillButton
-            title={recap?.counted ? 'Hitung ulang laci' : 'Isi hitungan laci'}
-            variant="secondary"
-            onPress={() => setCounting(true)}
-            disabled={!recap}
+          <Ionicons name="chevron-forward" size={16} color={colors.muted} />
+        </Pressable>
+
+        <View style={styles.pair}>
+          <Tile
+            icon="cash-outline"
+            label="Laci tunai"
+            value={hideDrawer ? 'Belum dihitung' : num(recap?.drawerBalance)}
+            soft={hideDrawer}
+            sub={
+              !recap
+                ? ''
+                : hideDrawer
+                  ? 'Ketuk untuk hitung'
+                  : recap.countedAt === null
+                    ? 'Menurut catatan'
+                    : recap.drawerDiff
+                      ? `${formatTime(recap.countedAt)}, ${recap.drawerDiff < 0 ? 'kurang' : 'lebih'} ${formatNumber(Math.abs(recap.drawerDiff))}`
+                      : `Dihitung ${formatTime(recap.countedAt)}, pas`
+            }
+            onPress={() => (hideDrawer ? count() : recap && setDetail('cash'))}
           />
-        )}
-
-        {isOwner ? (
-          <>
-            <Text style={[type.section, styles.sectionTitle]}>Uang pemilik</Text>
-            <Card>
-              {!view ? (
-                <ActivityIndicator style={styles.loading} color={colors.ink} />
-              ) : (
-                <>
-                  <Row label="Tambah modal" value={show(signed(view.capital))} />
-                  <Divider />
-                  <Row label="Ambil pribadi" value={show(minus(view.drawn))} />
-                </>
-              )}
-            </Card>
-            <Text style={[type.caption, styles.note]}>Tidak mengubah untung, hanya mengubah uang usaha.</Text>
-          </>
-        ) : null}
-
-        <View style={styles.sectionRow}>
-          <InfoLabel
-            label={isToday ? 'Posisi uang sekarang' : 'Posisi uang saat tutup'}
-            style={type.section}
-            info={`Saldo tiap dompet pada akhir hari usaha (${pad(CLOSE_HOUR - 1)}.59), dihitung dari catatan. Deposit server tidak ikut Total uang karena hanya bisa dipakai untuk jualan pulsa; barang juga tidak, karena baru jadi uang setelah laku. Total harta menjumlahkan semuanya, termasuk piutang.`}
+          <Tile
+            icon="people-outline"
+            label="Bon"
+            value={owed === null ? bonWait : formatNumber(owed)}
+            sub={owed === null ? '' : people ? `${people} orang` : 'Tidak ada'}
+            onPress={() => owed !== null && setDetail('debt')}
           />
         </View>
-        <Card>
-          {!view ? (
-            <ActivityIndicator style={styles.loading} color={colors.ink} />
-          ) : (
-            <>
-              {view.wallets.filter((w) => isMoney(w.kind)).map((w) => (
-                <Row key={w.id} label={w.name} value={hideDrawer && w.id === CASH_WALLET ? 'Belum dihitung' : show(formatNumber(w.balance))} tight />
-              ))}
-              <Divider />
-              <Row
-                label="Total uang (laci + bank)"
-                sub={view.wallets.some((w) => w.kind === 'ewallet') ? 'Termasuk e-wallet' : undefined}
-                value={hideDrawer ? '—' : show(formatNumber(view.totalMoney))}
-                bold
-              />
-              {view.wallets.some((w) => w.kind === 'server') ? (
-                <>
-                  <Divider />
-                  <Text style={[font(600, 11.5, colors.muted), styles.group]}>DEPOSIT SERVER</Text>
-                  {view.wallets.filter((w) => w.kind === 'server').map((w) => (
-                    <Row key={w.id} label={w.name} value={show(formatNumber(w.balance))} tight />
-                  ))}
-                </>
-              ) : null}
-              {view.wallets.some((w) => w.kind === 'goods') ? (
-                <>
-                  <Divider />
-                  <Text style={[font(600, 11.5, colors.muted), styles.group]}>BARANG</Text>
-                  {view.wallets.filter((w) => w.kind === 'goods').map((w) => (
-                    <Row key={w.id} label={w.name} value={show(formatNumber(w.balance))} tight />
-                  ))}
-                </>
-              ) : null}
-              <Divider />
-              <Row
-                label="Total harta"
-                sub="Uang + deposit + barang + piutang"
-                value={hideDrawer || bonError ? '—' : owed === null ? '…' : show(formatNumber(totalAssets(view.wallets, owed)))}
-                bold
-              />
-            </>
-          )}
-        </Card>
+        <View style={styles.pair}>
+          {kindTile('bank')}
+          {kindTile('ewallet')}
+        </View>
+        <View style={styles.pair}>
+          {kindTile('server')}
+          {kindTile('goods')}
+        </View>
 
-        <PillButton
-          title={copiedDay === day ? 'Jurnal disalin ✓' : 'Salin jurnal untuk Google Sheet'}
-          onPress={copy}
-          disabled={!canCopy}
-          style={styles.copy}
-        />
-        {recap && !canCopy ? (
-          <Text style={[type.caption, styles.center]}>{hideDrawer ? 'Isi hitungan laci dulu supaya jurnalnya lengkap.' : 'Belum ada catatan untuk disalin.'}</Text>
-        ) : null}
         {missing ? (
           <Text style={[font(600, 13, colors.loss), styles.note]}>{missing} transaksi tidak ikut tersalin karena dompet pembayarannya belum ada saat dicatat.</Text>
         ) : null}
-
-        <History days={days} error={error} today={today} selected={day} todaySales={todaySales} costs={costs} onPick={pick} />
       </ScrollView>
-      {recap ? (
-        <CountSheet
-          visible={counting}
-          bizId={bizId}
-          uid={uid}
-          book={recap.drawerBalance - recap.drawerDiff}
-          current={recap.drawerBalance}
-          at={isToday ? undefined : to - 1}
-          onClose={() => setCounting(false)}
+
+      <View style={styles.buttons}>
+        {isToday ? <PillButton title="Hitung laci" variant="secondary" onPress={count} disabled={!recap} style={styles.count} /> : null}
+        <PillButton
+          title={copiedDay === day ? 'Jurnal disalin ✓' : ready && !rows.length ? 'Belum ada jurnal' : `Salin jurnal ${formatShortDay(day)}`}
+          onPress={copy}
+          disabled={!rows.length}
+          style={styles.copy}
         />
+      </View>
+
+      {recap ? (
+        <>
+          <ReportDetailSheet
+            detail={detail}
+            day={day}
+            isToday={isToday}
+            isOwner={isOwner}
+            recap={recap}
+            flow={drawerFlow(journals ?? [], day, recap.drawerBalance)}
+            sales={summarize(sales ?? [])}
+            bons={bonsThen}
+            owed={owed ?? 0}
+            onClose={() => setDetail(null)}
+            onOpenDay={onOpenDay}
+            onOpenWallet={onOpenWallet}
+            onSettle={onSettle}
+          />
+          <CountSheet
+            visible={counting}
+            bizId={bizId}
+            uid={uid}
+            book={recap.drawerBalance - recap.drawerDiff}
+            current={recap.drawerBalance}
+            onClose={() => setCounting(false)}
+          />
+        </>
       ) : null}
     </Screen>
   );
 }
 
-const signed = (n: number) => (n > 0 ? `+${formatNumber(n)}` : formatNumber(n));
-const minus = (n: number) => (n ? `−${formatNumber(n)}` : '0');
-
-function Row({ label, sub, value, bold, color, tight }: { label: string; sub?: string; value: string; bold?: boolean; color?: string; tight?: boolean }) {
-  return (
-    <View style={[styles.row, tight && styles.tight]}>
-      <View style={styles.flex}>
-        <Text style={font(bold ? 700 : 500, 14.5)} numberOfLines={1}>{label}</Text>
-        {sub ? <Text style={type.tiny}>{sub}</Text> : null}
-      </View>
-      <Text style={font(bold ? 800 : 600, bold ? 15 : 14.5, color ?? colors.ink)}>{value}</Text>
-    </View>
-  );
-}
-
-function Hero({ label, value }: { label: string; value: number | undefined }) {
+function Stat({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.flex}>
       <Text style={font(500, 12, colors.heroMuted)}>{label}</Text>
-      <Text style={font(700, 15, '#FFFFFF')} numberOfLines={1} adjustsFontSizeToFit>
-        {value === undefined ? '—' : formatNumber(value)}
-      </Text>
+      <Text style={font(700, 15, '#FFFFFF')} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
     </View>
   );
 }
 
-/** 30 hari terakhir; ketuk satu hari → rekap hari itu di atas. */
-function History({
-  days,
-  error,
-  today,
-  selected,
-  todaySales,
-  costs,
-  onPick,
-}: {
-  days: ReturnType<typeof useDailySummaries>['days'];
-  error: string | null;
-  today: string;
-  selected: string;
-  todaySales: Sale[] | null;
-  costs: Props['costs'];
-  onPick: (day: string) => void;
-}) {
-  const sum = summarize(todaySales ?? []);
-  const todayVoided = (todaySales ?? []).filter((s) => s.voided).length;
-  const from = windowStart(30);
-  const gross = [
-    ...(sum.count || todayVoided ? [{ day: today, total: sum.revenue, count: sum.count, profit: sum.profit, voided: todayVoided }] : []),
-    ...(days ?? []).filter((d) => d.day !== today).map(({ day, total, count, profit, voided }) => ({ day, total, count, profit, voided })),
-  ];
-  const rows = netHistory(gross, costs.journals ?? [], from);
-  // Pengeluaran belum terbaca → untung bersih belum boleh ditulis sebagai angka.
-  const net = (n: number) => `untung bersih ${costs.journals ? formatNumber(n) : costs.error ? '—' : '…'}`;
-  const oldest = rows.length ? rows[rows.length - 1].day : today;
-  const span = (a: string) => (a === today ? formatShortDay(today) : `${formatShortDay(a)} – ${formatShortDay(today)}`);
-  const title = !days || !rows.length ? 'Riwayat penjualan' : oldest > from ? `Sejak mulai mencatat · ${span(oldest)}` : `30 hari terakhir · ${span(from)}`;
-  const sum30 = rows.reduce((a, d) => a + d.total, 0);
-  const profit30 = rows.reduce((a, d) => a + d.profit, 0);
-  const tone = (n: number) => (!costs.journals ? colors.muted : n < 0 ? colors.loss : colors.profit);
-
+function Tile({ icon, label, value, sub, soft, onPress }: { icon: ComponentProps<typeof Ionicons>['name']; label: string; value: string; sub: string; soft?: boolean; onPress: () => void }) {
   return (
-    <>
-      <Text style={[type.section, styles.sectionTitle]}>{title}</Text>
-      <Card>
-        <View style={styles.row}>
-          <View style={styles.flex}>
-            <InfoLabel label="Total" style={font(600, 14)} info="Transaksi yang dibatalkan tidak dihitung." />
-          </View>
-          {error || !days ? (
-            <Text style={font(700, 14, colors.muted)}>—</Text>
-          ) : (
-            <View style={styles.right}>
-              <Text style={font(600, 14)}>{formatRupiah(sum30)}</Text>
-              <Text style={font(600, 12, tone(profit30))}>{net(profit30)}</Text>
-            </View>
-          )}
-        </View>
-        {error ? (
-          <>
-            <Divider />
-            <Text style={[font(600, 13, colors.loss), styles.row]}>Riwayat gagal dimuat: {error}</Text>
-          </>
-        ) : !days ? (
-          <ActivityIndicator style={styles.loading} color={colors.ink} />
-        ) : rows.length === 0 ? (
-          <>
-            <Divider />
-            <Text style={[type.caption, styles.row]}>Belum ada penjualan.</Text>
-          </>
-        ) : (
-          rows.map((d) => (
-            <View key={d.day}>
-              <Divider />
-              <Pressable
-                style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-                onPress={() => onPick(d.day)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: d.day === selected }}
-                accessibilityHint="Tampilkan rekap hari itu"
-              >
-                {d.day === selected ? <Ionicons name="checkmark" size={18} color={colors.profit} /> : null}
-                <View style={styles.flex}>
-                  <Text style={font(d.day === selected ? 700 : 500, 14, d.day === selected ? colors.profit : colors.ink)}>{d.day === today ? `Hari ini, ${formatDay(d.day)}` : formatDay(d.day)}</Text>
-                  <Text style={type.tiny}>{countText(d.count, d.voided)}</Text>
-                </View>
-                <View style={styles.right}>
-                  <Text style={font(600, 14, d.count ? colors.ink : colors.muted)}>{formatRupiah(d.total)}</Text>
-                  <Text style={font(600, 12, tone(d.profit))}>{net(d.profit)}</Text>
-                </View>
-              </Pressable>
-            </View>
-          ))
-        )}
-      </Card>
-    </>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}, ${value}, ${sub}`}
+      style={({ pressed }) => [styles.tile, pressed && [{ backgroundColor: colors.pressed }, pressedScale]]}
+    >
+      <View style={styles.tileHead}>
+        <Ionicons name={icon} size={15} color={colors.muted} />
+        <Text style={[font(500, 13, colors.muted), styles.flex]} numberOfLines={1}>{label}</Text>
+        <Ionicons name="chevron-forward" size={14} color={colors.muted} />
+      </View>
+      <Text style={soft ? font(700, 15, colors.muted) : font(800, 18)} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+      <Text style={type.tiny} numberOfLines={1}>{sub}</Text>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 16, paddingBottom: 32, gap: 8 },
-  center: { textAlign: 'center' },
-  hero: { borderRadius: radius.card, backgroundColor: colors.ink, padding: 20, gap: 6 },
-  heroRow: { flexDirection: 'row', gap: 12, marginTop: 6 },
-  sectionTitle: { paddingHorizontal: 16, paddingTop: 12 },
-  sectionRow: { paddingHorizontal: 16, paddingTop: 12 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
-  tight: { paddingVertical: 8 },
-  group: { paddingHorizontal: 16, paddingTop: 12, letterSpacing: 0.4 },
   flex: { flex: 1 },
-  right: { alignItems: 'flex-end' },
-  pressed: { backgroundColor: colors.pressed },
-  loading: { padding: 16 },
+  content: { flexGrow: 1, paddingHorizontal: 16, paddingBottom: 10, gap: 10 },
+  hero: { borderRadius: 24, padding: 16, gap: 12 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  big: { letterSpacing: -0.5, flexShrink: 1 },
+  stats: { flexDirection: 'row', gap: 8 },
+  assets: { borderRadius: 24, backgroundColor: colors.card, paddingHorizontal: 16, minHeight: 52 },
+  // Mengisi sisa layar; di layar pendek berhenti di 92 dan halamannya bisa digulir.
+  pair: { flexGrow: 1, minHeight: 92, maxHeight: 124, flexDirection: 'row', gap: 10 },
+  tile: { flex: 1, backgroundColor: colors.card, borderRadius: 24, paddingHorizontal: 16, paddingVertical: 10, justifyContent: 'center', gap: 2 },
+  tileHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   note: { paddingHorizontal: 16 },
-  link: { flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-start', paddingHorizontal: 16, paddingVertical: 4 },
-  copy: { marginTop: 12 },
+  buttons: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingBottom: 8 },
+  count: { flex: 1, paddingHorizontal: 12 },
+  copy: { flex: 1.35, paddingHorizontal: 12 },
 });

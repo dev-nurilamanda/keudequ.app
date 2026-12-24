@@ -4,7 +4,7 @@ import { findPlatform } from './platforms.ts';
 import { CASH_WALLET, STOCK_WALLET, walletOf, type Journal, type Wallet, type WalletKind } from './wallets.ts';
 
 /**
- * Jurnal satu hari usaha untuk ditempel ke Google Sheet (bentuk dari Nuril, 22 Des):
+ * Jurnal satu hari untuk ditempel ke Google Sheet (bentuk dari Nuril, 22 Des):
  *   Tanggal · Nomor akun · Akun · Keterangan · Debit · Kredit
  *
  * Diringkas dari jurnal asli per akun, bukan dihitung ulang. Karena tiap jurnal seimbang, ringkasannya

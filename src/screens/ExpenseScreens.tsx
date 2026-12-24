@@ -11,8 +11,8 @@ import { WalletSelect } from '../components/WalletSelect';
 import { setExpenseTypes, type Business } from '../lib/business';
 import { addExpenseType, expenseSummary, expenseTypes, feeSource, validateExpense, type ExpenseRow } from '../lib/expenses';
 import { formatNumber, formatRupiah } from '../lib/format';
-import { formatDay } from '../lib/reports';
-import { dayKey } from '../lib/sales';
+import { formatDay, formatWhen } from '../lib/reports';
+import { calendarKey, dayKey } from '../lib/day';
 import { recordExpense, voidExpense } from '../lib/walletStore';
 import { shiftMonth, type Journal, type Wallet } from '../lib/wallets';
 import { colors, font, pressedBg, pressedScale, radius, type } from '../theme';
@@ -68,8 +68,9 @@ export function ExpensePage({
   const groups: { day: string; rows: ExpenseRow[] }[] = [];
   for (const r of s?.rows ?? []) {
     const g = groups[groups.length - 1];
-    if (g && g.day === r.j.day) g.rows.push(r);
-    else groups.push({ day: r.j.day, rows: [r] });
+    const date = calendarKey(new Date(r.j.at));
+    if (g && g.day === date) g.rows.push(r);
+    else groups.push({ day: date, rows: [r] });
   }
   const say = (msg: string) => {
     setToast(msg);
@@ -365,7 +366,7 @@ function ExpenseDetailSheet({
         <>
           <Text style={[font(800, 30, colors.loss), styles.centerBig, r.voided && styles.strike]}>−{formatRupiah(r.amount)}</Text>
           <Card>
-            <KV k="Waktu" v={`${formatDay(r.j.day)} · ${TIME.format(new Date(r.j.at))}`} />
+            <KV k="Waktu" v={`${formatWhen(r.j.at)}`} />
             <Divider />
             <KV k="Dibayar dari" v={walletName || '—'} />
             {r.j.kind === 'move' ? (

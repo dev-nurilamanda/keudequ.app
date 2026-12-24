@@ -5,7 +5,7 @@
  * jadi file berpemisah koma akan terbaca satu kolom panjang. Google Sheets mengenali ; otomatis.
  * Diawali BOM UTF-8 supaya huruf seperti "×" dan "é" tidak rusak di Excel.
  */
-import { CLOSE_HOUR, dayKey } from './day.ts';
+import { calendarKey, dayKey, fromDayKey } from './day.ts';
 import { paymentLabel, type Sale } from './ledger.ts';
 import type { Product, ProductType } from './products';
 
@@ -22,9 +22,8 @@ export const PERIOD_LABEL: Record<Period, string> = {
 
 /** Rentang waktu [from, to) dalam milidetik; `to` kosong = sampai sekarang. */
 export function periodRange(p: Period, now = new Date()): { from: number; to?: number } {
-  // Bulan mengikuti hari usaha: dimulai tgl 1 pukul 04.00 (src/lib/day.ts).
   const [y, m] = dayKey(now).split('-').map(Number);
-  const start = (mm: number) => new Date(y, mm - 1, 1, CLOSE_HOUR).getTime();
+  const start = (mm: number) => fromDayKey(calendarKey(new Date(y, mm - 1, 1))).getTime();
   if (p === 'thisMonth') return { from: start(m) };
   if (p === 'lastMonth') return { from: start(m - 1), to: start(m) };
   return { from: 0 };
@@ -103,7 +102,7 @@ export function salesCsv(sales: Sale[]) {
       return s.items.map((i, n) => {
         const hasCost = i.cost !== undefined;
         return [
-          s.day || dayKey(new Date(s.clientCreatedAt)), // tanggal = hari usaha
+          calendarKey(new Date(s.clientCreatedAt)), // tanggal kejadian, sejalan dengan kolom Jam
           time(s.clientCreatedAt),
           s.id.slice(0, 8),
           s.voided ? 'Batal' : 'Sah',

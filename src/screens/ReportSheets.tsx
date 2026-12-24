@@ -21,11 +21,10 @@ type Props = {
   book: number;
   /** Saldo laci sekarang (sesudah hitungan sebelumnya, bila ada). */
   current: number;
-  at?: number;
   onClose: () => void;
 };
 
-/** Hitung fisik laci saat tutup. Angka catatan sengaja tidak ditampilkan di sini (hitung tanpa mengintip). */
+/** Hitung fisik laci, kapan saja. Angka catatan sengaja tidak ditampilkan di sini (hitung tanpa mengintip). */
 export function CountSheet({ visible, ...props }: Props & { visible: boolean }) {
   const [asking, setAsking] = useState(false);
   const close = () => {
@@ -41,7 +40,7 @@ export function CountSheet({ visible, ...props }: Props & { visible: boolean }) 
 }
 
 /** Dipasang ulang tiap lembar dibuka, jadi isiannya selalu mulai kosong. */
-function CountForm({ bizId, uid, book, current, at, onClose, asking, setAsking }: Props & { asking: boolean; setAsking: (on: boolean) => void }) {
+function CountForm({ bizId, uid, book, current, onClose, asking, setAsking }: Props & { asking: boolean; setAsking: (on: boolean) => void }) {
   const [mode, setMode] = useState<Mode>('pieces');
   const [pieces, setPieces] = useState<Pieces>({});
   const [amt, setAmt] = useState('');
@@ -53,11 +52,11 @@ function CountForm({ bizId, uid, book, current, at, onClose, asking, setAsking }
     if (saved.current) return; // ketuk dua kali = selisih tercatat dua kali
     saved.current = true;
     const diff = n - book;
-    countDrawer(bizId, uid, n, n - current, at).catch(warn('Gagal menyimpan hitungan'));
+    countDrawer(bizId, uid, n, n - current).catch(warn('Gagal menyimpan hitungan'));
     onClose();
     if (diff)
       Alert.alert(
-        `Laci ${diff < 0 ? 'kurang' : 'lebih'} ${formatRupiah(Math.abs(diff))}`,
+        `Laci hari ini ${diff < 0 ? 'kurang' : 'lebih'} ${formatRupiah(Math.abs(diff))}`,
         'Selisihnya sudah masuk untung bersih. Cek transaksi, pengeluaran (termasuk dompet yang dipilih), atau uang pribadi yang belum dicatat, lalu hitung ulang bila perlu.',
       );
   };

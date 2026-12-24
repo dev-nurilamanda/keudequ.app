@@ -92,12 +92,17 @@ test('produk: urut nama, stok hanya untuk barang', () => {
   assert.equal(b, 'Telkomsel 10rb;Digital;Pulsa;Telkomsel;;12000;10400;;;9;Ya');
 });
 
-test('periode: bulan ini, bulan lalu (melewati pergantian tahun), semua — mulai 04.00 hari usaha', () => {
+test('CSV memakai tanggal kejadian: jual 25 Des 01.19 (hari lama 24 Des) ditulis 25 Des', () => {
+  const [, r] = lines(salesCsv([sale({ clientCreatedAt: at(2026, 12, 25, 1, 19), day: '2026-12-24' })]));
+  assert.ok(r.startsWith('2026-12-25;01:19;'), r);
+});
+
+test('periode: bulan ini, bulan lalu (melewati pergantian tahun), semua', () => {
   const jan = new Date(2027, 0, 15, 12);
-  assert.deepEqual(periodRange('thisMonth', jan), { from: at(2027, 1, 1, 4) });
-  assert.deepEqual(periodRange('lastMonth', jan), { from: at(2026, 12, 1, 4), to: at(2027, 1, 1, 4) });
-  // 1 Jan 02.00 masih hari usaha 31 Des → "bulan ini" = Desember
-  assert.deepEqual(periodRange('thisMonth', new Date(2027, 0, 1, 2)), { from: at(2026, 12, 1, 4) });
+  assert.deepEqual(periodRange('thisMonth', jan), { from: at(2027, 1, 1, 0) });
+  // Desember 2026 masih dimulai dengan aturan lama (04.00) dan selesai 31 Des 23.59.
+  assert.deepEqual(periodRange('lastMonth', jan), { from: at(2026, 12, 1, 4), to: at(2027, 1, 1, 0) });
+  assert.deepEqual(periodRange('thisMonth', new Date(2027, 0, 1, 2)), { from: at(2027, 1, 1, 0) });
   assert.deepEqual(periodRange('all', jan), { from: 0 });
   assert.equal(periodSlug('lastMonth', jan), '2026-12');
   assert.equal(periodSlug('thisMonth', jan), '2027-01');

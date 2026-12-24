@@ -776,21 +776,23 @@ Draf: `docs/design/transfer-utang/draf.png` (nama & angka contoh).
 - Satu jurnal, tanpa Pindah saldo pura-pura. Admin tunai: jurnalnya sama dengan Dipotong, hanya layarnya yang menulis sesuai kejadian.
 - Transfer tidak punya pilihan ini.
 
-## KERJAKAN BERIKUTNYA: hitung laci tanpa batas jam, hari berganti 00.00 (temuan Nuril 25 Des, menunggu "kerjakan")
+## Build #85: hari berganti 00.00, hitung laci kapan saja, Laporan satu layar (Nuril 25 Des)
 **Masalah 1:** tanggal di KeudeQu tidak sinkron dengan riwayat aplikasi server, bank, dan e-wallet. Contoh: voucher terjual 25 Des 01.19, tercatat 24 Des.
-**Masalah 2, AKARNYA:** hitung laci dikejar jam 04.00. Batas 04.00 dibuat supaya laci sempat dihitung setelah tutup, dan batas itulah yang membuat tanggal tidak sinkron.
+**Masalah 2, AKARNYA:** hitung laci dikejar jam 04.00. Batas itu dibuat supaya laci sempat dihitung setelah tutup, dan batas itulah yang membuat tanggal tidak sinkron.
 
-**Solusi:**
-1. Hitung laci kapan saja, tanpa batas jam. Dicocokkan dengan catatan pada saat menghitung; selisihnya masuk tanggal menghitung.
-2. Hari berganti jam 00.00, sama dengan server, bank, dan e-wallet.
-3. Tanggal dan jam selalu tanggal asli di: detail transaksi, Pelunasan, kartu piutang, Riwayat, Pengeluaran, dan file ekspor CSV.
+**Dikerjakan:**
+1. Hari berganti 00.00 mulai **26 Des 2026** (`src/lib/day.ts`). Hari lama tetap 04.00-03.59 karena jurnal tidak bisa diubah; 25 Des hari peralihan (04.00-23.59).
+2. Hitung laci kapan saja, dicocokkan dengan catatan saat itu, selisihnya masuk tanggal menghitung. Hari lama tidak dihitung mundur.
+3. Salin jurnal selalu terbuka, tidak menunggu laci dihitung.
+4. Tanggal kejadian asli di detail transaksi, Pelunasan, kartu piutang, Riwayat, daftar Dompet dan Pengeluaran, dan CSV.
+5. Laporan satu layar: untung, total harta, enam kotak yang jumlahnya = total harta, rincian di lembar bawah, tanggal di kanan atas (docs/design/laporan/draf.png).
+6. Kepala hitam hanya di Penjualan. Keputusan Nuril: semua tab hitam = berlebihan dan mirip semua. Ikon warna-warni ditolak.
 
 **Contoh yang harus benar:**
-- Given voucher terjual 25 Des 01.19, When dilihat di Penjualan, Laporan, dan CSV, Then semuanya 25 Des 01.19.
-- Given catatan laci 571.500, When laci dihitung 25 Des 04.10 sebesar 571.500, Then selisih 0, tercatat 25 Des.
-- Given laci 24 Des belum dihitung, When hari berganti, Then tidak ada yang terkunci dan tidak ada yang harus dikejar.
+- Given voucher terjual 26 Des 00.30, When dilihat di Penjualan, Laporan, Salin jurnal, dan CSV, Then semuanya 26 Des.
+- Given transaksi lama 25 Des 01.19 (hari pembukuan 24 Des), When dibuka detailnya atau diekspor, Then tertulis 25 Des 01.19; untung hari 24 Des tidak berubah.
+- Given laci 26 Des belum dihitung, When dihitung 27 Des 01.30 kurang 5.000, Then selisih masuk 27 Des dan jurnal 26 Des tetap bisa disalin.
+- Given laci hari ini belum dihitung, When Laporan dibuka, Then angka laci dan Total harta disembunyikan sampai dihitung.
 
-**Urutan kerja:** draf, disetujui Nuril, baru dikerjakan.
-**Tanyakan saat membahas draf:** data sebelum perubahan dibiarkan atau disesuaikan; Salin jurnal boleh tanpa hitung laci (usul: boleh).
-**Konsekuensi:** jualan sebelum dan sesudah tengah malam masuk dua laporan.
-**Sementara di versi sekarang:** hitungan 24 Des tetap bisa disimpan lewat Laporan 24 Des setelah jam 04.00, asal laci hari sesudahnya belum dihitung.
+**Konsekuensi:** jualan sebelum dan sesudah tengah malam masuk dua laporan. Jurnal hari ini yang disalin sebelum 00.00 belum lengkap bila masih ada jualan sesudahnya.
+**Hilang dari Laporan:** daftar 30 hari beserta totalnya. Gantinya nanti laporan per periode (minggu/bulan), belum dikerjakan.

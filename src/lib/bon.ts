@@ -38,7 +38,7 @@ export function bonTrail(sale: Pick<Sale, 'id' | 'total' | 'clientCreatedAt' | '
 /** Satu pelunasan (atau pembatalannya, amount minus). `left` null = bonnya tidak ditemukan. */
 export type Settlement = { id: string; at: number; saleId: string; name: string; item: string; amount: number; left: number | null; walletIds: string[]; pending: boolean };
 
-/** Pelunasan satu hari usaha, untuk tab Penjualan. Bukan penjualan: tidak ikut pendapatan, untung, dan jumlah transaksi. */
+/** Pelunasan satu hari, untuk tab Penjualan. Bukan penjualan: tidak ikut pendapatan, untung, dan jumlah transaksi. */
 export function settlementsOn(day: string, sales: Sale[], journals: Journal[]): Settlement[] {
   return journals
     .filter((j) => j.day === day && isSettlement(j) && j.ref)
@@ -102,7 +102,7 @@ export function splitPayment(bons: Bon[], amount: number): { bon: Bon; pay: numb
 }
 
 /**
- * Total piutang pada `to` (akhir hari usaha): sisa sekarang dikurangi semua perubahan sesudahnya, seperti saldo dompet.
+ * Total piutang pada `to` (akhir hari): sisa sekarang dikurangi semua perubahan sesudahnya, seperti saldo dompet.
  * Tanpa ini, bon yang dilunasi besok ikut mengubah Laporan hari ini. `journals` harus memuat semua jurnal sejak `to`.
  */
 export function receivableAt(bons: Bon[], journals: Journal[], to: number): number {
