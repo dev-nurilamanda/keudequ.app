@@ -757,3 +757,9 @@ Draf: `docs/design/transfer-utang/draf.png` (nama & angka contoh).
 - Daftar transaksi dulu hanya dapat sekitar 47% tinggi layar. Kini kartu untung ikut naik, baris "Transaksi" menempel di bawah judul.
 - Judul, tanggal, Pelunasan, Catat transaksi, dan navbar tetap diam.
 - **Ditunda (hanya kenyamanan):** tanda "Lunas" hijau menggantikan "Utang" di daftar bila bonnya sudah lunas. Kerjakan bila Nuril sering memencet kartu hanya untuk mengecek.
+
+## Produk lebih lega, Lainnya lebih bersih (temuan Nuril 25 Des, dibangun, menunggu uji di HP Nuril)
+- Produk: "Tambah produk" jadi tombol + di kepala halaman; kategori ikut tergulir, kolom cari diam.
+- Lainnya: baris menu tanpa nilai di kanan; ikon awan hanya muncul saat ada data belum terkirim / offline.
+- Penjualan: garis samar 1 piksel di bawah baris "Transaksi" (sejak #81) dihilangkan.
+- **Keputusan:** tidak ada tarik-untuk-refresh. Data sudah langsung diperbarui, dan nama/harga di penjualan lama sengaja tetap seperti saat dijual.

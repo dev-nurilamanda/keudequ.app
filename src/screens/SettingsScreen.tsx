@@ -12,15 +12,11 @@ import { SettingsRow } from '../components/SettingsRow';
 import { SyncBadge } from '../components/SyncBadge';
 import type { Business } from '../lib/business';
 import { signOut } from '../lib/firebase';
-import { formatNumber, formatRupiah } from '../lib/format';
 import { accountTitle } from '../lib/profile';
 import { RESET_OPTIONS, resetPlan, resetSummary, type ResetMode } from '../lib/reset';
 import { fetchResetData, runReset } from '../lib/resetStore';
-import { summarize, type Sale } from '../lib/ledger';
-import { dayKey } from '../lib/day';
-import { netAdjustments } from '../lib/recap';
+import type { Sale } from '../lib/ledger';
 import type { Journal, Wallet } from '../lib/wallets';
-import { displayVersion } from '../lib/buildInfo';
 import { BUILD } from '../lib/currentBuild';
 import type { SyncStatus } from '../lib/sync';
 import { useTabActive } from '../navigation/tabActive';
@@ -58,6 +54,7 @@ const SYNC_SUB: Record<SyncStatus['state'], string> = {
 };
 
 /**
+ * Baris menu bersih, tanpa nilai di kanan (Nuril 25 Des): angkanya terpotong dan sudah ada di halamannya.
  * Tab "Lainnya" (dulu Pengaturan): akun paling atas (judul bagian = nama pemilik), lalu Catatan usaha
  * (Laporan), Pengaturan, Data. Akun, Laporan & Data dibuka sebagai halaman sendiri; Pengeluaran jadi tab (Nuril 21 Des).
  */
@@ -65,9 +62,7 @@ export function SettingsScreen({ user, business, sync, todaySales, wallets, cost
   const [open, setOpen] = useState<'export' | 'tariff' | 'discount' | null>(null);
   const [page, setPage] = useState<'account' | 'reports' | 'history' | 'data' | 'about' | null>(null);
   const isOwner = business.members[user.uid] === 'owner';
-  const t = business.adminTariff;
   const pending = sync.state === 'pending';
-  const profit = todaySales && costs.journals ? summarize(todaySales).profit + (netAdjustments(costs.journals).get(dayKey()) ?? 0) : null;
   const title = isOwner ? accountTitle(business.ownerProfile, user.displayName) : (user.displayName ?? 'Akun');
 
   const tabActive = useTabActive();
@@ -155,12 +150,7 @@ export function SettingsScreen({ user, business, sync, todaySales, wallets, cost
 
         <Text style={[type.section, styles.sectionTitle]}>Catatan usaha</Text>
         <Card>
-          <SettingsRow
-            icon="bar-chart-outline"
-            title="Laporan"
-            value={profit === null ? '' : `Bersih hari ini · ${formatRupiah(profit)}`}
-            onPress={() => setPage('reports')}
-          />
+          <SettingsRow icon="bar-chart-outline" title="Laporan" onPress={() => setPage('reports')} />
           <Divider />
           <SettingsRow icon="time-outline" title="Riwayat" onPress={() => setPage('history')} />
         </Card>
@@ -169,19 +159,9 @@ export function SettingsScreen({ user, business, sync, todaySales, wallets, cost
           <>
             <Text style={[type.section, styles.sectionTitle]}>Pengaturan</Text>
             <Card>
-              <SettingsRow
-                icon="swap-vertical-outline"
-                title="Tarif admin transfer"
-                value={`${formatNumber(t.mid)} · ${formatNumber(t.high)}`}
-                onPress={() => setOpen('tariff')}
-              />
+              <SettingsRow icon="swap-vertical-outline" title="Tarif admin transfer" onPress={() => setOpen('tariff')} />
               <Divider />
-              <SettingsRow
-                icon="pricetag-outline"
-                title="Diskon"
-                value={business.discounts.length ? `${business.discounts.length} pilihan` : 'Belum ada'}
-                onPress={() => setOpen('discount')}
-              />
+              <SettingsRow icon="pricetag-outline" title="Diskon" onPress={() => setOpen('discount')} />
             </Card>
           </>
         ) : null}
@@ -191,16 +171,16 @@ export function SettingsScreen({ user, business, sync, todaySales, wallets, cost
           <SettingsRow
             icon="cloud-outline"
             title={SYNC_TEXT[sync.state]}
-            right={<SyncBadge status={sync} compact />}
+            right={<SyncBadge status={sync} compact quiet />}
             onPress={() => setPage('data')}
           />
           <Divider />
-          <SettingsRow icon="download-outline" title="Ekspor data" value="CSV" onPress={() => setOpen('export')} />
+          <SettingsRow icon="download-outline" title="Ekspor data" onPress={() => setOpen('export')} />
         </Card>
 
         <Text style={[type.section, styles.sectionTitle]}>Aplikasi</Text>
         <Card>
-          <SettingsRow icon="information-circle-outline" title="Tentang aplikasi" value={`v${displayVersion(BUILD)}`} onPress={() => setPage('about')} />
+          <SettingsRow icon="information-circle-outline" title="Tentang aplikasi" onPress={() => setPage('about')} />
         </Card>
       </ScrollView>
 

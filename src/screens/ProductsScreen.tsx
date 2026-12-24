@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react';
 import { ActivityIndicator, SectionList, StyleSheet, Text, View } from 'react-native';
 import { ChipRow } from '../components/Chip';
 import { EmptyProducts } from '../components/EmptyProducts';
-import { PillButton } from '../components/PillButton';
 import { ProductCard } from '../components/ProductCard';
+import { RoundButton } from '../components/RoundButton';
 import { Screen } from '../components/Screen';
 import { SearchField } from '../components/SearchField';
 import { DEFAULT_CATEGORIES, groupProducts } from '../lib/categories';
@@ -34,7 +34,14 @@ export function ProductsScreen({ bizId, products, error, walletNames = [] }: Pro
   return (
     <Screen
       title="Produk"
-      aside={products && list.length ? <Text style={font(500, 14, colors.muted)}>{selling} dijual</Text> : null}
+      aside={
+        products && list.length ? (
+          <>
+            <Text style={font(500, 14, colors.muted)}>{selling} dijual</Text>
+            <RoundButton name="add" label="Tambah produk" onPress={() => open(null)} />
+          </>
+        ) : null
+      }
     >
       {error ? (
         <Text style={[font(600, 14, colors.loss), styles.pad]}>Gagal memuat produk: {error}</Text>
@@ -44,9 +51,8 @@ export function ProductsScreen({ bizId, products, error, walletNames = [] }: Pro
         <EmptyProducts onAdd={() => open(null)} />
       ) : (
         <>
-          <SearchField value={q} onChangeText={setQ} placeholder="Cari nama atau provider" />
-          <View style={styles.chips}>
-            <ChipRow items={cats} value={category} onChange={setCategory} />
+          <View style={styles.search}>
+            <SearchField value={q} onChangeText={setQ} placeholder="Cari nama atau provider" />
           </View>
           <SectionList
             sections={sections}
@@ -54,6 +60,12 @@ export function ProductsScreen({ bizId, products, error, walletNames = [] }: Pro
             contentContainerStyle={styles.list}
             keyboardShouldPersistTaps="handled"
             stickySectionHeadersEnabled={false}
+            // Kategori ikut naik saat digulir; hanya kolom cari yang diam (Nuril 25 Des).
+            ListHeaderComponent={
+              <View style={styles.chips}>
+                <ChipRow items={cats} value={category} onChange={setCategory} />
+              </View>
+            }
             ListEmptyComponent={<Text style={[type.caption, styles.center]}>Tidak ada produk yang cocok.</Text>}
             renderSectionHeader={({ section }) => (
               <Text style={[type.section, styles.sectionTitle, section.inactive && { color: colors.muted }]}>
@@ -72,9 +84,6 @@ export function ProductsScreen({ bizId, products, error, walletNames = [] }: Pro
               </View>
             )}
           />
-          <View style={styles.footer}>
-            <PillButton title="Tambah produk" onPress={() => open(null)} />
-          </View>
         </>
       )}
       <ProductFormModal
@@ -91,12 +100,12 @@ export function ProductsScreen({ bizId, products, error, walletNames = [] }: Pro
 
 const styles = StyleSheet.create({
   pad: { padding: 16 },
-  chips: { paddingVertical: 12 },
+  search: { paddingBottom: 8 },
+  chips: { marginHorizontal: -16, paddingTop: 4 },
   list: { paddingHorizontal: 16, paddingBottom: 16 },
   sectionTitle: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 8 },
   clip: { overflow: 'hidden' },
   top: { borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card },
   bottom: { borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card },
   center: { textAlign: 'center', marginTop: 24 },
-  footer: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 12 },
 });

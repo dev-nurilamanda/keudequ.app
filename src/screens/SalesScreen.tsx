@@ -88,9 +88,11 @@ export function SalesScreen({ day, today, onChangeDay, sales, settled, walletNam
     </View>
   );
 
-  // Berhenti di bawah judul halaman saat daftar digulir. Latar abu di belakang sudutnya menutup kartu yang lewat.
+  // Berhenti di bawah judul halaman saat daftar digulir. Latar abu hanya setinggi sudutnya:
+  // menutup kartu yang lewat, tanpa garis samar di tepi dan di bawah baris ini.
   const head = (
-    <View style={styles.corner}>
+    <View style={styles.sheetTop}>
+      <View style={styles.corner} />
       <View style={[styles.panelHead, scrolled && styles.panelHeadLine]}>
         <View style={styles.panelTitleRow}>
           <Text style={font(700, 16)}>Transaksi</Text>
@@ -241,7 +243,8 @@ const styles = StyleSheet.create({
   heroTop: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
   tight: { letterSpacing: -0.5, flexShrink: 1 },
   heroGrid: { flexDirection: 'row', gap: 12 },
-  corner: { backgroundColor: colors.background },
+  sheetTop: { backgroundColor: colors.card },
+  corner: { position: 'absolute', top: 0, left: 0, right: 0, height: 36, backgroundColor: colors.background },
   panelHead: { backgroundColor: colors.card, borderTopLeftRadius: 36, borderTopRightRadius: 36, paddingTop: 20, paddingHorizontal: 22, paddingBottom: 12, gap: 8, borderBottomWidth: 1, borderBottomColor: 'transparent' },
   panelHeadLine: { borderBottomColor: 'rgba(16,20,24,0.10)' },
   panelTitleRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
