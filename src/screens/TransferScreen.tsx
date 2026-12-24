@@ -2,12 +2,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Card, Divider } from '../components/Card';
+import { DownPayment } from '../components/DownPayment';
 import { FormRow, MoneyInput } from '../components/FormRow';
 import { PillButton } from '../components/PillButton';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { Select } from '../components/Select';
 import { Sheet } from '../components/Sheet';
 import { WalletSelect } from '../components/WalletSelect';
+import { downError } from '../lib/bon';
 import { discountOf, discountOptions, fromKey } from '../lib/discount';
 import { formatNumber, formatRupiah } from '../lib/format';
 import { lastPairFee, recordTransfer } from '../lib/sales';
@@ -78,6 +80,8 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
   const [note, setNote] = useState('');
   const [pay, setPay] = useState<Pay>('cash');
   const [debtor, setDebtor] = useState('');
+  const [down, setDown] = useState('');
+  const [downTo, setDownTo] = useState(CASH_WALLET);
   const [discKey, setDiscKey] = useState('none');
   const [picking, setPicking] = useState(false);
   // Diubah tangan = jangan ditimpa angka otomatis.
@@ -103,6 +107,8 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
     setNote('');
     setPay('cash');
     setDebtor('');
+    setDown('');
+    setDownTo(CASH_WALLET);
     setDiscKey('none');
     setPicking(false);
     adminTouched.current = false;
@@ -153,15 +159,17 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
   const money = trxMoney(input);
   const short = shortage(input, wallet, cash);
   const transfer = kind === 'transfer';
+  const downNum = owed ? num(down) : 0;
+  const downWallet = wallets?.find((w) => w.id === downTo);
 
   const save = () => {
-    const err = validateTrx(input, platform);
+    const err = validateTrx(input, platform) ?? downError(money.customerPays, downNum, downWallet?.id);
     if (err || !platform || !wallets) return Alert.alert('Periksa lagi', err ?? 'Dompet belum dimuat.');
     try {
-      const res = recordTransfer({ ...input, businessId: bizId, cashierUid: uid, platform, pair, note, wallets });
+      const res = recordTransfer({ ...input, businessId: bizId, cashierUid: uid, platform, pair, note, wallets, ...(downNum && downWallet ? { down: { amount: downNum, wallet: downWallet } } : {}) });
       res.synced.catch((e: Error) => Alert.alert('Server menolak transaksi', e.message));
       rememberWallet(kind, input.walletId);
-      onSaved(`${res.title} tercatat · ${owed ? `bon ${debtor.trim()} ${formatRupiah(money.customerPays)}` : `untung ${formatRupiah(money.profit)}`}`);
+      onSaved(`${res.title} tercatat · ${owed ? `bon ${debtor.trim()} ${downNum ? 'sisa ' : ''}${formatRupiah(money.customerPays - downNum)}` : `untung ${formatRupiah(money.profit)}`}`);
     } catch (e) {
       Alert.alert('Gagal mencatat', (e as Error).message);
     }
@@ -270,13 +278,16 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
                 style={[font(500, 15), styles.note]}
               />
             ) : null}
+            {owed && wallets ? (
+              <DownPayment owed={money.customerPays} value={down} onChange={setDown} walletId={downTo} onWallet={setDownTo} wallets={wallets} />
+            ) : null}
           </>
         ) : null}
 
         <TextInput
           value={note}
           onChangeText={setNote}
-          placeholder={transfer ? 'Nama penerima (opsional)' : 'Catatan (opsional)'}
+          placeholder={owed ? 'Penerima, janji bayar (opsional)' : transfer ? 'Nama penerima (opsional)' : 'Catatan (opsional)'}
           placeholderTextColor={colors.muted}
           maxLength={200}
           style={[font(500, 15), styles.note]}
@@ -295,12 +306,13 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
           <Card style={styles.summary}>
             <Text style={font(500, 12.5, colors.muted)}>
               {transfer
-                ? `${owed ? 'Belum dibayar' : 'Bayar tunai'} ${formatNumber(money.customerPays)} · kamu kirim ${formatNumber(money.customerGets)}`
+                ? `${owed ? 'Belum dibayar' : 'Bayar tunai'} ${formatNumber(money.customerPays - downNum)} · kamu kirim ${formatNumber(money.customerGets)}`
                 : `Pelanggan kirim ${formatNumber(money.customerPays)} · terima tunai ${formatNumber(money.customerGets)}`}
             </Text>
             {(transfer
               ? [
-                  [owed ? `Bon ${debtor.trim()}`.trim() : cash.name, money.cash],
+                  [owed ? `Bon ${debtor.trim()}`.trim() : cash.name, money.cash - downNum],
+                  ...(downNum && downWallet ? [[downWallet.name, downNum] as [string, number]] : []),
                   [wallet.name, money.wallet],
                 ]
               : [
@@ -308,7 +320,7 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
                   [cash.name, money.cash],
                 ]
             ).map(([name, v]) => (
-              <View key={String(name)} style={styles.deltaRow}>
+              <View key={`${name}${v}`} style={styles.deltaRow}>
                 <Text style={font(500, 14)}>{name}</Text>
                 <Text style={font(700, 14, Number(v) >= 0 ? colors.profit : colors.loss)}>{signed(Number(v))}</Text>
               </View>

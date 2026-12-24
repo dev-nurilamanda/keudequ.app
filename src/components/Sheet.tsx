@@ -33,14 +33,15 @@ export function Sheet(props: Props) {
     >
       <SafeAreaProvider>
         <InfoHost>
-          <SheetBody {...props} />
+          <PageBody {...props} />
         </InfoHost>
       </SafeAreaProvider>
     </Modal>
   );
 }
 
-function SheetBody({ title, onClose, children, footer, overlay }: Props) {
+/** Isi halaman penuh: ‹ judul, isi, tombol tetap di bawah. Dipakai di dalam Modal (Sheet) atau langsung di layar (Pembayaran). */
+export function PageBody({ title, onClose, children, footer, overlay }: Omit<Props, 'visible'>) {
   const insets = useSafeAreaInsets();
   const kb = useKeyboardOpen();
   // Keyboard terbuka: keyboard sudah menutupi area navigasi, jadi inset bawah tidak dipakai (tanpa celah).

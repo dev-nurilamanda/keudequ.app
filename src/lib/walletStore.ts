@@ -287,14 +287,19 @@ export function moveBalance(bizId: string, uid: string, from: Wallet, to: Wallet
   return batch.commit();
 }
 
+type SettlePart = { saleId: string; amount: number; note: string };
+
+/** Satu pelunasan di dalam batch yang sudah ada (Pelunasan, dan "Dibayar sekarang" saat bon dibuat). */
+export function addSettlement(batch: Batch, bizId: string, uid: string, wallet: Pick<Wallet, 'id' | 'name'>, p: SettlePart, at: number) {
+  addJournal(batch, bizId, uid, { kind: 'move', note: p.note, lines: settleLines(wallet.id, p.amount), ref: p.saleId, meta: { act: 'settle', to: wallet.name }, at });
+}
+
 /** Terima pelunasan (boleh sebagian): Dompet (D) / Piutang (K). Bukan pendapatan. Satu jurnal per bon, semuanya satu batch. */
-export function settleBons(bizId: string, uid: string, wallet: Pick<Wallet, 'id' | 'name'>, parts: { saleId: string; amount: number; note: string }[]) {
+export function settleBons(bizId: string, uid: string, wallet: Pick<Wallet, 'id' | 'name'>, parts: SettlePart[]) {
   const batch = writeBatch(getFirestore());
   const now = Date.now();
-  parts.forEach((p, i) =>
-    // +i ms: urutan di Riwayat sama dengan urutan bon yang dipotong.
-    addJournal(batch, bizId, uid, { kind: 'move', note: p.note, lines: settleLines(wallet.id, p.amount), ref: p.saleId, meta: { act: 'settle', to: wallet.name }, at: now + i }),
-  );
+  // +i ms: urutan di Riwayat sama dengan urutan bon yang dipotong.
+  parts.forEach((p, i) => addSettlement(batch, bizId, uid, wallet, p, now + i));
   return batch.commit();
 }
 

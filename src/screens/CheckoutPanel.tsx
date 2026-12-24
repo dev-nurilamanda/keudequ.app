@@ -1,21 +1,25 @@
-import { useState, type Dispatch, type SetStateAction } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { SheetPanel } from '../components/BottomSheet';
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { Animated, BackHandler, Easing, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Card, Divider } from '../components/Card';
 import { Chip } from '../components/Chip';
+import { DownPayment } from '../components/DownPayment';
 import { FormRow, MoneyInput } from '../components/FormRow';
 import { PillButton } from '../components/PillButton';
 import { Select } from '../components/Select';
 import { SegmentedControl } from '../components/SegmentedControl';
+import { PageBody } from '../components/Sheet';
 import { TextField } from '../components/TextField';
-import { cartCount, cartProfit, cartTotal, changeDue, quickCash, type Cart } from '../lib/cart';
+import { downError } from '../lib/bon';
+import { cartProfit, cartTotal, changeDue, quickCash, type Cart } from '../lib/cart';
 import { discountOf, discountOptions, fromKey } from '../lib/discount';
 import { formatNumber, formatRupiah } from '../lib/format';
 import { validatePayment, type Payment, type PaymentAccount } from '../lib/ledger';
+import type { Down } from '../lib/sales';
+import { CASH_WALLET, type Wallet } from '../lib/wallets';
 import { colors, font } from '../theme';
 
-export type CheckoutDraft = { method: Method; accountId?: string; paid: string; debtor: string; note: string; discKey: string };
-export const EMPTY_CHECKOUT: CheckoutDraft = { method: 'cash', paid: '', debtor: '', note: '', discKey: 'none' };
+export type CheckoutDraft = { method: Method; accountId?: string; paid: string; debtor: string; down: string; downTo: string; note: string; discKey: string };
+export const EMPTY_CHECKOUT: CheckoutDraft = { method: 'cash', paid: '', debtor: '', down: '', downTo: CASH_WALLET, note: '', discKey: 'none' };
 
 type Props = {
   cart: Cart;
@@ -23,12 +27,12 @@ type Props = {
   draft: CheckoutDraft;
   onDraft: Dispatch<SetStateAction<CheckoutDraft>>;
   accounts: PaymentAccount[];
-  /** Saldo akun (bila akun = dompet), untuk keterangan di dropdown. */
-  balanceOf?: (id: string) => number | undefined;
+  /** Untuk saldo di dropdown dan "Dibayar sekarang"; null = belum dimuat. */
+  wallets: Wallet[] | null;
   /** Daftar diskon siap pakai dari Pengaturan; kosong = baris Diskon disembunyikan. */
   discounts: number[];
   onEditLine: (productId: string) => void;
-  onSave: (p: { payment: Payment; paid: number; note: string; discount: number }) => void;
+  onSave: (p: { payment: Payment; paid: number; note: string; discount: number; down?: Down }) => void;
   onClose: () => void;
 };
 
@@ -42,12 +46,29 @@ const METHODS: { value: Method; label: string }[] = [
 /**
  * Pembayaran (desain Nuril 20 Des): Tunai | Non-tunai | Utang; Non-tunai → dropdown "Masuk ke"
  * (nama akun selalu utuh, tidak terpotong). Lalu catatan, diskon, dan untung yang tidak dominan.
+ * Satu layar penuh (Nuril 25 Des), langsung di layar, bukan Modal: dua Modal berurutan sering gagal muncul di Android.
  */
-export function CheckoutPanel({ cart, draft, onDraft, accounts, balanceOf, discounts, onEditLine, onSave, onClose }: Props) {
-  const { method, paid, debtor, note, discKey } = draft;
+export function CheckoutPanel({ cart, draft, onDraft, accounts, wallets, discounts, onEditLine, onSave, onClose }: Props) {
+  const { method, paid, debtor, down, downTo, note, discKey } = draft;
   const accountId = draft.accountId ?? (accounts.length === 1 ? accounts[0].id : undefined);
   const set = <K extends keyof CheckoutDraft>(k: K) => (v: CheckoutDraft[K]) => onDraft((d) => ({ ...d, [k]: v }));
   const [tried, setTried] = useState(false);
+
+  // Naik dari bawah, seperti halaman Transfer.
+  const { height } = useWindowDimensions();
+  const y = useRef(new Animated.Value(height)).current;
+  useEffect(() => {
+    Animated.timing(y, { toValue: 0, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, [y]);
+
+  // Tombol kembali HP: ke daftar produk, isian tetap tersimpan.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      onClose();
+      return true;
+    });
+    return () => sub.remove();
+  }, [onClose]);
 
   const gross = cartTotal(cart);
   const discount = discountOf(fromKey(discKey), gross);
@@ -55,6 +76,9 @@ export function CheckoutPanel({ cart, draft, onDraft, accounts, balanceOf, disco
   const profit = cartProfit(cart) - discount;
   const paidNum = Number(paid || 0);
   const change = paidNum ? changeDue(total, paidNum) : null;
+
+  const downNum = wallets ? Number(down || 0) : 0;
+  const downWallet = wallets?.find((w) => w.id === downTo);
 
   const account = accounts.find((a) => a.id === accountId);
   const payment: Payment | null =
@@ -66,29 +90,39 @@ export function CheckoutPanel({ cart, draft, onDraft, accounts, balanceOf, disco
           ? { kind: 'account', account }
           : null;
 
+  // Pesannya sudah tampil di kartu "Dibayar sekarang", jadi tidak diulang di atas tombol.
+  const downErr = method === 'debt' ? downError(total, downNum, downWallet?.id) : null;
   const err =
     (method === 'account' && !account ? (accounts.length ? 'Pilih akun tempat uang masuk.' : 'Belum ada akun non-tunai. Tambahkan di tab Dompet.') : null) ??
     validatePayment(payment) ??
+    downErr ??
     (method === 'cash' && paidNum > 0 && paidNum < total ? 'Uang diterima kurang dari total.' : null);
 
   const save = () => {
     setTried(true);
     if (err || !payment) return;
-    onSave({ payment, paid: method === 'cash' ? paidNum : 0, note, discount });
+    onSave({
+      payment,
+      paid: method === 'cash' ? paidNum : 0,
+      note,
+      discount,
+      ...(method === 'debt' && downNum && downWallet ? { down: { amount: downNum, wallet: downWallet } } : {}),
+    });
   };
 
   return (
-    <SheetPanel
+    <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateY: y }] }]}>
+    <PageBody
       title="Pembayaran"
-      subtitle={`${cartCount(cart)} barang`}
       onClose={onClose}
       footer={
         <>
-          {tried && err ? <Text style={[font(600, 13, colors.loss), styles.center]}>{err}</Text> : null}
+          {tried && err && err !== downErr ? <Text style={[font(600, 13, colors.loss), styles.center]}>{err}</Text> : null}
           <PillButton title={`Simpan ${formatRupiah(total)}`} onPress={save} />
         </>
       }
     >
+      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
       <Card>
         {cart.map((l, i) => (
           <View key={l.productId}>
@@ -122,7 +156,7 @@ export function CheckoutPanel({ cart, draft, onDraft, accounts, balanceOf, disco
             label="Masuk ke"
             placeholder="Pilih akun"
             options={accounts.map((a) => {
-              const b = balanceOf?.(a.id);
+              const b = wallets?.find((w) => w.id === a.id)?.balance;
               return { value: a.id, title: a.name, sub: b === undefined ? undefined : `saldo ${formatNumber(b)}` };
             })}
             value={accountId}
@@ -165,8 +199,11 @@ export function CheckoutPanel({ cart, draft, onDraft, accounts, balanceOf, disco
           autoCapitalize="words"
         />
       ) : null}
+      {method === 'debt' && wallets ? (
+        <DownPayment owed={total} value={down} onChange={set('down')} walletId={downTo} onWallet={set('downTo')} wallets={wallets} />
+      ) : null}
 
-      <TextField label="Catatan" placeholder="Opsional" value={note} onChangeText={set('note')} maxLength={200} />
+      <TextField label="Catatan" placeholder={method === 'debt' ? 'mis. Janji 27 Des' : 'Opsional'} value={note} onChangeText={set('note')} maxLength={200} />
 
       {discounts.length ? (
         <Card>
@@ -183,11 +220,14 @@ export function CheckoutPanel({ cart, draft, onDraft, accounts, balanceOf, disco
         <Text style={font(500, 13.5, colors.muted)}>{profit < 0 ? 'Rugi' : 'Untung'}</Text>
         <Text style={font(700, 15, profit < 0 ? colors.loss : colors.profit)}>{formatRupiah(Math.abs(profit))}</Text>
       </View>
-    </SheetPanel>
+      </ScrollView>
+    </PageBody>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
+  body: { paddingHorizontal: 16, paddingBottom: 24, gap: 12 },
   flex: { flex: 1, gap: 2 },
   center: { textAlign: 'center' },
   line: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },

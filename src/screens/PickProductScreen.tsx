@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { isSource, uncutSources, type Wallet } from '../lib/wallets';
 import { Alert, BackHandler, Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,7 +14,7 @@ import { cartCount, cartTotal, newProductLine, type Cart, type CartAction, type 
 import { formatRupiah } from '../lib/format';
 import type { Payment, PaymentAccount } from '../lib/ledger';
 import type { Product } from '../lib/products';
-import { recordSale } from '../lib/sales';
+import { recordSale, type Down } from '../lib/sales';
 import { DEFAULT_CATEGORIES } from '../lib/categories';
 import { pickSections, usedCategories } from '../lib/search';
 import type { AdminTariff, TrxKind } from '../lib/transfer';
@@ -43,13 +43,14 @@ type Props = {
 
 type SheetState = { kind: 'item'; productId: string } | { kind: 'checkout' } | null;
 
-/** "Catat transaksi" (dulu "Pilih produk"): Transfer/Tarik tunai, cari, paling sering laku, lalu isi jumlah/modal/harga di lembar bawah. */
+/** "Catat transaksi" (dulu "Pilih produk"): Transfer/Tarik tunai, cari, paling sering laku, lalu isi jumlah/modal/harga di lembar bawah; Pembayaran satu layar penuh. */
 export function PickProductScreen(props: Props) {
   const { bizId, uid, products, accounts, wallets, tariff, discounts, cart, dispatch, onBack, onSaved } = props;
   const insets = useSafeAreaInsets();
   const [q, setQ] = useState('');
   const [category, setCategory] = useState<string | null>(null);
   const [sheet, setSheet] = useState<SheetState>(null);
+  const closeSheet = useCallback(() => setSheet(null), []);
   const [draft, setDraft] = useState<CheckoutDraft>(EMPTY_CHECKOUT);
   // Totalnya berubah → uang diterima diisi ulang supaya kembaliannya tidak salah; isian lain tetap.
   const upsert = (line: CartLine) => {
@@ -82,7 +83,7 @@ export function PickProductScreen(props: Props) {
   const sheetProduct = sheet?.kind === 'item' ? byId(sheet.productId) : undefined;
   const total = cartTotal(cart);
 
-  type PayInput = { payment: Payment; paid: number; note: string; discount: number };
+  type PayInput = { payment: Payment; paid: number; note: string; discount: number; down?: Down };
   // Modal digital wajib memotong dompet server; kalau tidak bisa, kasir diberi tahu dulu (tidak diblokir: pelanggan menunggu).
   const save = (cartNow: Cart, input: PayInput) => {
     const uncut = wallets ? uncutSources(cartNow, wallets) : [];
@@ -102,7 +103,7 @@ export function PickProductScreen(props: Props) {
     );
   };
 
-  const record = (cartNow: Cart, { payment, paid, note, discount }: PayInput) => {
+  const record = (cartNow: Cart, { payment, paid, note, discount, down }: PayInput) => {
     const res = recordSale({
       businessId: bizId,
       cashierUid: uid,
@@ -111,6 +112,7 @@ export function PickProductScreen(props: Props) {
       paid,
       note,
       discount,
+      down,
       stockOf: (id) => byId(id)?.stock,
       productExists: (id) => !!byId(id),
       wallets,
@@ -121,7 +123,9 @@ export function PickProductScreen(props: Props) {
     setDraft(EMPTY_CHECKOUT);
     const minus = res.negativeStock.map((id) => byId(id)?.name).filter(Boolean);
     onSaved(
-      `${formatRupiah(res.total)} tercatat` + (minus.length ? ` · stok ${minus.join(', ')} jadi minus` : ''),
+      `${formatRupiah(res.total)} tercatat` +
+        (down && payment.kind === 'debt' ? ` · ${payment.debtor.trim()} sisa ${formatRupiah(res.total - down.amount)}` : '') +
+        (minus.length ? ` · stok ${minus.join(', ')} jadi minus` : ''),
     );
   };
 
@@ -229,7 +233,7 @@ export function PickProductScreen(props: Props) {
         onClose={() => setAdding(null)}
       />
 
-      <SheetModal visible={sheet !== null} onClose={() => setSheet(null)}>
+      <SheetModal visible={sheet?.kind === 'item'} onClose={closeSheet}>
         {sheet?.kind === 'item' && sheetProduct ? (
           <ItemPanel
             key={sheetProduct.id}
@@ -251,20 +255,22 @@ export function PickProductScreen(props: Props) {
               setSheet(cart.length > 1 ? { kind: 'checkout' } : null);
             }}
           />
-        ) : sheet?.kind === 'checkout' && cart.length ? (
-          <CheckoutPanel
-            cart={cart}
-            draft={draft}
-            onDraft={setDraft}
-            accounts={accounts}
-            balanceOf={(id) => wallets?.find((w) => w.id === id)?.balance}
-            discounts={discounts}
-            onClose={() => setSheet(null)}
-            onEditLine={(productId) => (byId(productId) ? setSheet({ kind: 'item', productId }) : undefined)}
-            onSave={(p) => save(cart, p)}
-          />
         ) : null}
       </SheetModal>
+
+      {sheet?.kind === 'checkout' && cart.length ? (
+        <CheckoutPanel
+          cart={cart}
+          draft={draft}
+          onDraft={setDraft}
+          accounts={accounts}
+          wallets={wallets}
+          discounts={discounts}
+          onClose={closeSheet}
+          onEditLine={(productId) => (byId(productId) ? setSheet({ kind: 'item', productId }) : undefined)}
+          onSave={(p) => save(cart, p)}
+        />
+      ) : null}
     </View>
   );
 }

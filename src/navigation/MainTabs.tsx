@@ -6,7 +6,8 @@ import { TabBar } from '../components/TabBar';
 import type { Business } from '../lib/business';
 import { cartCount, cartReducer } from '../lib/cart';
 import type { PaymentAccount, Sale } from '../lib/ledger';
-import { settlementsOn } from '../lib/bon';
+import { openBons, settlementsOn } from '../lib/bon';
+import { useBonReminder } from '../lib/reminder';
 import { useProducts } from '../lib/products';
 import { dayKey, useDaySales, useDebtSales } from '../lib/sales';
 import { useSyncStatus } from '../lib/sync';
@@ -89,6 +90,7 @@ export function MainTabs({ user, business }: { user: User; business: Business })
   const debts = useDebtSales(business.id);
   const settlements = useSettlements(business.id);
   const settled = settlementsOn(day, debts.sales ?? [], debts.sales ? (settlements.journals ?? []) : []);
+  useBonReminder(debts.sales && settlements.journals ? openBons(debts.sales, settlements.journals).length > 0 : null, () => setSettling(true));
   const sync = useSyncStatus(business.id, today);
   const { wallets, empty: noWallets, uncoded, error: walletError } = useWallets(business.id);
   const isOwner = business.members[user.uid] === 'owner';

@@ -17,7 +17,7 @@ import { cartProfit, cartTotal, type Cart } from './cart';
 import { methodKey, saleTitle, type Payment, type PaymentMethod, type Sale, type SaleItem, type SaleTrx } from './ledger';
 import { isOwed, trxLines, trxMoney, trxTitle, type Platform, type TrxInput } from './transfer';
 import { findPlatform } from './platforms';
-import { addJournal } from './walletStore';
+import { addJournal, addSettlement } from './walletStore';
 import { CASH_WALLET, reverseLines, saleLines, type Wallet } from './wallets';
 import { dayKey, dayRange } from './day';
 
@@ -33,6 +33,9 @@ export type { Payment, PaymentMethod, Sale, SaleItem } from './ledger';
 
 export { dayKey, fromDayKey, shiftDay, startOfDay } from './day';
 
+/** Bayar sebagian saat bon dibuat: pelunasan pertama, disimpan di batch yang sama dengan penjualannya. */
+export type Down = { amount: number; wallet: Pick<Wallet, 'id' | 'name'> };
+
 export type RecordSaleInput = {
   businessId: string;
   cashierUid: string;
@@ -43,6 +46,8 @@ export type RecordSaleInput = {
   note: string;
   /** Diskon (rupiah) dari daftar siap pakai; 0 = tanpa diskon. Dibatasi ≤ total. */
   discount?: number;
+  /** Hanya untuk utang. */
+  down?: Down;
   /** Stok lokal saat ini, untuk menandai stok minus (ADR-004). */
   stockOf: (productId: string) => number | undefined;
   /** Produk yang dihapus tidak boleh di-update: satu update gagal = seluruh batch gagal. */
@@ -119,6 +124,10 @@ export function recordSale(input: RecordSaleInput) {
       at: sale.clientCreatedAt as number,
     });
   }
+  if (input.down && payment.kind === 'debt') {
+    // +1 ms: di Riwayat, cicilan tampil sesudah bonnya.
+    addSettlement(batch, businessId, cashierUid, input.down.wallet, { saleId: saleRef.id, amount: input.down.amount, note: `${payment.debtor.trim()} · ${saleTitle(cart)}` }, (sale.clientCreatedAt as number) + 1);
+  }
   batch.set(saleRef, sale);
   for (const l of cart) {
     if (!productExists(l.productId)) continue;
@@ -151,6 +160,8 @@ export type RecordTransferInput = TrxInput & {
   pair: string;
   /** Nama penerima / catatan (opsional). */
   note: string;
+  /** Hanya untuk transfer yang diutang. */
+  down?: Down;
   wallets: Wallet[];
 };
 
@@ -161,7 +172,7 @@ export type RecordTransferInput = TrxInput & {
  * Satu batch: penjualan + jurnal + saldo dompet + ringkasan harian. Aman offline.
  */
 export function recordTransfer(input: RecordTransferInput) {
-  const { businessId, cashierUid, platform, pair, note, wallets, ...t } = input;
+  const { businessId, cashierUid, platform, pair, note, down, wallets, ...t } = input;
   const wallet = wallets.find((w) => w.id === t.walletId);
   if (!wallet) throw new Error('Dompet tidak ditemukan.');
   if (!wallets.some((w) => w.id === CASH_WALLET)) throw new Error('Laci tunai belum ada.');
@@ -217,6 +228,9 @@ export function recordTransfer(input: RecordTransferInput) {
     at,
     meta: t.kind === 'transfer' ? { trx: 'transfer', to: platform.short } : { trx: 'withdraw', from: platform.short },
   });
+  if (down && isOwed(t)) {
+    addSettlement(batch, businessId, cashierUid, down.wallet, { saleId: saleRef.id, amount: down.amount, note: `${(t.debtor ?? '').trim()} · ${title}` }, at + 1);
+  }
   batch.set(saleRef, sale);
   const key = methodKey({ paymentMethod: pay.paymentMethod as PaymentMethod, accountId: pay.accountId as string | undefined });
   batch.set(

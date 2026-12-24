@@ -1,4 +1,5 @@
 import { owedOf, saleTitle, type Sale } from './ledger.ts';
+import { formatNumber } from './format.ts';
 import type { Journal, Line } from './wallets.ts';
 import { mergeLines, reverseLines, walletDeltas } from './wallets.ts';
 
@@ -109,6 +110,13 @@ export function receivableAt(bons: Bon[], journals: Journal[], to: number): numb
   for (const b of bons) if (b.sale.journal?.length || b.sale.clientCreatedAt < to) total += b.remaining;
   for (const j of journals) if (j.at >= to) for (const l of j.lines) if (l.acc === 'receivable') total -= l.amt;
   return total;
+}
+
+/** Bayar sebagian saat bon dibuat. 0 = belum bayar apa-apa (boleh). */
+export function downError(owed: number, amount: number, walletId: string | undefined): string | null {
+  if (!amount) return null;
+  if (amount >= owed) return `Harus kurang dari ${formatNumber(owed)}. Kalau dibayar penuh, jangan pilih Utang.`;
+  return validateSettle(owed, amount, walletId);
 }
 
 export function validateSettle(remaining: number, amount: number, walletId: string | undefined): string | null {

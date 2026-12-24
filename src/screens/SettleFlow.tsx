@@ -97,6 +97,7 @@ export function SettleFlow({ visible, bizId, uid, wallets, debts, settlements, p
                 <Row
                   title={saleTitle(b.sale.items)}
                   sub={`${formatDay(b.sale.day)} · ${formatTime(b.sale.clientCreatedAt)}${b.settled ? ` · sudah dibayar ${formatNumber(b.settled)}` : ''}`}
+                  note={b.sale.note}
                   value={b.remaining}
                   hint="Lihat detail transaksi"
                   onPress={() => setSaleId(b.sale.id)}
@@ -248,7 +249,7 @@ function PayPanel({
   );
 }
 
-function Row({ title, sub, value, hint, onPress }: { title: string; sub: string; value: number; hint: string; onPress: () => void }) {
+function Row({ title, sub, note, value, hint, onPress }: { title: string; sub: string; /** Catatan bon, mis. janji bayar: dibutuhkan saat menagih. */ note?: string; value: number; hint: string; onPress: () => void }) {
   return (
     <Pressable
       onPress={onPress}
@@ -259,6 +260,7 @@ function Row({ title, sub, value, hint, onPress }: { title: string; sub: string;
       <View style={styles.flex}>
         <Text style={font(600, 14.5)} numberOfLines={1}>{title}</Text>
         <Text style={type.tiny} numberOfLines={2}>{sub}</Text>
+        {note ? <Text style={font(600, 12.5, colors.debt)} numberOfLines={2}>{note}</Text> : null}
       </View>
       <Text style={font(700, 14.5)}>{formatNumber(value)}</Text>
       <Ionicons name="chevron-forward" size={16} color={colors.muted} />

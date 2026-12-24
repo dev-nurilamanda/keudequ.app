@@ -763,3 +763,10 @@ Draf: `docs/design/transfer-utang/draf.png` (nama & angka contoh).
 - Lainnya: baris menu tanpa nilai di kanan; ikon awan hanya muncul saat ada data belum terkirim / offline.
 - Penjualan: garis samar 1 piksel di bawah baris "Transaksi" (sejak #81) dihilangkan.
 - **Keputusan:** tidak ada tarik-untuk-refresh. Data sudah langsung diperbarui, dan nama/harga di penjualan lama sengaja tetap seperti saat dijual.
+
+## Bayar sebagian, Pembayaran layar penuh, pengingat bon (usul Nuril 25 Des, dibangun, menunggu uji di HP Nuril)
+- Utang di Pembayaran dan Transfer: "Dibayar sekarang" + "Masuk ke". Disimpan satu batch: bon penuh, lalu pelunasan pertama. Jurnalnya sama dengan cara dua langkah.
+- Pembayaran satu layar penuh, bukan Modal (dua Modal berurutan sering gagal muncul di Android).
+- Catatan bon tampil di daftar bon Pelunasan. **Keputusan:** jatuh tempo cukup di Catatan, tanpa kolom tanggal.
+- Pengingat 20.00 setiap hari selama masih ada bon (`src/lib/reminder.ts`), dijadwalkan di HP. Tanpa nama & jumlah. Perlu dibuktikan di Xiaomi.
+- **Sebelum ada kasir:** rules menolak jurnal `move` dari kasir, jadi "Dibayar sekarang" oleh kasir akan ditolak bersama penjualannya. Buka khusus pelunasan dulu.
