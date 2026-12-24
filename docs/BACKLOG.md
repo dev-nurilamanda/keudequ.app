@@ -775,3 +775,20 @@ Draf: `docs/design/transfer-utang/draf.png` (nama & angka contoh).
 - Tarik tunai: Ditambah | Dipotong | Terpisah. Terpisah = kirim pas, terima pas, admin dibayar sendiri; "Admin masuk ke" Laci tunai atau dompet lain (`trx.adminTo`).
 - Satu jurnal, tanpa Pindah saldo pura-pura. Admin tunai: jurnalnya sama dengan Dipotong, hanya layarnya yang menulis sesuai kejadian.
 - Transfer tidak punya pilihan ini.
+
+## IDE, BELUM DIPUTUSKAN: ganti hari jam 00.00, hitung laci kapan saja (temuan Nuril 25 Des)
+**Masalah:** transaksi jam 00.00–03.59 masuk tanggal sebelumnya, sedangkan server (WeKios, DigiposAja), DANA, dan BSI sudah memakai tanggal baru. Saat rekonsiliasi tanggalnya berbeda dan harus diingat-ingat.
+**Akar masalah (Nuril):** aplikasi mengikat ganti hari dengan hitung laci setiap tutup kios. Itu dua hal terpisah.
+**Usulan:**
+- Hari berganti jam 00.00, sama dengan server dan bank.
+- Laci dihitung kapan saja. Hitungan dibandingkan dengan catatan pada saat itu; selisihnya masuk ke tanggal menghitung.
+
+**Harganya:** satu malam jualan terbelah ke dua laporan.
+**Yang harus diputuskan dulu bersama Nuril:**
+- Kapan waktu paling enak menghitung laci, dan apa yang berat: menghitungnya, atau wajib setiap tutup?
+- Salin jurnal dan Total harta sekarang menunggu laci dihitung. Syarat barunya apa?
+- Data lama memakai batas 04.00: dibiarkan dan aturan baru mulai dari tanggal tertentu, atau dihitung ulang?
+
+**Alternatif bila 04.00 dipertahankan:** tanggal asli ditulis di atas transaksi lewat tengah malam di daftar Penjualan.
+**Bug, betulkan apa pun keputusannya:** detail transaksi, Pelunasan, kartu piutang, Riwayat, dan Pengeluaran menulis tanggal hari usaha bersama jam asli ("Kam, 24 Des, pukul 00.45", padahal sudah 25 Des).
+**Fakta:** laci hari kemarin sudah bisa dihitung keesokan paginya, asal sebelum transaksi pertama. Yang harus dicatat sebelum 04.00 hanya transaksinya.
