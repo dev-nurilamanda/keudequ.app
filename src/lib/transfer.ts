@@ -79,12 +79,12 @@ export type TrxInput = {
   discount?: number;
   /** Transfer yang dibayar nanti: nama yang berutang. undefined = dibayar tunai. Tarik tunai tidak punya utang. */
   debtor?: string;
-  /** Tarik tunai, admin dibayar terpisah: dompet yang menerima adminnya (Laci tunai atau dompet lain). `cut` diabaikan. */
+  /** Admin dibayar terpisah: dompet yang menerima adminnya (Laci tunai atau dompet lain). `cut` diabaikan. */
   adminTo?: string;
 };
 
-/** Admin tidak ikut uang yang ditarik: pelanggan kirim nominal, terima tunai nominal, admin dibayar sendiri. */
-export const isApart = (t: Pick<TrxInput, 'kind' | 'adminTo'>) => t.kind === 'withdraw' && !!t.adminTo;
+/** Admin tidak ikut nominal: yang diserahkan dan diterima pelanggan sama-sama pas, admin dibayar sendiri. */
+export const isApart = (t: Pick<TrxInput, 'adminTo'>) => !!t.adminTo;
 
 /** Pelanggan belum membayar: tagihannya jadi piutang, Laci tunai tidak berubah. */
 export const isOwed = (t: Pick<TrxInput, 'kind' | 'debtor'>) => t.kind === 'transfer' && t.debtor !== undefined;
@@ -93,6 +93,8 @@ export const isOwed = (t: Pick<TrxInput, 'kind' | 'debtor'>) => t.kind === 'tran
  * Pergerakan uang satu transaksi.
  *   Transfer, ditambah:  pelanggan bayar tunai nominal + admin, kita kirim nominal.
  *   Transfer, dipotong:  pelanggan bayar tunai nominal, kita kirim nominal − admin.
+ *   Transfer, terpisah:  pelanggan bayar tunai nominal, kita kirim nominal, admin masuk ke `adminTo`.
+ *     Diutang + terpisah: yang jadi bon hanya nominalnya, adminnya sudah diterima.
  *   Tarik,    ditambah:  pelanggan kirim nominal + admin ke dompet kita, terima tunai nominal.
  *   Tarik,    dipotong:  pelanggan kirim nominal, terima tunai nominal − admin.
  *   Tarik,    terpisah:  pelanggan kirim nominal, terima tunai nominal, admin masuk ke `adminTo` (Nuril 25 Des).
@@ -105,7 +107,7 @@ export function trxMoney(t: TrxInput) {
   const customerPays = t.cut || apart ? t.nominal : t.nominal + charged; // uang yang diserahkan pelanggan (di luar admin terpisah)
   const customerGets = t.cut && !apart ? t.nominal - charged : t.nominal; // uang yang diterima pelanggan / penerima
   const adminCash = apart && t.adminTo === CASH_WALLET ? charged : 0;
-  const cash = t.kind === 'transfer' ? customerPays : adminCash - customerGets;
+  const cash = t.kind === 'transfer' ? customerPays : adminCash - customerGets; // transfer: tanpa admin terpisah, karena bisa jadi bon
   const wallet = t.kind === 'transfer' ? -(customerGets + t.fee) : customerPays - t.fee;
   return { customerPays, customerGets, cash, wallet, discount, charged, profit: charged - t.fee };
 }
@@ -119,9 +121,9 @@ export function trxMoney(t: TrxInput) {
 export function trxLines(t: TrxInput): Line[] {
   const m = trxMoney(t);
   return mergeLines([
-    { acc: isOwed(t) ? 'receivable' : wacc(CASH_WALLET), amt: m.cash },
+    { acc: isOwed(t) ? 'receivable' : wacc(CASH_WALLET), amt: t.kind === 'transfer' ? m.customerPays : -m.customerGets },
     { acc: wacc(t.walletId), amt: m.wallet },
-    { acc: wacc(t.adminTo ?? CASH_WALLET), amt: isApart(t) && t.adminTo !== CASH_WALLET ? m.charged : 0 },
+    { acc: wacc(t.adminTo ?? CASH_WALLET), amt: isApart(t) ? m.charged : 0 },
     { acc: 'discount', amt: m.discount },
     { acc: 'revenue', amt: -t.admin },
     { acc: 'cogs', amt: t.fee },

@@ -57,7 +57,7 @@ export type SaleTrx = {
   admin: number;
   /** true = admin dipotong dari nominal. */
   cut: boolean;
-  /** Tarik tunai, admin dibayar terpisah: dompet penerimanya. */
+  /** Admin dibayar terpisah: dompet penerimanya. */
   adminTo?: string;
   adminToName?: string;
   fee: number;
@@ -81,9 +81,10 @@ export const saleCost = (s: Pick<Sale, 'items'>) =>
 /**
  * Yang harus dibayar pelanggan = nilai bonnya bila utang. Penjualan biasa: total.
  * Transfer: `total` hanya admin (pendapatan), sedangkan talangannya juga ditagih.
+ * Admin terpisah sudah dibayar sendiri, jadi tidak ikut bon.
  */
 export const owedOf = (s: Pick<Sale, 'total'> & Partial<Pick<Sale, 'trx'>>) =>
-  s.trx?.kind === 'transfer' ? s.trx.nominal + (s.trx.cut ? 0 : s.total) : s.total;
+  s.trx?.kind === 'transfer' ? s.trx.nominal + (s.trx.cut || s.trx.adminTo ? 0 : s.total) : s.total;
 
 /** Kunci di dailySummary.byMethod. Akun pakai ID (nama boleh diganti, ID tetap). */
 export function methodKey(s: Pick<SaleLike, 'paymentMethod' | 'accountId'>) {

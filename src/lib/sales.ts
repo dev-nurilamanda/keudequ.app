@@ -199,13 +199,13 @@ export function recordTransfer(input: RecordTransferInput) {
     platform: platform.name,
     pair,
   };
-  // Transfer: dibayar tunai, atau jadi bon (talangan + admin, lihat owedOf).
-  // Tarik tunai: admin masuk lewat dompet kita, atau ke tempat lain bila dibayar terpisah.
-  const adminIn = adminWallet ?? wallet;
+  // Cara bayar = tempat adminnya masuk (atau bon, lihat owedOf). Terpisah: dompet pilihan;
+  // selain itu transfer dibayar tunai, tarik tunai lewat dompet kita.
+  const adminIn = adminWallet ?? (t.kind === 'transfer' ? { id: CASH_WALLET, name: '' } : wallet);
   const pay: Record<string, unknown> =
     isOwed(t)
       ? { paymentMethod: 'debt', debtor: (t.debtor ?? '').trim() }
-      : t.kind === 'transfer' || adminIn.id === CASH_WALLET ? { paymentMethod: 'cash' } : { paymentMethod: 'account', accountId: adminIn.id, accountName: adminIn.name };
+      : adminIn.id === CASH_WALLET ? { paymentMethod: 'cash' } : { paymentMethod: 'account', accountId: adminIn.id, accountName: adminIn.name };
   const sale: Record<string, unknown> = {
     items: [{ productId: `trx_${t.kind}`, name: title, type: 'service', price: t.admin, cost: t.fee, qty: 1 }],
     total: money.charged,

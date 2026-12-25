@@ -774,7 +774,8 @@ Draf: `docs/design/transfer-utang/draf.png` (nama & angka contoh).
 ## Admin tarik tunai dibayar terpisah (temuan Nuril 25 Des, dibangun, menunggu uji di HP Nuril)
 - Tarik tunai: Ditambah | Dipotong | Terpisah. Terpisah = kirim pas, terima pas, admin dibayar sendiri; "Admin masuk ke" Laci tunai atau dompet lain (`trx.adminTo`).
 - Satu jurnal, tanpa Pindah saldo pura-pura. Admin tunai: jurnalnya sama dengan Dipotong, hanya layarnya yang menulis sesuai kejadian.
-- Transfer tidak punya pilihan ini.
+- **Transfer juga (Nuril 25 Des, build #86):** Ditambah | Dipotong | Terpisah. Pelanggan bayar pas, kita kirim pas, admin masuk ke Laci tunai, dompet lain, atau dompet pengirim sendiri.
+- Transfer Terpisah + Utang: bonnya hanya nominal, admin dianggap sudah diterima. Admin yang ikut diutang = pilih Ditambah.
 
 ## Build #85: hari berganti 00.00, hitung laci kapan saja, Laporan satu layar (Nuril 25 Des)
 **Masalah 1:** tanggal di KeudeQu tidak sinkron dengan riwayat aplikasi server, bank, dan e-wallet. Contoh: voucher terjual 25 Des 01.19, tercatat 24 Des.

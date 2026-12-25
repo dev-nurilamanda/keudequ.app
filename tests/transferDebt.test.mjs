@@ -75,6 +75,19 @@ test('nilai bon selalu sama dengan piutang di jurnal: ditambah, dipotong, diskon
       }
 });
 
+test('utang + admin terpisah: bon hanya nominalnya, admin sudah diterima; dibatalkan kembali semua', () => {
+  for (const adminTo of ['cash', 'sp']) {
+    const k = shop({ adminTo, fee: 1_000 });
+    assert.equal(k.owed(), 20_000);
+    assert.equal(owedOf(k.sale), 20_000);
+    assert.equal(k.bal(adminTo) - (adminTo === 'cash' ? 100_000 : 479_000), 3_000);
+    assert.equal(totalAssets(k.wallets, k.owed()), 600_000 + 2_000, 'harta naik sebesar untungnya');
+    k.sale.voided = true;
+    k.post('void', reverseLines(k.sale.journal), { meta: { trx: 'transfer' } });
+    assert.deepEqual([k.bal('cash'), k.bal('sp'), k.owed()], [100_000, 500_000, 0]);
+  }
+});
+
 test('nama wajib untuk utang; tunai dan tarik tunai tidak berubah', () => {
   const t = { kind: 'transfer', nominal: 20_000, admin: 3_000, cut: false, fee: 0, walletId: 'sp' };
   assert.equal(validateTrx({ ...t, debtor: '  ' }, OVO), 'Tulis nama yang berutang.');
