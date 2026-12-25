@@ -6,7 +6,7 @@
  * keduanya bisa disusun ulang dari penjualan. Penjualan sendiri tidak pernah diubah.
  * Stok TIDAK dihitung ulang: stok juga diubah tangan (restock, koreksi), bukan hanya oleh penjualan.
  */
-import { methodKey, type Sale } from './ledger.ts';
+import { methodTotals, type Sale } from './ledger.ts';
 
 export type DayTotals = {
   total: number;
@@ -16,7 +16,7 @@ export type DayTotals = {
   voided: number;
 };
 
-export type RecountSale = Pick<Sale, 'items' | 'total' | 'profit' | 'paymentMethod' | 'accountId' | 'voided' | 'day'>;
+export type RecountSale = Pick<Sale, 'items' | 'total' | 'profit' | 'paymentMethod' | 'accountId' | 'split' | 'voided' | 'day'>;
 export type RecountProduct = { id: string; name: string; sold?: number };
 
 export type ProductFix = { id: string; name: string; from: number; to: number };
@@ -39,8 +39,7 @@ export function recount(sales: RecountSale[]) {
     d.total += s.total;
     d.count += 1;
     d.profit += s.profit;
-    const k = methodKey(s);
-    d.byMethod[k] = (d.byMethod[k] ?? 0) + s.total;
+    for (const [k, v] of Object.entries(methodTotals(s))) d.byMethod[k] = (d.byMethod[k] ?? 0) + v;
   }
   return { sold, days };
 }

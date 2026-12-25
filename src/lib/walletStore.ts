@@ -241,11 +241,12 @@ export async function deleteWallet(bizId: string, wallet: Wallet): Promise<'dele
   if (wallet.kind === 'cash' || wallet.id === CASH_WALLET) throw new Error('Laci tunai tidak bisa dihapus.');
   if (wallet.balance !== 0) throw new Error('Saldonya belum Rp0.');
   const db = getFirestore();
-  const [journal, sales] = await Promise.all([
+  const [journal, sales, splits] = await Promise.all([
     getDocsFromServer(query(collection(db, `businesses/${bizId}/journal`), where('wallets', 'array-contains', wallet.id), limit(1))),
     getDocsFromServer(query(collection(db, `businesses/${bizId}/sales`), where('accountId', '==', wallet.id), limit(1))),
+    getDocsFromServer(query(collection(db, `businesses/${bizId}/sales`), where('split.id', '==', wallet.id), limit(1))),
   ]);
-  if (!journal.empty || !sales.empty) return 'has-history';
+  if (!journal.empty || !sales.empty || !splits.empty) return 'has-history';
   await deleteDoc(doc(db, `businesses/${bizId}/wallets/${wallet.id}`));
   return 'deleted';
 }

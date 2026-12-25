@@ -797,3 +797,12 @@ Draf: `docs/design/transfer-utang/draf.png` (nama & angka contoh).
 
 **Konsekuensi:** jualan sebelum dan sesudah tengah malam masuk dua laporan. Jurnal hari ini yang disalin sebelum 00.00 belum lengkap bila masih ada jualan sesudahnya.
 **Hilang dari Laporan:** daftar 30 hari beserta totalnya. Gantinya nanti laporan per periode (minggu/bulan), belum dikerjakan.
+
+## Build #87: bayar campur, tunai + satu dompet (temuan Nuril 25 Des, dibangun, menunggu uji di HP Nuril)
+**Masalah:** pelanggan membayar satu voucher dengan tunai dan DANA. KeudeQu hanya mengenal satu cara bayar, jadi harus dicatat tunai penuh lalu Pindah saldo pura-pura.
+- Pembayaran > Tunai: "Uang diterima" kurang dari total, muncul "Sisa ... lewat", pilih dompet. Jumlah sisanya dihitung sendiri, tidak diketik.
+- Dompet harus dipilih; tidak pernah otomatis, supaya salah ketik uang tunai tidak menjadi bayar campur.
+- Data: `paymentMethod: 'cash'` + `split: { id, name, amount }`. Satu jurnal, pembatalan membalik keduanya.
+- Given total 17.000, When uang diterima 12.000 dan sisanya DANA, Then laci +12.000, DANA +5.000, penjualan 17.000, untung tidak berubah.
+- Batas: tunai + satu dompet, hanya penjualan produk. Dua dompet tanpa tunai belum bisa.
+- **Sebelum ada kasir:** rules belum memeriksa isi `split` (jumlahnya antara 0 dan total).

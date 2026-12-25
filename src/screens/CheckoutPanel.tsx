@@ -18,7 +18,7 @@ import type { Down } from '../lib/sales';
 import { CASH_WALLET, type Wallet } from '../lib/wallets';
 import { colors, font } from '../theme';
 
-export type CheckoutDraft = { method: Method; accountId?: string; paid: string; debtor: string; down: string; downTo: string; note: string; discKey: string };
+export type CheckoutDraft = { method: Method; accountId?: string; paid: string; restTo?: string; debtor: string; down: string; downTo: string; note: string; discKey: string };
 export const EMPTY_CHECKOUT: CheckoutDraft = { method: 'cash', paid: '', debtor: '', down: '', downTo: CASH_WALLET, note: '', discKey: 'none' };
 
 type Props = {
@@ -49,7 +49,7 @@ const METHODS: { value: Method; label: string }[] = [
  * Satu layar penuh (Nuril 25 Des), langsung di layar, bukan Modal: dua Modal berurutan sering gagal muncul di Android.
  */
 export function CheckoutPanel({ cart, draft, onDraft, accounts, wallets, discounts, onEditLine, onSave, onClose }: Props) {
-  const { method, paid, debtor, down, downTo, note, discKey } = draft;
+  const { method, paid, restTo, debtor, down, downTo, note, discKey } = draft;
   const accountId = draft.accountId ?? (accounts.length === 1 ? accounts[0].id : undefined);
   const set = <K extends keyof CheckoutDraft>(k: K) => (v: CheckoutDraft[K]) => onDraft((d) => ({ ...d, [k]: v }));
   const [tried, setTried] = useState(false);
@@ -81,9 +81,18 @@ export function CheckoutPanel({ cart, draft, onDraft, accounts, wallets, discoun
   const downWallet = wallets?.find((w) => w.id === downTo);
 
   const account = accounts.find((a) => a.id === accountId);
+  const accountOptions = accounts.map((a) => {
+    const b = wallets?.find((w) => w.id === a.id)?.balance;
+    return { value: a.id, title: a.name, sub: b === undefined ? undefined : `saldo ${formatNumber(b)}` };
+  });
+
+  // Bayar campur (Nuril 25 Des): tunai kurang → sisanya lewat satu dompet, jumlahnya dihitung sendiri.
+  // Dompetnya harus dipilih sadar, tidak pernah otomatis: salah ketik uang tunai tidak boleh jadi bayar campur.
+  const short = paidNum > 0 && change === null ? total - paidNum : 0;
+  const restAccount = short ? accounts.find((a) => a.id === restTo) : undefined;
   const payment: Payment | null =
     method === 'cash'
-      ? { kind: 'cash' }
+      ? { kind: 'cash', ...(restAccount ? { rest: { account: restAccount, amount: short } } : {}) }
       : method === 'debt'
         ? { kind: 'debt', debtor }
         : account
@@ -96,7 +105,9 @@ export function CheckoutPanel({ cart, draft, onDraft, accounts, wallets, discoun
     (method === 'account' && !account ? (accounts.length ? 'Pilih akun tempat uang masuk.' : 'Belum ada akun non-tunai. Tambahkan di tab Dompet.') : null) ??
     validatePayment(payment) ??
     downErr ??
-    (method === 'cash' && paidNum > 0 && paidNum < total ? 'Uang diterima kurang dari total.' : null);
+    (method === 'cash' && short && !restAccount
+      ? accounts.length ? `Kurang ${formatNumber(short)}. Pilih dompet untuk sisanya.` : 'Uang diterima kurang dari total.'
+      : null);
 
   const save = () => {
     setTried(true);
@@ -155,10 +166,7 @@ export function CheckoutPanel({ cart, draft, onDraft, accounts, wallets, discoun
           <Select
             label="Masuk ke"
             placeholder="Pilih akun"
-            options={accounts.map((a) => {
-              const b = wallets?.find((w) => w.id === a.id)?.balance;
-              return { value: a.id, title: a.name, sub: b === undefined ? undefined : `saldo ${formatNumber(b)}` };
-            })}
+            options={accountOptions}
             value={accountId}
             onChange={set('accountId')}
           />
@@ -175,7 +183,21 @@ export function CheckoutPanel({ cart, draft, onDraft, accounts, wallets, discoun
               <Chip key={v} label={v === total ? 'Uang pas' : formatNumber(v)} selected={paidNum === v} onCard onPress={() => set('paid')(String(v))} />
             ))}
           </View>
-          {paidNum ? (
+          {short && accounts.length ? (
+            <>
+              <Divider />
+              <Select label={`Sisa ${formatNumber(short)} lewat`} placeholder="Pilih dompet" options={accountOptions} value={restAccount?.id} onChange={set('restTo')} />
+              {restAccount ? (
+                <>
+                  <Divider />
+                  <View style={styles.parts}>
+                    <Part name="Laci tunai" amount={paidNum} />
+                    <Part name={restAccount.name} amount={short} />
+                  </View>
+                </>
+              ) : null}
+            </>
+          ) : paidNum ? (
             <>
               <Divider />
               <View style={styles.result}>
@@ -226,7 +248,18 @@ export function CheckoutPanel({ cart, draft, onDraft, accounts, wallets, discoun
   );
 }
 
+function Part({ name, amount }: { name: string; amount: number }) {
+  return (
+    <View style={styles.part}>
+      <Text style={[font(500, 14, colors.muted), styles.flex]} numberOfLines={1}>{name}</Text>
+      <Text style={font(700, 15, colors.profit)}>+{formatNumber(amount)}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  parts: { paddingHorizontal: 16, paddingVertical: 14, gap: 8 },
+  part: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   body: { paddingHorizontal: 16, paddingBottom: 24, gap: 12 },
   flex: { flex: 1, gap: 2 },
   center: { textAlign: 'center' },

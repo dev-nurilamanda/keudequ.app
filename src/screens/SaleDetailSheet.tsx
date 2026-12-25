@@ -68,6 +68,12 @@ export function SaleDetailPanel({ bizId, uid, sale, productExists, onClose, onDo
       : [['Harga jual', formatRupiah(sale.total)] as [string, string]]),
     [sale.profit < 0 ? 'Rugi' : 'Untung', formatRupiah(Math.abs(sale.profit))],
     ['Cara bayar', paymentLabel(sale)],
+    ...(sale.split
+      ? ([
+          ['Tunai', formatRupiah(sale.total - sale.split.amount)],
+          [sale.split.name, formatRupiah(sale.split.amount)],
+        ] as [string, string][])
+      : []),
     ...bonRow,
     ...(sale.paymentMethod === 'cash' && sale.change > 0
       ? ([

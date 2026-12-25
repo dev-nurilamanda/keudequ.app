@@ -55,7 +55,7 @@ export function PickProductScreen(props: Props) {
   // Totalnya berubah → uang diterima diisi ulang supaya kembaliannya tidak salah; isian lain tetap.
   const upsert = (line: CartLine) => {
     dispatch({ type: 'upsert', line });
-    setDraft((d) => ({ ...d, paid: '' }));
+    setDraft((d) => ({ ...d, paid: '', restTo: undefined }));
   };
   const [trx, setTrx] = useState<TrxKind | null>(null);
   // Tambah produk cepat (Nuril 21 Des): null = tertutup; string = nama awal (teks pencarian).
@@ -251,7 +251,7 @@ export function PickProductScreen(props: Props) {
             }}
             onRemove={() => {
               dispatch({ type: 'remove', productId: sheetProduct.id });
-              setDraft((d) => (cart.length > 1 ? { ...d, paid: '' } : EMPTY_CHECKOUT));
+              setDraft((d) => (cart.length > 1 ? { ...d, paid: '', restTo: undefined } : EMPTY_CHECKOUT));
               setSheet(cart.length > 1 ? { kind: 'checkout' } : null);
             }}
           />

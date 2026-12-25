@@ -10,7 +10,8 @@ export type PaymentMethod = 'cash' | 'account' | 'debt' | 'transfer' | 'qris';
 export type PaymentAccount = { id: string; name: string };
 
 export type Payment =
-  | { kind: 'cash' }
+  /** `rest` = bayar campur: sisanya masuk satu dompet lain. */
+  | { kind: 'cash'; rest?: { account: PaymentAccount; amount: number } }
   | { kind: 'account'; account: PaymentAccount }
   | { kind: 'debt'; debtor: string };
 
@@ -24,6 +25,8 @@ export type SaleItem = {
   source?: string;
 };
 
+export type Split = { id: string; name: string; amount: number };
+
 export type Sale = {
   id: string;
   items: SaleItem[];
@@ -35,6 +38,8 @@ export type Sale = {
   paymentMethod: PaymentMethod;
   accountId?: string;
   accountName?: string;
+  /** Bayar campur (Nuril 25 Des): sebagian `total` masuk dompet ini, sisanya tunai. */
+  split?: Split;
   debtor?: string;
   note?: string;
   paid: number;
@@ -72,7 +77,7 @@ export type SaleTrx = {
 };
 
 type SaleLike = Pick<Sale, 'items' | 'total' | 'profit' | 'paymentMethod' | 'voided'> &
-  Partial<Pick<Sale, 'accountId' | 'accountName' | 'debtor' | 'trx'>>;
+  Partial<Pick<Sale, 'accountId' | 'accountName' | 'split' | 'debtor' | 'trx'>>;
 
 /** Modal satu transaksi; baris lama tanpa modal tidak dihitung. */
 export const saleCost = (s: Pick<Sale, 'items'>) =>
@@ -91,10 +96,16 @@ export function methodKey(s: Pick<SaleLike, 'paymentMethod' | 'accountId'>) {
   return s.paymentMethod === 'account' ? `acc_${s.accountId ?? 'lain'}` : s.paymentMethod;
 }
 
-export function paymentLabel(s: Pick<SaleLike, 'paymentMethod' | 'accountName' | 'debtor'>) {
+/** Pembagian total per cara bayar untuk dailySummary.byMethod; bayar campur mengisi dua kunci. */
+export function methodTotals(s: Pick<SaleLike, 'paymentMethod' | 'accountId' | 'split' | 'total'>): Record<string, number> {
+  if (!s.split) return { [methodKey(s)]: s.total };
+  return { [methodKey(s)]: s.total - s.split.amount, [`acc_${s.split.id}`]: s.split.amount };
+}
+
+export function paymentLabel(s: Pick<SaleLike, 'paymentMethod' | 'accountName' | 'split' | 'debtor'>) {
   switch (s.paymentMethod) {
     case 'cash':
-      return 'Tunai';
+      return s.split ? `Tunai + ${s.split.name}` : 'Tunai';
     case 'account':
       return s.accountName || 'Transfer';
     case 'debt':

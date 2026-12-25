@@ -174,6 +174,8 @@ type SaleForJournal = {
   discount?: number;
   paymentMethod: string;
   accountId?: string;
+  /** Bayar campur: bagian yang masuk dompet lain, sisanya ke dompet bayar utama. */
+  split?: { id: string; amount: number };
   items: { type?: string; cost?: number; qty: number; source?: string }[];
 };
 
@@ -217,6 +219,8 @@ export const STOCK_WALLET = 'Persediaan';
 export function saleLines(sale: SaleForJournal, wallets: Wallet[]): Line[] | null {
   const pay = payAccount(sale, wallets);
   if (!pay) return null;
+  const split = sale.split;
+  if (split && !wallets.some((w) => w.id === split.id)) return null;
   // Kunci platform: "Bank Syariah Indonesia" di produk tetap cocok dengan dompet "Bank Syariah Indonesia (BSI)".
   const sources = wallets.filter(isSource);
   const byName = new Map(sources.map((w) => [platformKey(w.name), w.id]));
@@ -237,15 +241,17 @@ export function saleLines(sale: SaleForJournal, wallets: Wallet[]): Line[] | nul
   // Batas baris jurnal: lebih dari 8 sumber modal dalam satu transaksi → sisanya digabung ke Persediaan.
   const disc = Math.max(0, sale.discount ?? 0);
   const sorted = [...credits].sort((a, b) => b[1] - a[1]);
-  const keep = sorted.slice(0, MAX_SOURCES);
-  const rest = sorted.slice(MAX_SOURCES).reduce((s, [, v]) => s + v, 0);
+  const max = split ? MAX_SOURCES - 1 : MAX_SOURCES; // bayar campur memakai satu baris lagi
+  const keep = sorted.slice(0, max);
+  const rest = sorted.slice(max).reduce((s, [, v]) => s + v, 0);
   if (rest) {
     const i = keep.findIndex(([a]) => a === 'stock');
     if (i >= 0) keep[i] = ['stock', keep[i][1] + rest];
     else keep[keep.length - 1] = ['stock', keep[keep.length - 1][1] + rest];
   }
   return mergeLines([
-    { acc: pay, amt: sale.total },
+    { acc: pay, amt: sale.total - (split?.amount ?? 0) },
+    ...(split ? [{ acc: wacc(split.id), amt: split.amount }] : []),
     { acc: 'discount', amt: disc },
     { acc: 'revenue', amt: -(sale.total + disc) },
     { acc: 'cogs', amt: cost },

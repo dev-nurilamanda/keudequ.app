@@ -14,7 +14,7 @@ import {
 } from '@react-native-firebase/firestore';
 import { useEffect, useState } from 'react';
 import { cartProfit, cartTotal, type Cart } from './cart';
-import { methodKey, saleTitle, type Payment, type PaymentMethod, type Sale, type SaleItem, type SaleTrx } from './ledger';
+import { methodKey, methodTotals, saleTitle, type Payment, type PaymentMethod, type Sale, type SaleItem, type SaleTrx, type Split } from './ledger';
 import { isApart, isOwed, trxLines, trxMoney, trxTitle, type Platform, type TrxInput } from './transfer';
 import { findPlatform } from './platforms';
 import { addJournal, addSettlement } from './walletStore';
@@ -92,7 +92,14 @@ export function recordSale(input: RecordSaleInput) {
   }
   if (payment.kind === 'debt') pay.debtor = payment.debtor.trim();
 
-  const cashPaid = payment.kind === 'cash' && paid > 0 ? paid : total;
+  // Bayar campur: sisanya masuk satu dompet. Di luar 1..total-1 = isian salah, jangan sampai tersimpan.
+  const rest = payment.kind === 'cash' ? payment.rest : undefined;
+  if (rest && (rest.amount <= 0 || rest.amount >= total)) throw new Error('Pembagian bayar campur tidak cocok dengan totalnya.');
+  const split: Split | undefined = rest ? { id: rest.account.id, name: rest.account.name, amount: rest.amount } : undefined;
+  if (split) pay.split = split;
+  const accountId = payment.kind === 'account' ? payment.account.id : undefined;
+
+  const cashPaid = !split && payment.kind === 'cash' && paid > 0 ? paid : total;
   const day = dayKey();
   const sale: Record<string, unknown> = {
     items,
@@ -112,7 +119,7 @@ export function recordSale(input: RecordSaleInput) {
 
   const batch = writeBatch(db);
   const lines = wallets
-    ? saleLines({ total, discount, paymentMethod: payment.kind, accountId: payment.kind === 'account' ? payment.account.id : undefined, items: cart }, wallets)
+    ? saleLines({ total, discount, paymentMethod: payment.kind, accountId, split, items: cart }, wallets)
     : null;
   if (lines && lines.length >= 2) {
     sale.journal = lines;
@@ -135,14 +142,14 @@ export function recordSale(input: RecordSaleInput) {
     if (l.type === 'goods') change.stock = increment(-l.qty);
     batch.update(doc(db, `${biz}/products/${l.productId}`), change);
   }
-  const key = methodKey({ paymentMethod: payment.kind, accountId: payment.kind === 'account' ? payment.account.id : undefined });
+  const parts = methodTotals({ paymentMethod: payment.kind, accountId, split, total });
   batch.set(
     doc(db, `${biz}/dailySummary/${day}`),
     {
       total: increment(total),
       count: increment(1),
       profit: increment(profit),
-      byMethod: { [key]: increment(total) },
+      byMethod: Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, increment(v)])),
       ...(discount ? { discount: increment(discount) } : {}),
     },
     { merge: true },
@@ -299,7 +306,7 @@ export function setSaleVoided(
       total: increment(sign * sale.total),
       count: increment(sign),
       profit: increment(sign * sale.profit),
-      byMethod: { [methodKey(sale)]: increment(sign * sale.total) },
+      byMethod: Object.fromEntries(Object.entries(methodTotals(sale)).map(([k, v]) => [k, increment(sign * v)])),
       ...(sale.discount ? { discount: increment(sign * sale.discount) } : {}),
       voided: increment(-sign), // jejak: jumlah transaksi batal hari itu
     },
@@ -332,6 +339,7 @@ export function toSale(id: string, d: Record<string, unknown>, pending: boolean)
     accountId: d.accountId as string | undefined,
     // Tampil dengan nama resmi ("Dana" lama → "DANA"); data tersimpan tidak diubah.
     accountName: official(d.accountName as string | undefined),
+    split: d.split && typeof d.split === 'object' ? { ...(d.split as Split), name: official((d.split as Split).name) ?? '' } : undefined,
     debtor: d.debtor as string | undefined,
     note: d.note as string | undefined,
     paid: Number(d.paid ?? d.total ?? 0),
