@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import {
   Animated,
   KeyboardAvoidingView,
@@ -68,10 +68,12 @@ type PanelProps = {
   children: ReactNode;
   /** Tombol tetap di bawah, tidak ikut tergulir. */
   footer?: ReactNode;
+  /** Untuk menggulir isi dari luar. */
+  scrollRef?: RefObject<ComponentRef<typeof ScrollView> | null>;
 };
 
 /** Isi lembar: judul + ✕, isi yang bisa digulir, tombol di bawah. */
-export function SheetPanel({ title, subtitle, onClose, onBack, children, footer }: PanelProps) {
+export function SheetPanel({ title, subtitle, onClose, onBack, children, footer, scrollRef }: PanelProps) {
   return (
     <>
       <View style={styles.header}>
@@ -83,6 +85,7 @@ export function SheetPanel({ title, subtitle, onClose, onBack, children, footer 
         <RoundButton name="close" label="Tutup" onPress={onClose} />
       </View>
       <ScrollView
+        ref={scrollRef}
         style={styles.shrink}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"

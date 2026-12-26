@@ -20,7 +20,9 @@ import type { Wallet } from '../lib/wallets';
 import { BUILD } from '../lib/currentBuild';
 import type { SyncStatus } from '../lib/sync';
 import { useTabActive } from '../navigation/tabActive';
-import { colors, font, type } from '../theme';
+import { colors, font, pressedScale, type } from '../theme';
+import { AvatarSheet } from './AvatarSheet';
+import { MoneyCountSheet } from './MoneyCountSheet';
 import { ProfileSheet } from './ProfileSheet';
 import { DiscountSheet } from './DiscountSheet';
 import { AboutPage } from './AboutPage';
@@ -61,7 +63,7 @@ const SYNC_SUB: Record<SyncStatus['state'], string> = {
  * (Laporan), Pengaturan, Data. Akun, Laporan & Data dibuka sebagai halaman sendiri; Pengeluaran jadi tab (Nuril 21 Des).
  */
 export function SettingsScreen({ user, business, sync, todaySales, wallets, productExists, onOpenDay, onOpenWallet, onSettle }: Props) {
-  const [open, setOpen] = useState<'export' | 'tariff' | 'discount' | null>(null);
+  const [open, setOpen] = useState<'export' | 'tariff' | 'discount' | 'money' | null>(null);
   const [page, setPage] = useState<'account' | 'reports' | 'history' | 'data' | 'about' | null>(null);
   const isOwner = business.members[user.uid] === 'owner';
   const pending = sync.state === 'pending';
@@ -141,7 +143,7 @@ export function SettingsScreen({ user, business, sync, todaySales, wallets, prod
             accessibilityLabel={`Akun ${title}`}
             style={({ pressed }) => [styles.profile, pressed && { backgroundColor: colors.pressed }]}
           >
-            <Avatar name={title} photoURL={user.photoURL} size={48} />
+            <Avatar name={title} photoURL={user.photoURL} avatar={isOwner ? business.ownerAvatar : ''} size={48} />
             <View style={styles.flex}>
               <Text style={font(700, 16)} numberOfLines={1}>{title}</Text>
               <Text style={type.caption} numberOfLines={1}>Akun Google · {user.email}</Text>
@@ -156,6 +158,8 @@ export function SettingsScreen({ user, business, sync, todaySales, wallets, prod
           <SettingsRow icon="bar-chart-outline" title="Laporan" onPress={() => setPage('reports')} />
           <Divider />
           <SettingsRow icon="time-outline" title="Riwayat" onPress={() => setPage('history')} />
+          <Divider />
+          <SettingsRow icon="calculator-outline" title="Hitung uang" onPress={() => setOpen('money')} />
         </Card>
 
         {isOwner ? (
@@ -187,6 +191,7 @@ export function SettingsScreen({ user, business, sync, todaySales, wallets, prod
         </Card>
       </ScrollView>
 
+      <MoneyCountSheet visible={open === 'money'} onClose={() => setOpen(null)} />
       <ExportSheet visible={open === 'export'} business={business} onClose={() => setOpen(null)} />
       <TariffSheet visible={open === 'tariff'} business={business} onClose={() => setOpen(null)} />
       <DiscountSheet visible={open === 'discount'} business={business} onClose={() => setOpen(null)} />
@@ -212,6 +217,7 @@ function AccountPage({
 }) {
   const insets = useSafeAreaInsets();
   const [editing, setEditing] = useState(false);
+  const [picking, setPicking] = useState(false);
   const p = business.ownerProfile;
 
   return (
@@ -223,7 +229,21 @@ function AccountPage({
       </View>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.big}>
-          <Avatar name={title} photoURL={user.photoURL} size={72} />
+          {/* Avatar tersimpan di dokumen usaha, jadi hanya pemilik yang bisa menggantinya. */}
+          <Pressable
+            onPress={() => setPicking(true)}
+            disabled={!isOwner}
+            accessibilityRole={isOwner ? 'button' : undefined}
+            accessibilityLabel="Ganti avatar"
+            style={({ pressed }) => pressed && pressedScale}
+          >
+            <Avatar name={title} photoURL={user.photoURL} avatar={isOwner ? business.ownerAvatar : ''} size={84} />
+            {isOwner ? (
+              <View style={styles.pencil}>
+                <Ionicons name="pencil" size={14} color="#FFFFFF" />
+              </View>
+            ) : null}
+          </Pressable>
           <Text style={font(800, 19)} numberOfLines={1}>{title}</Text>
           <Text style={type.caption} numberOfLines={1}>Akun Google · {user.email}</Text>
         </View>
@@ -254,6 +274,7 @@ function AccountPage({
         <View style={{ height: 6 }} />
         <PillButton title="Keluar" variant="danger" onPress={onSignOut} />
       </ScrollView>
+      <AvatarSheet visible={picking} bizId={business.id} current={business.ownerAvatar} name={title} photoURL={user.photoURL} onClose={() => setPicking(false)} />
       <ProfileSheet visible={editing} business={business} fallbackName={user.displayName ?? ''} onClose={() => setEditing(false)} />
     </View>
   );
@@ -381,6 +402,7 @@ const styles = StyleSheet.create({
   sectionTitle: { paddingHorizontal: 16, paddingTop: 12 },
   center: { textAlign: 'center' },
   big: { alignItems: 'center', gap: 6, paddingVertical: 8 },
+  pencil: { position: 'absolute', right: -4, bottom: -2, width: 30, height: 30, borderRadius: 15, borderWidth: 3, borderColor: colors.background, backgroundColor: colors.profit, alignItems: 'center', justifyContent: 'center' },
   profileHead: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 14, paddingBottom: 2 },
   edit: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   profileRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },

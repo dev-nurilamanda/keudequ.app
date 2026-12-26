@@ -191,7 +191,7 @@ function Stat({ label, value }: { label: string; value: number }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   hero: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 20, gap: 14 },
-  heroTop: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
+  heroTop: { alignItems: 'flex-start', gap: 2 },
   tight: { letterSpacing: -0.5, flexShrink: 1 },
   heroGrid: { flexDirection: 'row', gap: 12 },
   sheetTop: { backgroundColor: colors.card },

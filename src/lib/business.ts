@@ -1,5 +1,6 @@
 import { doc, getFirestore, onSnapshot, serverTimestamp, setDoc, updateDoc } from '@react-native-firebase/firestore';
 import { useEffect, useState } from 'react';
+import { readAvatar, type AvatarId } from './avatars';
 import type { PaymentAccount } from './ledger';
 import { readDiscounts } from './discount';
 import { readExpenseTypes, type ExpenseType } from './expenses';
@@ -21,6 +22,8 @@ export type Business = {
   expenseTypes: ExpenseType[];
   /** Nama & alamat pemilik, ditulis sendiri di Lainnya → Akun. */
   ownerProfile: OwnerProfile;
+  /** Avatar pilihan pemilik; '' = foto akun Google. */
+  ownerAvatar: AvatarId | '';
 };
 
 export type BusinessState =
@@ -56,7 +59,7 @@ export function useBusiness(uid: string): BusinessState & { retry: () => void } 
         const d = snap.data() as Omit<Business, 'id'>;
         setState({
           status: 'ready',
-          business: { ...d, id: snap.id, paymentAccounts: d.paymentAccounts ?? [], adminTariff: readTariff(d.adminTariff), discounts: readDiscounts(d.discounts), expenseTypes: readExpenseTypes(d.expenseTypes), ownerProfile: readOwnerProfile(d.ownerProfile) },
+          business: { ...d, id: snap.id, paymentAccounts: d.paymentAccounts ?? [], adminTariff: readTariff(d.adminTariff), discounts: readDiscounts(d.discounts), expenseTypes: readExpenseTypes(d.expenseTypes), ownerProfile: readOwnerProfile(d.ownerProfile), ownerAvatar: readAvatar(d.ownerAvatar) },
         });
       },
       (e) =>
@@ -112,4 +115,8 @@ export function setExpenseTypes(bizId: string, list: ExpenseType[]) {
 
 export function setOwnerProfile(bizId: string, p: OwnerProfile) {
   return updateDoc(doc(getFirestore(), `businesses/${bizId}`), { ownerProfile: cleanProfile(p) });
+}
+
+export function setOwnerAvatar(bizId: string, avatar: AvatarId | '') {
+  return updateDoc(doc(getFirestore(), `businesses/${bizId}`), { ownerAvatar: avatar });
 }

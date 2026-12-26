@@ -1,14 +1,15 @@
 import { useRef, useState, type ComponentRef } from 'react';
-import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, type ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SheetModal, SheetPanel } from '../components/BottomSheet';
 import { Card, Divider } from '../components/Card';
 import { FormRow, MoneyInput } from '../components/FormRow';
+import { CountTotal, PiecePad, PieceTable } from '../components/PieceCounter';
 import { PillButton } from '../components/PillButton';
 import { SegmentedControl } from '../components/SegmentedControl';
-import { DENOMINATIONS, cashLines, cashTotal, type Pieces } from '../lib/denominations';
+import { cashLines, cashTotal, type Pieces } from '../lib/denominations';
 import { formatRupiah } from '../lib/format';
 import { countDrawer } from '../lib/walletStore';
-import { colors, font, type } from '../theme';
+import { font, type } from '../theme';
 
 const warn = (title: string) => (e: Error) => Alert.alert(title, e.message);
 
@@ -43,9 +44,10 @@ export function CountSheet({ visible, ...props }: Props & { visible: boolean }) 
 function CountForm({ bizId, uid, book, current, onClose, asking, setAsking }: Props & { asking: boolean; setAsking: (on: boolean) => void }) {
   const [mode, setMode] = useState<Mode>('pieces');
   const [pieces, setPieces] = useState<Pieces>({});
+  const [active, setActive] = useState(0);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const [amt, setAmt] = useState('');
   const saved = useRef(false);
-  const inputs = useRef<(ComponentRef<typeof TextInput> | null)[]>([]);
   const n = mode === 'pieces' ? cashTotal(pieces) : Number(amt || 0);
 
   const save = () => {
@@ -99,15 +101,17 @@ function CountForm({ bizId, uid, book, current, onClose, asking, setAsking }: Pr
     <SheetPanel
       key="count"
       title="Hitung uang di laci"
+      scrollRef={scroll}
       onClose={onClose}
       footer={
-        <View style={styles.footer}>
-          <View style={styles.total}>
-            <Text style={font(600, 14.5, '#FFFFFF')}>Total uang terbilang</Text>
-            <Text style={[font(800, 19, '#FFFFFF'), styles.flex, styles.right]} numberOfLines={1} adjustsFontSizeToFit>{formatRupiah(n)}</Text>
-          </View>
-          <PillButton title="Simpan hitungan" onPress={() => setAsking(true)} />
-        </View>
+        <>
+          <CountTotal value={n} />
+          {mode === 'pieces' ? (
+            <PiecePad active={active} onActive={setActive} onChange={setPieces} doneLabel="Simpan hitungan" onDone={() => setAsking(true)} />
+          ) : (
+            <PillButton title="Simpan hitungan" onPress={() => setAsking(true)} />
+          )}
+        </>
       }
     >
       <SegmentedControl<Mode>
@@ -119,41 +123,7 @@ function CountForm({ bizId, uid, book, current, onClose, asking, setAsking }: Pr
         onChange={setMode}
       />
       {mode === 'pieces' ? (
-        <Card>
-          <View style={[styles.row, styles.head]}>
-            <Text style={[font(600, 12, colors.muted), styles.flex]}>Nominal</Text>
-            <Text style={[font(600, 12, colors.muted), styles.mid]}>Jumlah pecahan</Text>
-            <Text style={[font(600, 12, colors.muted), styles.flex, styles.right]}>Total Rupiah</Text>
-          </View>
-          {cashLines(pieces).map((l, i) => (
-            <View key={l.value}>
-              <Divider />
-              <View style={styles.row}>
-                <Text style={[font(600, 15), styles.flex]}>{formatRupiah(l.value)}</Text>
-                <View style={styles.mid}>
-                  <TextInput
-                    ref={(r) => {
-                      inputs.current[i] = r;
-                    }}
-                    value={pieces[l.value] ?? ''}
-                    onChangeText={(t) => setPieces((p) => ({ ...p, [l.value]: t.replace(/\D/g, '') }))}
-                    placeholder="0"
-                    placeholderTextColor={colors.muted}
-                    keyboardType="number-pad"
-                    maxLength={4}
-                    selectTextOnFocus
-                    returnKeyType={i < DENOMINATIONS.length - 1 ? 'next' : 'done'}
-                    submitBehavior={i < DENOMINATIONS.length - 1 ? 'submit' : 'blurAndSubmit'}
-                    onSubmitEditing={() => inputs.current[i + 1]?.focus()}
-                    accessibilityLabel={`Jumlah pecahan ${formatRupiah(l.value)}`}
-                    style={[font(700, 16), styles.input]}
-                  />
-                </View>
-                <Text style={[font(600, 14.5, l.count ? colors.ink : colors.muted), styles.flex, styles.right]} numberOfLines={1}>{formatRupiah(l.total)}</Text>
-              </View>
-            </View>
-          ))}
-        </Card>
+        <PieceTable pieces={pieces} active={active} onPick={setActive} scrollRef={scroll} />
       ) : (
         <Card>
           <FormRow label="Hitung fisik" info="Hitung uangnya dulu sampai selesai. Angka catatan dan selisihnya baru muncul setelah disimpan.">
@@ -167,14 +137,9 @@ function CountForm({ bizId, uid, book, current, onClose, asking, setAsking }: Pr
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  right: { textAlign: 'right' },
   center: { textAlign: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, minHeight: 48 },
-  head: { minHeight: 36 },
   short: { minHeight: 40 },
-  mid: { width: 104, alignItems: 'center', textAlign: 'center' },
-  input: { width: 76, height: 40, borderRadius: 20, backgroundColor: colors.field, textAlign: 'center', paddingVertical: 0 },
   answer: { textAlign: 'center', paddingVertical: 8 },
   footer: { gap: 10 },
-  total: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.ink, borderRadius: 26, paddingHorizontal: 18, height: 52 },
 });

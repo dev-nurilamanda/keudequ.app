@@ -143,14 +143,16 @@ export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, sync, 
           style={({ pressed }) => [styles.hero, { backgroundColor: pressed ? pressedBg(colors.ink) : colors.ink }]}
         >
           <View style={styles.line}>
-            <Text style={[font(500, 14, '#FFFFFF'), styles.flex]}>{isToday ? 'Untung bersih hari ini' : 'Untung bersih'}</Text>
-            <Text
-              style={[font(800, 27, !net ? colors.heroMuted : net < 0 ? '#FF8A80' : colors.mint), styles.big]}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-            >
-              {net === undefined ? wait : formatRupiah(net)}
-            </Text>
+            <View style={[styles.flex, styles.heroTop]}>
+              <Text style={font(500, 14, '#FFFFFF')}>{isToday ? 'Untung bersih hari ini' : 'Untung bersih'}</Text>
+              <Text
+                style={[font(800, 27, !net ? colors.heroMuted : net < 0 ? '#FF8A80' : colors.mint), styles.big]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {net === undefined ? wait : formatRupiah(net)}
+              </Text>
+            </View>
             <Ionicons name="chevron-forward" size={16} color={colors.heroMuted} />
           </View>
           <View style={styles.stats}>
@@ -286,6 +288,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { flexGrow: 1, paddingHorizontal: 16, paddingBottom: 10, gap: 10 },
   hero: { borderRadius: 24, padding: 16, gap: 12 },
+  heroTop: { alignItems: 'flex-start', gap: 2 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   big: { letterSpacing: -0.5, flexShrink: 1 },
   stats: { flexDirection: 'row', gap: 8 },

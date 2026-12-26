@@ -806,3 +806,14 @@ Draf: `docs/design/transfer-utang/draf.png` (nama & angka contoh).
 - Given total 17.000, When uang diterima 12.000 dan sisanya DANA, Then laci +12.000, DANA +5.000, penjualan 17.000, untung tidak berubah.
 - Batas: tunai + satu dompet, hanya penjualan produk. Dua dompet tanpa tunai belum bisa.
 - **Sebelum ada kasir:** rules belum memeriksa isi `split` (jumlahnya antara 0 dan total).
+
+## Build #88: Hitung uang, avatar, nilai di bawah judul (Nuril 26 Des, dibangun, menunggu uji di HP Nuril)
+**Masalah:** keyboard HP menutupi pecahan dan totalnya saat menghitung uang di laci.
+1. Hitung laci: papan angka sendiri (`src/components/PieceCounter.tsx`), delapan pecahan dan total selalu terlihat. "Ketik total" tetap memakai keyboard HP karena isiannya satu. Draf: docs/design/hitung-uang/draf.png.
+2. Lainnya > Hitung uang: alat yang sama untuk uang apa saja. Tidak menyimpan dan tidak mengubah catatan. "Hitung lagi" bertanya dulu karena tombolnya di tempat yang sama dengan "Lanjut".
+3. Penjualan dan Laporan: nilai untung pindah ke bawah judulnya, rata kiri.
+4. Akun > ketuk foto: 11 avatar bawaan, atau kembali ke foto Google. Disimpan di dokumen usaha (`ownerAvatar`), jadi hanya pemilik. Gambar sumber: docs/design/avatar.
+
+- Given hitungan 7 x 500 dan 13 x 1.000, When dilihat totalnya, Then 16.500; laci baru berubah sesudah "Ya, sudah benar".
+- Given Hitung uang dari Lainnya, When dihitung berapa pun, Then saldo laci dan jurnal tidak berubah.
+- Tidak dikerjakan: unggah foto sendiri (butuh izin galeri dan tempat penyimpanan). Avatar untuk kasir menunggu fitur karyawan.
