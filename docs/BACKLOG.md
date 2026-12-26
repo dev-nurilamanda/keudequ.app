@@ -861,7 +861,8 @@ Draf: docs/design/filter-produk/filter.png.
 - Chip kategori dan filter selalu sama. Filter aktif tampil sebagai label dengan tombol lepas. Kosong lagi setiap layar dibuka.
 
 ### Tambahan #91 (b): wajib isi sebelum simpan produk (permintaan Nuril 27 Des, BELUM dikerjakan)
-Draf: docs/design/filter-produk/wajib-isi.png (rincian usulan, menunggu persetujuan Nuril).
+Draf: docs/design/filter-produk/wajib-isi.png.
+- Keputusan Nuril 27 Des: Modal dan Harga jual wajib ada sejak produk pertama kali dibuat, semua jenis termasuk Jasa; sesudahnya tetap bisa diubah.
 - Wajib: Nama, Kategori, Provider (bila barisnya tampil), Sumber modal, Modal, Harga jual, Stok (barang). Satuan kosong = pcs.
 - Kosong berbeda dengan 0: modal 0 dan stok 0 boleh bila diketik; harga jual harus lebih dari 0. Sekarang harga jual kosong tersimpan sebagai 0.
 - Jasa dengan modal 0: Sumber modal tidak diminta.
