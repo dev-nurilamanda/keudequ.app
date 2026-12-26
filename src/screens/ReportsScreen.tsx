@@ -1,10 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
-import { useEffect, useRef, useState, type ComponentProps } from 'react';
+import { useEffect, useRef, useState, type ComponentProps, type ComponentRef } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { DayPicker } from '../components/DayPicker';
+import { MonthPicker } from '../components/MonthPicker';
 import { PillButton } from '../components/PillButton';
 import { Screen } from '../components/Screen';
+import { SegmentedControl } from '../components/SegmentedControl';
 import { SyncBadge } from '../components/SyncBadge';
 import { openBons, receivableAt } from '../lib/bon';
 import { dayKey, dayRange } from '../lib/day';
@@ -18,6 +20,7 @@ import type { SyncStatus } from '../lib/sync';
 import { useJournalSince, useSettlements } from '../lib/walletStore';
 import { CASH_WALLET, type Wallet, type WalletKind } from '../lib/wallets';
 import { colors, font, pressedBg, pressedScale, type } from '../theme';
+import { MonthReportView } from './MonthReportView';
 import { ReportDetailSheet, type ReportDetail } from './ReportDetailSheet';
 import { CountSheet } from './ReportSheets';
 
@@ -45,6 +48,12 @@ const KIND_TILE: Record<Exclude<WalletKind, 'cash'>, { label: string; icon: Comp
   goods: { label: 'Barang', icon: 'cube-outline', unit: 'dompet' },
 };
 
+type Span = 'day' | 'month';
+const SPANS: { value: Span; label: string }[] = [
+  { value: 'day', label: 'Hari' },
+  { value: 'month', label: 'Bulan' },
+];
+
 /**
  * Laporan satu layar (Nuril 25 Des, docs/design/laporan/draf.png): untung, total harta, lalu enam kotak
  * tempat uangnya berada (jumlahnya = total harta). Rinciannya di lembar bawah, supaya tidak perlu menggulir.
@@ -56,6 +65,13 @@ export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, sync, 
   const [picked, setPicked] = useState<string | null>(null);
   const day = picked && picked < today ? picked : today;
   const isToday = day === today;
+  const [span, setSpan] = useState<Span>('day');
+  // null = bulan ini.
+  const [pickedMonth, setPickedMonth] = useState<string | null>(null);
+  const thisMonth = today.slice(0, 7);
+  const month = pickedMonth && pickedMonth < thisMonth ? pickedMonth : thisMonth;
+  const monthly = span === 'month';
+  const page = useRef<ComponentRef<typeof ScrollView>>(null);
   const other = useDaySales(bizId, isToday ? null : day);
   const sales = isToday ? todaySales : other.sales;
   const { from, to } = dayRange(day);
@@ -128,102 +144,124 @@ export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, sync, 
       nav={
         <>
           <SyncBadge status={sync} compact quiet />
-          <DayPicker day={day} today={today} onChange={(d) => setPicked(d >= today ? null : d)} />
+          {monthly ? (
+            <MonthPicker month={month} last={thisMonth} onChange={setPickedMonth} />
+          ) : (
+            <DayPicker day={day} today={today} onChange={(d) => setPicked(d >= today ? null : d)} />
+          )}
         </>
       }
     >
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {error ? <Text style={[font(600, 13, colors.loss), styles.note]}>Data gagal dimuat: {error}</Text> : null}
-        {bonError ? <Text style={[font(600, 13, colors.loss), styles.note]}>Bon gagal dimuat: {bonError}</Text> : null}
+      <ScrollView ref={page} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <SegmentedControl options={SPANS} value={span} onChange={setSpan} />
+        {monthly ? (
+          <MonthReportView
+            bizId={bizId}
+            month={month}
+            isOwner={isOwner}
+            onOpenDay={(d) => {
+              setPicked(d >= today ? null : d);
+              setSpan('day');
+              page.current?.scrollTo({ y: 0, animated: false });
+            }}
+          />
+        ) : (
+          <>
+            {error ? <Text style={[font(600, 13, colors.loss), styles.note]}>Data gagal dimuat: {error}</Text> : null}
+            {bonError ? <Text style={[font(600, 13, colors.loss), styles.note]}>Bon gagal dimuat: {bonError}</Text> : null}
 
-        <Pressable
-          onPress={() => recap && setDetail('profit')}
-          accessibilityRole="button"
-          accessibilityHint="Lihat rincian untung"
-          style={({ pressed }) => [styles.hero, { backgroundColor: pressed ? pressedBg(colors.ink) : colors.ink }]}
-        >
-          <View style={styles.line}>
-            <View style={[styles.flex, styles.heroTop]}>
-              <Text style={font(500, 14, '#FFFFFF')}>{isToday ? 'Untung bersih hari ini' : 'Untung bersih'}</Text>
-              <Text
-                style={[font(800, 27, !net ? colors.heroMuted : net < 0 ? '#FF8A80' : colors.mint), styles.big]}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-              >
-                {net === undefined ? wait : formatRupiah(net)}
+            <Pressable
+              onPress={() => recap && setDetail('profit')}
+              accessibilityRole="button"
+              accessibilityHint="Lihat rincian untung"
+              style={({ pressed }) => [styles.hero, { backgroundColor: pressed ? pressedBg(colors.ink) : colors.ink }]}
+            >
+              <View style={styles.line}>
+                <View style={[styles.flex, styles.heroTop]}>
+                  <Text style={font(500, 14, '#FFFFFF')}>{isToday ? 'Untung bersih hari ini' : 'Untung bersih'}</Text>
+                  <Text
+                    style={[font(800, 27, !net ? colors.heroMuted : net < 0 ? '#FF8A80' : colors.mint), styles.big]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                  >
+                    {net === undefined ? wait : formatRupiah(net)}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color={colors.heroMuted} />
+              </View>
+              <View style={styles.stats}>
+                <Stat label="Pendapatan" value={num(recap?.revenue)} />
+                <Stat label="HPP" value={num(recap?.cost)} />
+                <Stat label="Pengeluaran" value={num(recap?.expense)} />
+              </View>
+            </Pressable>
+
+            <Pressable
+              onPress={() => (hideDrawer ? count() : assets !== null && setDetail('assets'))}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.assets, styles.line, pressed && { backgroundColor: colors.pressed }]}
+            >
+              <Text style={[font(500, 14), styles.flex]}>{isToday ? 'Total harta' : 'Total harta akhir hari'}</Text>
+              <Text style={[hideDrawer ? font(600, 13.5, colors.muted) : font(800, 20), styles.big]} numberOfLines={1} adjustsFontSizeToFit>
+                {hideDrawer ? 'Hitung laci dulu' : assets === null ? bonWait : formatRupiah(assets)}
               </Text>
+              <Ionicons name="chevron-forward" size={16} color={colors.muted} />
+            </Pressable>
+
+            <View style={styles.pair}>
+              <Tile
+                icon="cash-outline"
+                label="Laci tunai"
+                value={hideDrawer ? 'Belum dihitung' : num(recap?.drawerBalance)}
+                soft={hideDrawer}
+                sub={
+                  !recap
+                    ? ''
+                    : hideDrawer
+                      ? 'Ketuk untuk hitung'
+                      : recap.countedAt === null
+                        ? 'Menurut catatan'
+                        : recap.drawerDiff
+                          ? `${formatTime(recap.countedAt)}, ${recap.drawerDiff < 0 ? 'kurang' : 'lebih'} ${formatNumber(Math.abs(recap.drawerDiff))}`
+                          : `Dihitung ${formatTime(recap.countedAt)}, pas`
+                }
+                onPress={() => (hideDrawer ? count() : recap && setDetail('cash'))}
+              />
+              <Tile
+                icon="people-outline"
+                label="Bon"
+                value={owed === null ? bonWait : formatNumber(owed)}
+                sub={owed === null ? '' : people ? `${people} orang` : 'Tidak ada'}
+                onPress={() => owed !== null && setDetail('debt')}
+              />
             </View>
-            <Ionicons name="chevron-forward" size={16} color={colors.heroMuted} />
-          </View>
-          <View style={styles.stats}>
-            <Stat label="Pendapatan" value={num(recap?.revenue)} />
-            <Stat label="HPP" value={num(recap?.cost)} />
-            <Stat label="Pengeluaran" value={num(recap?.expense)} />
-          </View>
-        </Pressable>
+            <View style={styles.pair}>
+              {kindTile('bank')}
+              {kindTile('ewallet')}
+            </View>
+            <View style={styles.pair}>
+              {kindTile('server')}
+              {kindTile('goods')}
+            </View>
 
-        <Pressable
-          onPress={() => (hideDrawer ? count() : assets !== null && setDetail('assets'))}
-          accessibilityRole="button"
-          style={({ pressed }) => [styles.assets, styles.line, pressed && { backgroundColor: colors.pressed }]}
-        >
-          <Text style={[font(500, 14), styles.flex]}>{isToday ? 'Total harta' : 'Total harta akhir hari'}</Text>
-          <Text style={[hideDrawer ? font(600, 13.5, colors.muted) : font(800, 20), styles.big]} numberOfLines={1} adjustsFontSizeToFit>
-            {hideDrawer ? 'Hitung laci dulu' : assets === null ? bonWait : formatRupiah(assets)}
-          </Text>
-          <Ionicons name="chevron-forward" size={16} color={colors.muted} />
-        </Pressable>
-
-        <View style={styles.pair}>
-          <Tile
-            icon="cash-outline"
-            label="Laci tunai"
-            value={hideDrawer ? 'Belum dihitung' : num(recap?.drawerBalance)}
-            soft={hideDrawer}
-            sub={
-              !recap
-                ? ''
-                : hideDrawer
-                  ? 'Ketuk untuk hitung'
-                  : recap.countedAt === null
-                    ? 'Menurut catatan'
-                    : recap.drawerDiff
-                      ? `${formatTime(recap.countedAt)}, ${recap.drawerDiff < 0 ? 'kurang' : 'lebih'} ${formatNumber(Math.abs(recap.drawerDiff))}`
-                      : `Dihitung ${formatTime(recap.countedAt)}, pas`
-            }
-            onPress={() => (hideDrawer ? count() : recap && setDetail('cash'))}
-          />
-          <Tile
-            icon="people-outline"
-            label="Bon"
-            value={owed === null ? bonWait : formatNumber(owed)}
-            sub={owed === null ? '' : people ? `${people} orang` : 'Tidak ada'}
-            onPress={() => owed !== null && setDetail('debt')}
-          />
-        </View>
-        <View style={styles.pair}>
-          {kindTile('bank')}
-          {kindTile('ewallet')}
-        </View>
-        <View style={styles.pair}>
-          {kindTile('server')}
-          {kindTile('goods')}
-        </View>
-
-        {missing ? (
-          <Text style={[font(600, 13, colors.loss), styles.note]}>{missing} transaksi tidak ikut tersalin karena dompet pembayarannya belum ada saat dicatat.</Text>
-        ) : null}
+            {missing ? (
+              <Text style={[font(600, 13, colors.loss), styles.note]}>{missing} transaksi tidak ikut tersalin karena dompet pembayarannya belum ada saat dicatat.</Text>
+            ) : null}
+          </>
+        )}
       </ScrollView>
 
-      <View style={styles.buttons}>
-        {isToday ? <PillButton title="Hitung laci" variant="secondary" onPress={count} disabled={!recap} style={styles.count} /> : null}
-        <PillButton
-          title={copiedDay === day ? 'Jurnal disalin ✓' : ready && !rows.length ? 'Belum ada jurnal' : `Salin jurnal ${formatShortDay(day)}`}
-          onPress={copy}
-          disabled={!rows.length}
-          style={styles.copy}
-        />
-      </View>
+      {monthly ? null : (
+        <View style={styles.buttons}>
+          {isToday ? <PillButton title="Hitung laci" variant="secondary" onPress={count} disabled={!recap} style={styles.count} /> : null}
+          <PillButton
+            title={copiedDay === day ? 'Jurnal disalin ✓' : ready && !rows.length ? 'Belum ada jurnal' : `Salin jurnal ${formatShortDay(day)}`}
+            onPress={copy}
+            disabled={!rows.length}
+            style={styles.copy}
+          />
+        </View>
+      )}
 
       {recap ? (
         <>

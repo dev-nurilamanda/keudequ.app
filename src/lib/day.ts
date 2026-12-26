@@ -41,6 +41,17 @@ export function shiftDay(day: string, by: number) {
   return calendarKey(new Date(y, m - 1, d + by));
 }
 
+/** Geser bulan "yyyy-mm": shiftMonth("2026-12", 1) → "2027-01". */
+export function shiftMonth(month: string, by: number) {
+  const [y, m] = month.split('-').map(Number);
+  return calendarKey(new Date(y, m - 1 + by, 1)).slice(0, 7);
+}
+
+/** Rentang [mulai, akhir) satu bulan, mengikuti batas hari pertamanya masing-masing. */
+export function monthRange(month: string) {
+  return { from: fromDayKey(`${month}-01`).getTime(), to: fromDayKey(`${shiftMonth(month, 1)}-01`).getTime() };
+}
+
 /** Rentang [mulai, akhir) satu hari dalam milidetik. */
 export function dayRange(day: string) {
   return { from: fromDayKey(day).getTime(), to: fromDayKey(shiftDay(day, 1)).getTime() };

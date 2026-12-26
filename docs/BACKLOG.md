@@ -826,3 +826,13 @@ Draf: `docs/design/transfer-utang/draf.png` (nama & angka contoh).
 - Given nominal 40.000 dan admin 5.000, When Dipotong, Then bayar 40.000 dan kirim 35.000; When Ditambah, Then bayar 45.000 dan kirim 40.000.
 - Jurnal tidak berubah, hanya tampilannya.
 - Usul, belum dikerjakan: baris "Diterima pelanggan" di detail transaksi Dipotong, karena judulnya memakai nominal.
+
+## Build #90: Laporan Hari | Bulan (Nuril 26 Des, dibangun, menunggu uji di HP Nuril)
+**Masalah:** akumulasi untung hilang dari Laporan sejak build #85, hanya bisa dilihat di Sheet.
+- Laporan: pilihan Hari | Bulan. Bulan berisi untung bersih, untung per sumber (penjualan, transfer, tarik tunai), pengeluaran per jenis, ambil pribadi dibanding untung bersih, dan untung per hari (ketuk = laporan hari itu).
+- Dihitung dari rekap harian yang sama dengan layar Hari (`src/lib/monthReport.ts`), jadi jumlah harian selalu sama dengan sebulan.
+- Biaya bank transfer masuk Pengeluaran, sama seperti layar Hari. Karena itu jumlah Untung per sumber = Pendapatan - HPP.
+- Tidak dijumlahkan: saldo, bon, dan total harta (posisi, bukan arus), tambah modal, nominal titipan pelanggan.
+- Ambil pribadi hanya tampil untuk pemilik. Datanya masih bisa dibaca kasir lewat rules, lihat syarat sebelum ada kasir.
+- Given ambil pribadi 220.000 dan untung bersih 190.000, When Bulan dibuka, Then merah "Lebih 30.000 dari untung bersih, ini memakan modal".
+- Belum: minggu dan tahun.

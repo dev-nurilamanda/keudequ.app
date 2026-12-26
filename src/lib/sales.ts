@@ -19,7 +19,7 @@ import { isApart, isOwed, trxLines, trxMoney, trxTitle, type Platform, type TrxI
 import { findPlatform } from './platforms';
 import { addJournal, addSettlement } from './walletStore';
 import { CASH_WALLET, reverseLines, saleLines, type Wallet } from './wallets';
-import { dayKey, dayRange } from './day';
+import { dayKey, dayRange, monthRange } from './day';
 
 export type { Payment, PaymentMethod, Sale, SaleItem } from './ledger';
 
@@ -360,25 +360,35 @@ export function toSale(id: string, d: Record<string, unknown>, pending: boolean)
  * (daftar kosong terlihat seperti "tidak ada penjualan" — salah tanpa peringatan).
  */
 export function useDaySales(bizId: string, day: string | null, max = 500) {
-  // Ditandai harinya: saat pindah hari, isi hari sebelumnya tidak sempat tampil di bawah tanggal yang baru.
-  const [got, setGot] = useState<{ day: string; sales: Sale[] | null; error: string | null } | null>(null);
+  return useSalesIn(bizId, day, max);
+}
+
+/** Penjualan satu bulan ("yyyy-mm"). Tanpa batas jumlah: total yang terpotong diam-diam lebih buruk daripada lambat. */
+export function useMonthSales(bizId: string, month: string) {
+  return useSalesIn(bizId, month);
+}
+
+/** `span` = hari "yyyy-mm-dd" atau bulan "yyyy-mm". */
+function useSalesIn(bizId: string, span: string | null, max?: number) {
+  // Ditandai rentangnya: saat pindah hari, isi hari sebelumnya tidak sempat tampil di bawah tanggal yang baru.
+  const [got, setGot] = useState<{ span: string; sales: Sale[] | null; error: string | null } | null>(null);
   useEffect(() => {
-    if (!day) return;
-    const { from, to } = dayRange(day);
+    if (!span) return;
+    const { from, to } = span.length === 7 ? monthRange(span) : dayRange(span);
     return onSnapshot(
       query(
         collection(getFirestore(), `businesses/${bizId}/sales`),
         where('clientCreatedAt', '>=', from),
         where('clientCreatedAt', '<', to),
         orderBy('clientCreatedAt', 'desc'),
-        limit(max),
+        ...(max === undefined ? [] : [limit(max)]),
       ),
       { includeMetadataChanges: true },
-      (snap) => setGot({ day, sales: snap.docs.map((d) => toSale(d.id, d.data(), d.metadata.hasPendingWrites)), error: null }),
-      (e) => setGot({ day, sales: null, error: e.message }),
+      (snap) => setGot({ span, sales: snap.docs.map((d) => toSale(d.id, d.data(), d.metadata.hasPendingWrites)), error: null }),
+      (e) => setGot({ span, sales: null, error: e.message }),
     );
-  }, [bizId, day, max]);
-  const mine = got && got.day === day ? got : null;
+  }, [bizId, span, max]);
+  const mine = got && got.span === span ? got : null;
   return { sales: mine?.sales ?? null, error: mine?.error ?? null };
 }
 
