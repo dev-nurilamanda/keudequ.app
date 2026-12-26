@@ -817,3 +817,12 @@ Draf: `docs/design/transfer-utang/draf.png` (nama & angka contoh).
 - Given hitungan 7 x 500 dan 13 x 1.000, When dilihat totalnya, Then 16.500; laci baru berubah sesudah "Ya, sudah benar".
 - Given Hitung uang dari Lainnya, When dihitung berapa pun, Then saldo laci dan jurnal tidak berubah.
 - Tidak dikerjakan: unggah foto sendiri (butuh izin galeri dan tempat penyimpanan). Avatar untuk kasir menunggu fitur karyawan.
+
+## Build #89: formulir Transfer & tarik tunai tanpa menggulir (video Nuril 26 Des, dibangun, menunggu uji di HP Nuril)
+**Masalah:** angka penentu (dibayar, dikirim, untung) ada paling bawah, jadi harus digulir setiap mencatat. Akibatnya Ditambah dan Dipotong gampang tertukar.
+- Tiga angka selalu di atas tombol Simpan: Pelanggan bayar, Kamu kirim, Untung (Tarik tunai: Pelanggan kirim, Kamu serahkan). Biaya bank, admin terpisah, dan uang muka bon ditulis kecil di bawah angkanya.
+- Tunai | Utang satu baris di kartu utama. Nama penerima/catatan dan diskon dilipat; kalau terisi, isinya tetap terlihat saat dilipat.
+- Terpisah dan Utang masih digulir sedikit karena ada isian tambahan, tetapi tiga angka tetap terlihat.
+- Given nominal 40.000 dan admin 5.000, When Dipotong, Then bayar 40.000 dan kirim 35.000; When Ditambah, Then bayar 45.000 dan kirim 40.000.
+- Jurnal tidak berubah, hanya tampilannya.
+- Usul, belum dikerjakan: baris "Diterima pelanggan" di detail transaksi Dipotong, karena judulnya memakai nominal.
