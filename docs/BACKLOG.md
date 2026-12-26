@@ -836,3 +836,20 @@ Draf: `docs/design/transfer-utang/draf.png` (nama & angka contoh).
 - Ambil pribadi hanya tampil untuk pemilik. Datanya masih bisa dibaca kasir lewat rules, lihat syarat sebelum ada kasir.
 - Given ambil pribadi 220.000 dan untung bersih 190.000, When Bulan dibuka, Then merah "Lebih 30.000 dari untung bersih, ini memakan modal".
 - Belum: minggu dan tahun.
+
+## RANCANGAN build #91: pembagian laba (konsep disetujui Nuril 26 Des, BELUM dikerjakan, menunggu tambahan dan perintah build)
+Draf: docs/design/pembagian-laba/draf.png.
+- Bawaan: Tanam modal 50%, Ambil pribadi 30%, Dana cadangan 20%. Bisa diubah di Lainnya > Pembagian laba (pemilik), jumlah wajib 100%.
+- Laporan > Bulan, kartu "Pembagian laba". Bulan berjalan: perkiraan saja. Bulan selesai: tombol "Bagi laba", periksa, lalu catat sekali.
+- Yang dibagi = untung bersih - bon bulan itu yang belum dibayar. Rugi atau nol: tidak ada tombol bagi.
+- Satu bulan hanya bisa dibagi sekali (juga saat offline atau diketuk dua kali).
+- Ambil pribadi di tengah bulan memotong jatah bulan itu.
+- Jurnal: Ambil pribadi (prive) dan Pindah saldo ke dompet cadangan. Tanam modal tanpa jurnal (laba ditahan), jangan dicatat sebagai Tambah modal.
+- Cadangan tetap harta usaha, bukan pengeluaran. Sudah mencapai batas: bagiannya menjadi modal.
+- Saldo laci atau dompet asal kurang: beri peringatan.
+- Pembagian pertama yang disarankan: laba Januari 2027, awal Februari.
+
+- Given yang dibagi 200.000, When 50/30/20, Then modal 100.000, pribadi 60.000, cadangan 40.000.
+- Given jatah pribadi 60.000 dan sudah diambil 25.000, When dibagi, Then Ambil pribadi yang dicatat 35.000.
+- **Perlu diputuskan:** bila yang sudah diambil melebihi jatah, dan pembulatan rupiah (usul: sisanya masuk modal).
+- **Tambahan dari Nuril:** (menyusul)
