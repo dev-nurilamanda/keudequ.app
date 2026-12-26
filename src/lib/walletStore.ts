@@ -277,6 +277,46 @@ export function ownerMoney(bizId: string, uid: string, wallet: Wallet, mode: Own
   return batch.commit();
 }
 
+/**
+ * Catat pembagian laba satu bulan: ambil pribadi + pindah ke dompet cadangan, satu batch. Bagian modal tidak
+ * dijurnal, hanya disebut di `kept`. Tanda `share` di jurnalnya = bulan itu sudah dibagi.
+ */
+export function recordShare(
+  bizId: string,
+  uid: string,
+  s: { month: string; title: string; kept: number; personal: number; from?: Wallet; reserve: number; reserveFrom?: Wallet; reserveTo?: Wallet },
+) {
+  const batch = writeBatch(getFirestore());
+  const at = Date.now();
+  const meta = { share: s.month, kept: s.kept };
+  if (s.personal && s.from) addJournal(batch, bizId, uid, { kind: 'drawing', note: s.title, lines: ownerLines('drawing', s.from.id, s.personal), meta, at });
+  if (s.reserve && s.reserveFrom && s.reserveTo)
+    addJournal(batch, bizId, uid, {
+      kind: 'move',
+      note: `${s.title}: dana cadangan`,
+      lines: moveLines(s.reserveFrom.id, s.reserveTo.id, s.reserve),
+      meta: { ...meta, from: s.reserveFrom.name, to: s.reserveTo.name },
+      at: at + 1,
+    });
+  return batch.commit();
+}
+
+/** Jurnal pembagian laba satu bulan. `sure` = jawaban server, bukan hanya cache HP (HP baru bisa belum tahu). */
+export function useShareJournals(bizId: string, month: string, enabled: boolean) {
+  const [got, setGot] = useState<{ month: string; journals: Journal[] | null; sure: boolean; error: string | null } | null>(null);
+  useEffect(() => {
+    if (!enabled) return;
+    return onSnapshot(
+      query(collection(getFirestore(), `businesses/${bizId}/journal`), where('meta.share', '==', month)),
+      { includeMetadataChanges: true },
+      (snap) => setGot({ month, journals: snap.docs.map((d) => toJournal(d.id, d.data(), d.metadata.hasPendingWrites)), sure: !snap.metadata.fromCache, error: null }),
+      (e) => setGot({ month, journals: null, sure: false, error: e.message }),
+    );
+  }, [bizId, month, enabled]);
+  const mine = got && got.month === month ? got : null;
+  return { journals: mine?.journals ?? null, sure: mine?.sure ?? false, error: mine?.error ?? null };
+}
+
 export function moveBalance(bizId: string, uid: string, from: Wallet, to: Wallet, amount: number, fee: number, note = '', feeBy?: string) {
   const batch = writeBatch(getFirestore());
   addJournal(batch, bizId, uid, {

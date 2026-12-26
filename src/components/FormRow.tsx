@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { applyMoneyEdit, moneyField } from '../lib/money';
@@ -29,8 +30,9 @@ export function MoneyInput({
   onChangeText,
   onFocus,
   onBlur,
+  error,
   ...rest
-}: { value: string; onChangeText: (t: string) => void } & Omit<TextInputProps, 'value' | 'onChangeText'>) {
+}: { error?: boolean; value: string; onChangeText: (t: string) => void } & Omit<TextInputProps, 'value' | 'onChangeText'>) {
   const { input, display } = moneyField(value);
   const [focused, setFocused] = useState(false);
   // Baru disentuh = seluruh angka terpilih (ketikan pertama mengganti angka lama), seperti selectTextOnFocus.
@@ -39,7 +41,7 @@ export function MoneyInput({
   const range = useRef(false);
   return (
     // Lebar tetap (muat Rp9.999.999.999): kotak & "Rp" tidak bergeser setiap angka bertambah.
-    <View style={styles.money}>
+    <View style={[styles.money, error && fieldError]}>
       <Text style={font(600, 13, colors.muted)}>Rp</Text>
       <View style={styles.field}>
         <View style={styles.shown} pointerEvents="none">
@@ -92,6 +94,20 @@ export function MoneyInput({
   );
 }
 
+/** Bingkai merah untuk isian wajib yang masih kosong. */
+export const fieldError = { borderWidth: 1.5, borderColor: colors.loss };
+
+/** Alasan di bawah isian wajib. */
+export function FieldError({ text }: { text?: string }) {
+  if (!text) return null;
+  return (
+    <View style={styles.error}>
+      <Ionicons name="alert-circle" size={14} color={colors.loss} />
+      <Text style={font(600, 12.5, colors.loss)}>{text}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
   flex: { flex: 1, gap: 2 },
@@ -106,6 +122,7 @@ const styles = StyleSheet.create({
     paddingRight: 14,
     gap: 4,
   },
+  error: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 5, paddingHorizontal: 18, paddingBottom: 10 },
   field: { flex: 1, justifyContent: 'center' },
   shown: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
   selected: { backgroundColor: '#BFE8D4', borderRadius: 4 },

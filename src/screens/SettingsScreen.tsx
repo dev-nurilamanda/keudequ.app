@@ -29,6 +29,7 @@ import { AboutPage } from './AboutPage';
 import { ExportSheet } from './ExportSheet';
 import { HistoryScreen } from './HistoryScreen';
 import { ReportsScreen } from './ReportsScreen';
+import { ShareRuleSheet } from './ShareRuleSheet';
 import { TariffSheet } from './TariffSheet';
 
 type Props = {
@@ -63,7 +64,7 @@ const SYNC_SUB: Record<SyncStatus['state'], string> = {
  * (Laporan), Pengaturan, Data. Akun, Laporan & Data dibuka sebagai halaman sendiri; Pengeluaran jadi tab (Nuril 21 Des).
  */
 export function SettingsScreen({ user, business, sync, todaySales, wallets, productExists, onOpenDay, onOpenWallet, onSettle }: Props) {
-  const [open, setOpen] = useState<'export' | 'tariff' | 'discount' | 'money' | null>(null);
+  const [open, setOpen] = useState<'export' | 'tariff' | 'discount' | 'share' | 'money' | null>(null);
   const [page, setPage] = useState<'account' | 'reports' | 'history' | 'data' | 'about' | null>(null);
   const isOwner = business.members[user.uid] === 'owner';
   const pending = sync.state === 'pending';
@@ -107,6 +108,7 @@ export function SettingsScreen({ user, business, sync, todaySales, wallets, prod
         bizId={business.id}
         todaySales={todaySales}
         wallets={wallets}
+        shareRule={business.profitShare}
         sync={sync}
         onOpenDay={onOpenDay}
         onOpenWallet={onOpenWallet}
@@ -169,6 +171,8 @@ export function SettingsScreen({ user, business, sync, todaySales, wallets, prod
               <SettingsRow icon="swap-vertical-outline" title="Tarif admin transfer" onPress={() => setOpen('tariff')} />
               <Divider />
               <SettingsRow icon="pricetag-outline" title="Diskon" onPress={() => setOpen('discount')} />
+              <Divider />
+              <SettingsRow icon="pie-chart-outline" title="Pembagian laba" onPress={() => setOpen('share')} />
             </Card>
           </>
         ) : null}
@@ -194,6 +198,7 @@ export function SettingsScreen({ user, business, sync, todaySales, wallets, prod
       <MoneyCountSheet visible={open === 'money'} onClose={() => setOpen(null)} />
       <ExportSheet visible={open === 'export'} business={business} onClose={() => setOpen(null)} />
       <TariffSheet visible={open === 'tariff'} business={business} onClose={() => setOpen(null)} />
+      <ShareRuleSheet visible={open === 'share'} business={business} wallets={wallets} onClose={() => setOpen(null)} />
       <DiscountSheet visible={open === 'discount'} business={business} onClose={() => setOpen(null)} />
     </Screen>
   );

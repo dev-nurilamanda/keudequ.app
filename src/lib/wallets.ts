@@ -55,7 +55,7 @@ export type Journal = {
   lines: Line[];
   wallets: string[];
   /** Nama dompet asal/tujuan saat pindah saldo (nama boleh diganti kemudian, jurnal tidak). */
-  meta?: { from?: string; to?: string; trx?: 'transfer' | 'withdraw'; cat?: string; act?: MoveAct; counted?: number; feeBy?: string };
+  meta?: { from?: string; to?: string; trx?: 'transfer' | 'withdraw'; cat?: string; act?: MoveAct; counted?: number; feeBy?: string; /** Pembagian laba bulan "yyyy-mm" ini. */ share?: string; /** Bagian yang tetap jadi modal saat dibagi. */ kept?: number };
   /** UID pencatat. */
   by?: string;
   pending?: boolean;
@@ -258,6 +258,9 @@ export function saleLines(sale: SaleForJournal, wallets: Wallet[]): Line[] | nul
     ...keep.map(([acc, v]) => ({ acc, amt: -v })),
   ]);
 }
+
+/** Tempat dana cadangan: bank atau e-wallet. Dompet jenis Tunai ikut terhitung sebagai isi laci, jadi tidak ditawarkan. */
+export const isReserve = (w: Pick<Wallet, 'active' | 'kind'>) => w.active && (w.kind === 'bank' || w.kind === 'ewallet');
 
 /** Total uang di semua dompet aktif. Barang tidak ikut: harta, tapi tidak bisa dipakai membayar. */
 export const totalBalance = (wallets: Wallet[]) => wallets.filter((w) => w.active && w.kind !== 'goods').reduce((s, w) => s + w.balance, 0);

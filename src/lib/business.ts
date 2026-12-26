@@ -4,6 +4,7 @@ import { readAvatar, type AvatarId } from './avatars';
 import type { PaymentAccount } from './ledger';
 import { readDiscounts } from './discount';
 import { readExpenseTypes, type ExpenseType } from './expenses';
+import { readShare, type ShareRule } from './profitShare';
 import { cleanProfile, readOwnerProfile, type OwnerProfile } from './profile';
 import { readTariff, type AdminTariff } from './transfer';
 
@@ -24,6 +25,8 @@ export type Business = {
   ownerProfile: OwnerProfile;
   /** Avatar pilihan pemilik; '' = foto akun Google. */
   ownerAvatar: AvatarId | '';
+  /** Pembagian laba bersih (persen), diatur pemilik di Lainnya → Pembagian laba. */
+  profitShare: ShareRule;
 };
 
 export type BusinessState =
@@ -59,7 +62,7 @@ export function useBusiness(uid: string): BusinessState & { retry: () => void } 
         const d = snap.data() as Omit<Business, 'id'>;
         setState({
           status: 'ready',
-          business: { ...d, id: snap.id, paymentAccounts: d.paymentAccounts ?? [], adminTariff: readTariff(d.adminTariff), discounts: readDiscounts(d.discounts), expenseTypes: readExpenseTypes(d.expenseTypes), ownerProfile: readOwnerProfile(d.ownerProfile), ownerAvatar: readAvatar(d.ownerAvatar) },
+          business: { ...d, id: snap.id, paymentAccounts: d.paymentAccounts ?? [], adminTariff: readTariff(d.adminTariff), discounts: readDiscounts(d.discounts), expenseTypes: readExpenseTypes(d.expenseTypes), ownerProfile: readOwnerProfile(d.ownerProfile), ownerAvatar: readAvatar(d.ownerAvatar), profitShare: readShare(d.profitShare) },
         });
       },
       (e) =>
@@ -119,4 +122,8 @@ export function setOwnerProfile(bizId: string, p: OwnerProfile) {
 
 export function setOwnerAvatar(bizId: string, avatar: AvatarId | '') {
   return updateDoc(doc(getFirestore(), `businesses/${bizId}`), { ownerAvatar: avatar });
+}
+
+export function setProfitShare(bizId: string, r: ShareRule) {
+  return updateDoc(doc(getFirestore(), `businesses/${bizId}`), { profitShare: { ...readShare(r) } });
 }

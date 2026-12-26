@@ -14,6 +14,7 @@ import { formatNumber, formatRupiah } from '../lib/format';
 import { journalRows, journalTsv, withoutJournal } from '../lib/journalSheet';
 import { summarize, type Sale } from '../lib/ledger';
 import { balancesAt, buildRecap, drawerFlow, totalAssets } from '../lib/recap';
+import type { ShareRule } from '../lib/profitShare';
 import { formatShortDay, formatTime } from '../lib/reports';
 import { useDaySales, useDebtSales } from '../lib/sales';
 import type { SyncStatus } from '../lib/sync';
@@ -31,6 +32,8 @@ type Props = {
   isOwner: boolean;
   todaySales: Sale[] | null;
   wallets: Wallet[] | null;
+  /** Aturan pembagian laba (Lainnya → Pembagian laba). */
+  shareRule: ShareRule;
   sync: SyncStatus;
   /** "Lihat transaksi" → tab Penjualan pada hari itu. */
   onOpenDay: (day: string) => void;
@@ -59,7 +62,7 @@ const SPANS: { value: Span; label: string }[] = [
  * tempat uangnya berada (jumlahnya = total harta). Rinciannya di lembar bawah, supaya tidak perlu menggulir.
  * Laci dihitung kapan saja; Salin jurnal tidak menunggu laci dihitung.
  */
-export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, sync, onOpenDay, onOpenWallet, onSettle, onBack }: Props) {
+export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, shareRule, sync, onOpenDay, onOpenWallet, onSettle, onBack }: Props) {
   const today = dayKey();
   // null = hari ini, ikut berganti saat lewat tengah malam.
   const [picked, setPicked] = useState<string | null>(null);
@@ -158,7 +161,12 @@ export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, sync, 
           <MonthReportView
             bizId={bizId}
             month={month}
+            uid={uid}
             isOwner={isOwner}
+            ended={month < thisMonth}
+            bons={bons}
+            wallets={wallets}
+            rule={shareRule}
             onOpenDay={(d) => {
               setPicked(d >= today ? null : d);
               setSpan('day');

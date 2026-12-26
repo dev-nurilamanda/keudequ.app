@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
 import { colors, font } from '../theme';
 
 export function SearchField({
@@ -7,14 +7,16 @@ export function SearchField({
   onChangeText,
   placeholder = 'Cari nama, kategori, atau sumber',
   autoFocus,
+  style,
 }: {
   value: string;
   onChangeText: (t: string) => void;
   placeholder?: string;
   autoFocus?: boolean;
+  style?: StyleProp<ViewStyle>;
 }) {
   return (
-    <View style={styles.wrap}>
+    <View style={[styles.wrap, style]}>
       <Ionicons name="search" size={20} color={colors.muted} />
       <TextInput
         value={value}

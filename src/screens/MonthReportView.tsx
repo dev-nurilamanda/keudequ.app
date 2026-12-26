@@ -7,24 +7,36 @@ import { formatNumber, formatRupiah } from '../lib/format';
 import { drawnState, monthReport, shares, type Part } from '../lib/monthReport';
 import { formatDay } from '../lib/reports';
 import { useMonthSales } from '../lib/sales';
-import { useJournalSince } from '../lib/walletStore';
+import type { Bon } from '../lib/bon';
+import { sharedDrawn, unpaidIn, type ShareRule } from '../lib/profitShare';
+import { useJournalSince, useShareJournals } from '../lib/walletStore';
+import type { Wallet } from '../lib/wallets';
 import { colors, font, type } from '../theme';
+import { ProfitShareCard } from './ProfitShare';
 
 const MONTH = new Intl.DateTimeFormat('id-ID', { month: 'long' });
 
 type Props = {
   bizId: string;
+  uid: string;
   month: string;
   /** Ambil pribadi hanya untuk pemilik. */
   isOwner: boolean;
+  /** Bulannya sudah lewat. */
+  ended: boolean;
+  /** Bon yang masih terbuka sekarang; null = belum dimuat. */
+  bons: Bon[] | null;
+  wallets: Wallet[] | null;
+  rule: ShareRule;
   onOpenDay: (day: string) => void;
 };
 
 /** Laporan > Bulan (Nuril 26 Des, docs/design/laporan-bulan/draf.png). Dipasang hanya saat dipilih, jadi data sebulan tidak dimuat percuma. */
-export function MonthReportView({ bizId, month, isOwner, onOpenDay }: Props) {
+export function MonthReportView({ bizId, uid, month, isOwner, ended, bons, wallets, rule, onOpenDay }: Props) {
   const { from, to } = monthRange(month);
   const { sales, error: salesError } = useMonthSales(bizId, month);
   const { journals, error: journalError } = useJournalSince(bizId, from, to);
+  const shared = useShareJournals(bizId, month, isOwner);
   const r = useMemo(() => (sales && journals ? monthReport(month, sales, journals) : null), [month, sales, journals]);
   const error = salesError ?? journalError;
   if (error) return <Text style={[font(600, 13, colors.loss), styles.note]}>Data gagal dimuat: {error}</Text>;
@@ -32,10 +44,13 @@ export function MonthReportView({ bizId, month, isOwner, onOpenDay }: Props) {
 
   const [y, m] = month.split('-').map(Number);
   const net = r.netProfit;
+  const label = MONTH.format(new Date(y, m - 1, 1));
+  // Ambil pribadi dari pembagian laba dihitung untuk bulan yang dibagi, walau uangnya diambil bulan berikutnya.
+  const drawn = r.drawn + (shared.journals ?? []).reduce((s, j) => s + sharedDrawn(j), 0);
   return (
     <>
       <View style={styles.hero}>
-        <Text style={font(500, 14, '#FFFFFF')}>Untung bersih {MONTH.format(new Date(y, m - 1, 1))}</Text>
+        <Text style={font(500, 14, '#FFFFFF')}>Untung bersih {label}</Text>
         <Text style={[font(800, 27, !net ? colors.heroMuted : net < 0 ? '#FF8A80' : colors.mint), styles.tight]} numberOfLines={1} adjustsFontSizeToFit>
           {formatRupiah(net)}
         </Text>
@@ -51,9 +66,25 @@ export function MonthReportView({ bizId, month, isOwner, onOpenDay }: Props) {
         ) : null}
       </View>
 
+      {isOwner ? (
+        <ProfitShareCard
+          key={month}
+          bizId={bizId}
+          uid={uid}
+          month={month}
+          label={label}
+          ended={ended}
+          net={net}
+          drawn={r.drawn}
+          unpaid={bons && unpaidIn(month, bons)}
+          rule={rule}
+          wallets={wallets}
+          shared={shared}
+        />
+      ) : null}
       <Parts title="Untung per sumber" total={r.revenue - r.cost} parts={r.sources} empty="Belum ada penjualan" />
       <Parts title="Pengeluaran per jenis" total={r.expense} parts={r.expenses} empty="Tidak ada pengeluaran" />
-      {isOwner ? <Drawn drawn={r.drawn} net={net} /> : null}
+      {isOwner ? <Drawn drawn={drawn} net={net} other={r.drawnShare} /> : null}
 
       <Card>
         <Text style={[font(800, 15.5), styles.daysTitle]}>Untung per hari</Text>
@@ -132,7 +163,7 @@ function Parts({ title, total, parts, empty }: { title: string; total: number; p
   );
 }
 
-function Drawn({ drawn, net }: { drawn: number; net: number }) {
+function Drawn({ drawn, net, other }: { drawn: number; net: number; other: number }) {
   const s = drawnState(drawn, net);
   return (
     <Card style={styles.card}>
@@ -147,6 +178,7 @@ function Drawn({ drawn, net }: { drawn: number; net: number }) {
             ? `Dari untung bersih ${formatNumber(net)}, tersisa ${formatNumber(s.amount)} di usaha`
             : 'Belum ada yang diambil bulan ini'}
       </Text>
+      {other ? <Text style={type.caption}>Belum termasuk {formatNumber(other)} dari pembagian laba bulan lain</Text> : null}
     </Card>
   );
 }

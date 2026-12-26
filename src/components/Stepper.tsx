@@ -2,12 +2,12 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, font, pressedBg, pressedScale } from '../theme';
 
 /** − jumlah + (tombol bulat 44). */
-export function Stepper({ value, onChange, min = 1, max = 999 }: { value: number; onChange: (n: number) => void; min?: number; max?: number }) {
+export function Stepper({ value, onChange, min = 1, max = 999, step = 1, unit = '', name = 'jumlah' }: { value: number; onChange: (n: number) => void; min?: number; max?: number; step?: number; unit?: string; name?: string }) {
   return (
     <View style={styles.row}>
-      <Btn label="−" a11y="Kurangi jumlah" disabled={value <= min} onPress={() => onChange(Math.max(min, value - 1))} />
-      <Text style={[font(800, 18), styles.value]} accessibilityLabel={`Jumlah ${value}`}>{value}</Text>
-      <Btn label="+" a11y="Tambah jumlah" disabled={value >= max} onPress={() => onChange(Math.min(max, value + 1))} />
+      <Btn label="−" a11y={`Kurangi ${name}`} disabled={value <= min} onPress={() => onChange(Math.max(min, value - step))} />
+      <Text style={[font(800, 18), styles.value]} accessibilityLabel={`${name === 'jumlah' ? 'Jumlah' : name} ${value}${unit}`}>{value}{unit}</Text>
+      <Btn label="+" a11y={`Tambah ${name}`} disabled={value >= max} onPress={() => onChange(Math.min(max, value + step))} />
     </View>
   );
 }

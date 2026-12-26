@@ -16,10 +16,11 @@ import type { Payment, PaymentAccount } from '../lib/ledger';
 import type { Product } from '../lib/products';
 import { recordSale, type Down } from '../lib/sales';
 import { DEFAULT_CATEGORIES } from '../lib/categories';
-import { pickSections, usedCategories } from '../lib/search';
+import { fixFilter, NO_FILTER, pickSections, usedCategories, type ProductFilter } from '../lib/search';
 import type { AdminTariff, TrxKind } from '../lib/transfer';
 import { colors, font, pressedBg, pressedScale, radius, type } from '../theme';
 import { CheckoutPanel, EMPTY_CHECKOUT, type CheckoutDraft } from './CheckoutPanel';
+import { FilterSheet } from './FilterSheet';
 import { ItemPanel } from './ItemPanel';
 import { ProductFormModal } from './ProductFormModal';
 import { TransferScreen } from './TransferScreen';
@@ -48,7 +49,9 @@ export function PickProductScreen(props: Props) {
   const { bizId, uid, products, accounts, wallets, tariff, discounts, cart, dispatch, onBack, onSaved } = props;
   const insets = useSafeAreaInsets();
   const [q, setQ] = useState('');
-  const [category, setCategory] = useState<string | null>(null);
+  // Kosong lagi setiap layar ini dibuka, supaya tidak ada produk yang terasa hilang.
+  const [picked, setPicked] = useState<ProductFilter>(NO_FILTER);
+  const [filtering, setFiltering] = useState(false);
   const [sheet, setSheet] = useState<SheetState>(null);
   const closeSheet = useCallback(() => setSheet(null), []);
   const [draft, setDraft] = useState<CheckoutDraft>(EMPTY_CHECKOUT);
@@ -74,9 +77,11 @@ export function PickProductScreen(props: Props) {
   // Produk yang dimatikan ("Masih dijual" = off) tidak ditawarkan di kasir.
   const list = useMemo(() => all.filter((p) => p.active !== false), [all]);
   const cats = useMemo(() => usedCategories(list, DEFAULT_CATEGORIES), [list]);
-  // Kategori yang dipilih hilang (produk terakhirnya dimatikan) → kembali ke Semua.
-  const cat = category && cats.includes(category) ? category : null;
-  const sections = useMemo(() => pickSections(list, q, cat), [list, q, cat]);
+  // Pilihan yang tidak lagi punya produk (kategori diganti, produk terakhirnya dimatikan) lepas sendiri.
+  const filter = useMemo(() => fixFilter(list, picked), [list, picked]);
+  const sections = useMemo(() => pickSections(list, q, filter), [list, q, filter]);
+  // Kategori sudah terlihat di deretan chip, jadi tidak ikut dihitung.
+  const extra = (['provider', 'source'] as const).filter((k) => filter[k]);
 
   const qtyOf = (id: string) => cart.find((l) => l.productId === id)?.qty;
   const byId = (id: string) => all.find((p) => p.id === id);
@@ -136,7 +141,25 @@ export function PickProductScreen(props: Props) {
         <Text style={[type.navTitle, styles.title]} accessibilityRole="header">Catat transaksi</Text>
         <RoundButton name="add" label="Tambah produk" onPress={() => setAdding(q.trim())} />
       </View>
-      <SearchField value={q} onChangeText={setQ} placeholder="Cari produk" />
+      <View style={styles.search}>
+        <SearchField value={q} onChangeText={setQ} placeholder="Cari produk" style={styles.searchField} />
+        {list.length ? (
+          <View>
+            <RoundButton
+              name="funnel-outline"
+              label={extra.length ? `Filter, ${extra.length} aktif` : 'Filter'}
+              onPress={() => setFiltering(true)}
+              bg={extra.length ? colors.ink : colors.card}
+              color={extra.length ? '#FFFFFF' : colors.ink}
+            />
+            {extra.length ? (
+              <View style={styles.badge} pointerEvents="none">
+                <Text style={font(800, 11.5)}>{extra.length}</Text>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+      </View>
       {/* Jasa agen: bukan produk, punya halaman sendiri. Disembunyikan saat mencari supaya hasil lebih lega. */}
       {q.trim() ? null : (
         <View style={styles.trxRow}>
@@ -146,7 +169,24 @@ export function PickProductScreen(props: Props) {
       )}
       {cats.length > 1 ? (
         <View style={styles.chips}>
-          <ChipRow items={cats} value={cat} onChange={setCategory} />
+          <ChipRow items={cats} value={filter.category} onChange={(category) => setPicked({ ...filter, category })} />
+        </View>
+      ) : null}
+      {extra.length ? (
+        <View style={styles.active}>
+          {extra.map((k) => (
+            <Pressable
+              key={k}
+              onPress={() => setPicked({ ...filter, [k]: null })}
+              accessibilityRole="button"
+              accessibilityLabel={`Lepas filter ${filter[k]}`}
+              hitSlop={6}
+              style={({ pressed }) => [styles.tag, pressed && pressedScale]}
+            >
+              <Text style={[font(700, 13, colors.profit), styles.tagText]} numberOfLines={1}>{filter[k]}</Text>
+              <Ionicons name="close" size={15} color={colors.profit} />
+            </Pressable>
+          ))}
         </View>
       ) : null}
 
@@ -186,7 +226,8 @@ export function PickProductScreen(props: Props) {
           ListEmptyComponent={
             <View style={styles.notFound}>
               <Text style={font(700, 15)}>Produk tidak ditemukan</Text>
-              <Text style={[type.caption, { textAlign: 'center' }]}>Periksa ejaannya, atau tambahkan sekarang.</Text>
+              <Text style={[type.caption, { textAlign: 'center' }]}>{extra.length || filter.category ? 'Pencarian ini hanya di dalam filter.' : 'Periksa ejaannya, atau tambahkan sekarang.'}</Text>
+              {extra.length || filter.category ? <PillButton title="Hapus filter" variant="secondary" onPress={() => setPicked(NO_FILTER)} style={styles.addFound} /> : null}
               <PillButton title={`Tambah “${q.trim()}”`} onPress={() => setAdding(q.trim())} style={styles.addFound} />
             </View>
           }
@@ -226,11 +267,23 @@ export function PickProductScreen(props: Props) {
         walletNames={(wallets ?? []).filter(isSource).map((w) => w.name)}
         initialName={adding ?? ''}
         onAdded={(id, p) => {
-          // Langsung masuk keranjang (jumlah 1); pencarian dikosongkan supaya produknya terlihat.
+          // Langsung masuk keranjang (jumlah 1); pencarian & filter dikosongkan supaya produknya terlihat.
           upsert(newProductLine(id, p));
           setQ('');
+          setPicked(NO_FILTER);
         }}
         onClose={() => setAdding(null)}
+      />
+
+      <FilterSheet
+        visible={filtering}
+        products={list}
+        value={filter}
+        onApply={(f) => {
+          setPicked(f);
+          setFiltering(false);
+        }}
+        onClose={() => setFiltering(false)}
       />
 
       <SheetModal visible={sheet?.kind === 'item'} onClose={closeSheet}>
@@ -291,6 +344,12 @@ function TrxButton({ icon, label, onPress }: { icon: 'arrow-up' | 'arrow-down'; 
 const styles = StyleSheet.create({
   trxRow: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingTop: 12 },
   chips: { paddingTop: 12 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 },
+  searchField: { flex: 1, marginHorizontal: 0 },
+  badge: { position: 'absolute', top: -4, right: -4, minWidth: 19, height: 19, borderRadius: 10, backgroundColor: colors.mint, alignItems: 'center', justifyContent: 'center' },
+  active: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 10 },
+  tag: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, borderRadius: 17, paddingHorizontal: 13, backgroundColor: '#D9F7E9', flexShrink: 1 },
+  tagText: { flexShrink: 1 },
   trxButton: { flex: 1, height: 56, borderRadius: 28, backgroundColor: colors.card, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   root: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },

@@ -1,6 +1,7 @@
 import { dayKey } from './day.ts';
 import { EXPENSE_TYPES, FEE_TYPE, OTHER_TYPE } from './expenses.ts';
 import { saleCost, type Sale } from './ledger.ts';
+import { sharedDrawn } from './profitShare.ts';
 import { buildRecap } from './recap.ts';
 import type { Journal } from './wallets.ts';
 
@@ -15,6 +16,8 @@ export type MonthReport = {
   netProfit: number;
   /** Ambil pribadi. Tidak mengurangi untung, tetapi dibandingkan dengannya. */
   drawn: number;
+  /** Diambil bulan ini dari pembagian laba bulan lain; tidak termasuk `drawn`. */
+  drawnShare: number;
   /** Pendapatan − HPP per sumber; jumlahnya selalu revenue − cost. */
   sources: Part[];
   /** Jumlahnya selalu `expense`. */
@@ -45,7 +48,7 @@ export function monthReport(month: string, sales: MonthSale[], journals: Journal
   }
   for (const j of journals) if (j.day.startsWith(month)) at(j.day).journals.push(j);
 
-  const r: MonthReport = { revenue: 0, cost: 0, expense: 0, drawerDiff: 0, netProfit: 0, drawn: 0, sources: [], expenses: [], days: [] };
+  const r: MonthReport = { revenue: 0, cost: 0, expense: 0, drawerDiff: 0, netProfit: 0, drawn: 0, drawnShare: 0, sources: [], expenses: [], days: [] };
   const src: Record<'product' | 'transfer' | 'withdraw', number> = { product: 0, transfer: 0, withdraw: 0 };
   const exp = new Map<string, Part>();
   const spend = (id: string, name: string, amount: number) => {
@@ -65,11 +68,15 @@ export function monthReport(month: string, sales: MonthSale[], journals: Journal
     if (c.count || c.expense || c.drawerDiff) r.days.push({ day, net: c.netProfit });
     for (const s of d.sales) src[s.trx?.kind ?? 'product'] += s.trx ? s.total : s.total - saleCost(s);
     if (c.bankFee) spend(BANK_FEE.id, BANK_FEE.name, c.bankFee);
-    for (const j of d.journals)
+    for (const j of d.journals) {
+      const shared = sharedDrawn(j);
+      r.drawn -= shared;
+      r.drawnShare += shared;
       for (const l of j.lines) {
         const id = l.acc === 'fee' ? FEE_TYPE.id : l.acc.startsWith('expense:') ? l.acc.slice('expense:'.length) : null;
         if (id) spend(id, BUILTIN.find((t) => t.id === id)?.name ?? j.meta?.cat ?? 'Pengeluaran', l.amt);
       }
+    }
   }
 
   const sorted = (list: Part[]) => list.filter((p) => p.amount).sort((a, b) => b.amount - a.amount);

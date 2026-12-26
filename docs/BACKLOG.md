@@ -837,7 +837,7 @@ Draf: `docs/design/transfer-utang/draf.png` (nama & angka contoh).
 - Given ambil pribadi 220.000 dan untung bersih 190.000, When Bulan dibuka, Then merah "Lebih 30.000 dari untung bersih, ini memakan modal".
 - Belum: minggu dan tahun.
 
-## RANCANGAN build #91: pembagian laba (konsep disetujui Nuril 26 Des, BELUM dikerjakan, menunggu tambahan dan perintah build)
+## Build #91: pembagian laba (disetujui Nuril 26 Des, dikerjakan 27 Des)
 Draf: docs/design/pembagian-laba/draf.png.
 - Bawaan: Tanam modal 50%, Ambil pribadi 30%, Dana cadangan 20%. Bisa diubah di Lainnya > Pembagian laba (pemilik), jumlah wajib 100%.
 - Laporan > Bulan, kartu "Pembagian laba". Bulan berjalan: perkiraan saja. Bulan selesai: tombol "Bagi laba", periksa, lalu catat sekali.
@@ -851,16 +851,19 @@ Draf: docs/design/pembagian-laba/draf.png.
 
 - Given yang dibagi 200.000, When 50/30/20, Then modal 100.000, pribadi 60.000, cadangan 40.000.
 - Given jatah pribadi 60.000 dan sudah diambil 25.000, When dibagi, Then Ambil pribadi yang dicatat 35.000.
-- **Perlu diputuskan:** bila yang sudah diambil melebihi jatah, dan pembulatan rupiah (usul: sisanya masuk modal).
-- **Tambahan dari Nuril:** (menyusul)
+- Kelebihan Ambil pribadi mengurangi bagian modal; sisa pembulatan masuk modal (usulan, tidak ditolak Nuril).
+- Tanda "sudah dibagi" = `meta.share` di jurnalnya, jadi ikut hilang bila data percobaan dihapus. Mencatat perlu jawaban server dulu (HP baru bisa belum tahu bulan itu sudah dibagi).
+- Uang pribadi dari pembagian dihitung untuk bulan yang dibagi, tidak memotong jatah bulan uangnya diambil.
+- Cadangan hanya ke dompet jenis Bank atau E-wallet: dompet Tunai kedua ikut terhitung sebagai isi laci.
+- Belum ada: membatalkan pembagian yang salah catat.
 
-### Tambahan #91 (a): filter di Catat transaksi (permintaan Nuril 27 Des, BELUM dikerjakan)
+### Tambahan #91 (a): filter di Catat transaksi (permintaan Nuril 27 Des, dikerjakan)
 Draf: docs/design/filter-produk/filter.png.
 - Tombol corong di samping Cari produk. Isi: Kategori, Provider, Sumber modal. Provider hanya muncul bila kategorinya memakai provider.
 - Pilihan hanya yang punya produk; tombol menyebut jumlah hasil. Ganti kategori: provider yang tidak cocok lepas.
 - Chip kategori dan filter selalu sama. Filter aktif tampil sebagai label dengan tombol lepas. Kosong lagi setiap layar dibuka.
 
-### Tambahan #91 (b): wajib isi sebelum simpan produk (permintaan Nuril 27 Des, BELUM dikerjakan)
+### Tambahan #91 (b): wajib isi sebelum simpan produk (permintaan Nuril 27 Des, dikerjakan)
 Draf: docs/design/filter-produk/wajib-isi.png.
 - Keputusan Nuril 27 Des: Modal dan Harga jual wajib ada sejak produk pertama kali dibuat, semua jenis termasuk Jasa; sesudahnya tetap bisa diubah.
 - Wajib: Nama, Kategori, Provider (bila barisnya tampil), Sumber modal, Modal, Harga jual, Stok (barang). Satuan kosong = pcs.

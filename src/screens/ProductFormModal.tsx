@@ -1,8 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Card, Divider } from '../components/Card';
-import { FormRow, MoneyInput } from '../components/FormRow';
+import { FieldError, FormRow, MoneyInput, fieldError } from '../components/FormRow';
 import { InfoLabel } from '../components/InfoTip';
 import { PickSheet } from '../components/PickSheet';
 import { PickerRow } from '../components/Picker';
@@ -26,8 +26,9 @@ import {
   removeProduct,
   tracksStock,
   updateProduct,
-  validateProduct,
+  productErrors,
   type Product,
+  type ProductField,
   type ProductInput,
   type ProductType,
 } from '../lib/products';
@@ -92,6 +93,10 @@ export function ProductFormModal({ bizId, visible, product, allProducts, walletN
   const [active, setActive] = useState(true);
   // Pilihan yang baru diketik di menu ikut tampil walau belum dipakai produk mana pun.
   const [added, setAdded] = useState<Record<Field, string[]>>({ category: [], provider: [], source: [] });
+  // Tanda merah baru muncul sesudah Simpan ditekan, lalu hilang satu per satu saat diisi.
+  const [tried, setTried] = useState(false);
+  const page = useRef<ComponentRef<typeof ScrollView>>(null);
+  const second = useRef(0);
   // Lembar pilih yang sedang terbuka.
   const [menu, setMenu] = useState<Field | null>(null);
 
@@ -120,6 +125,7 @@ export function ProductFormModal({ bizId, visible, product, allProducts, walletN
     setActive(product?.active !== false);
     setAdded({ category: [], provider: [], source: [] });
     setMenu(null);
+    setTried(false);
   }, [visible, product, initialName]);
 
   const withProvider = showProvider(category, provider);
@@ -135,9 +141,11 @@ export function ProductFormModal({ bizId, visible, product, allProducts, walletN
     cost: cost ? Number(cost) : undefined,
     source,
     stock: goods ? parseQty(stock) : undefined,
-    unit: goods ? unit : undefined,
+    unit: goods ? unit.trim() || 'pcs' : undefined,
     active,
   };
+  const missing = productErrors(input);
+  const errors: Partial<Record<ProductField, string>> = tried ? missing : {};
   const margin = price ? marginOf(input) : null;
   const loss = margin !== null && margin < 0;
 
@@ -163,8 +171,12 @@ export function ProductFormModal({ bizId, visible, product, allProducts, walletN
   };
 
   const save = () => {
-    const err = validateProduct(input);
-    if (err) return Alert.alert('Periksa lagi', err);
+    if (Object.keys(missing).length) {
+      setTried(true);
+      const top = missing.name || missing.category || missing.provider || missing.source;
+      page.current?.scrollTo({ y: top ? 0 : second.current, animated: true });
+      return;
+    }
     if (product) warnIfRejected(updateProduct(bizId, product.id, input));
     else {
       const { id, saved } = addProduct(bizId, input);
@@ -215,7 +227,7 @@ export function ProductFormModal({ bizId, visible, product, allProducts, walletN
       footer={<PillButton title={loss ? 'Simpan meski rugi' : product ? 'Simpan perubahan' : 'Simpan produk'} onPress={save} />}
     >
       <View style={styles.flex}>
-        <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={page} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
           <Card>
             <View style={styles.nameRow}>
               <Text style={font(500, 16)}>Nama</Text>
@@ -223,12 +235,13 @@ export function ProductFormModal({ bizId, visible, product, allProducts, walletN
                 value={name}
                 onChangeText={setName}
                 placeholder={PLACEHOLDER[kind]}
-                placeholderTextColor={colors.muted}
+                placeholderTextColor={errors.name ? colors.loss : colors.muted}
                 maxLength={80}
                 accessibilityLabel="Nama produk"
                 style={[font(700, 16), styles.nameInput]}
               />
             </View>
+            <FieldError text={errors.name} />
             <Divider />
             <View style={styles.typeBlock}>
               <InfoLabel
@@ -256,65 +269,74 @@ export function ProductFormModal({ bizId, visible, product, allProducts, walletN
               </View>
             </View>
             <Divider />
-            <PickerRow label="Kategori" value={category} onPress={() => openMenu('category')} />
+            <PickerRow label="Kategori" value={category} error={errors.category} onPress={() => openMenu('category')} />
+            <FieldError text={errors.category} />
             {withProvider ? (
               <>
                 <Divider />
                 <PickerRow
                   label="Provider"
                   value={provider}
-                  placeholder="Pilih"
+                  error={errors.provider}
                   onPress={() => openMenu('provider')}
                 />
+                <FieldError text={errors.provider} />
               </>
             ) : null}
             <Divider />
             <PickerRow
               label="Sumber modal"
               value={source}
-              placeholder="Pilih"
+              placeholder={kind === 'service' && cost === '0' ? 'Tidak perlu' : 'Pilih'}
+              error={errors.source}
               onPress={() => openMenu('source')}
             />
+            <FieldError text={errors.source} />
           </Card>
 
-          <Card>
-            <FormRow label="Modal" info="Harga beli per produk. Boleh dikosongkan dan diisi saat menjual.">
-              <MoneyInput value={cost} onChangeText={setCost} accessibilityLabel="Modal" />
-            </FormRow>
-            <Divider />
-            <FormRow label="Harga jual">
-              <MoneyInput value={price} onChangeText={setPrice} accessibilityLabel="Harga jual" />
-            </FormRow>
-            {goods ? (
-              <>
-                <Divider />
-                <FormRow label="Stok">
-                  <TextInput
-                    value={stock}
-                    onChangeText={setStock}
-                    keyboardType="decimal-pad"
-                    placeholder="0"
-                    placeholderTextColor={colors.muted}
-                    selectTextOnFocus
-                    accessibilityLabel="Stok"
-                    style={[font(700, 18), styles.smallField]}
-                  />
-                </FormRow>
-                <Divider />
-                <FormRow label="Satuan">
-                  <TextInput
-                    value={unit}
-                    onChangeText={setUnit}
-                    placeholder="pcs"
-                    placeholderTextColor={colors.muted}
-                    maxLength={20}
-                    accessibilityLabel="Satuan"
-                    style={[font(700, 18), styles.smallField]}
-                  />
-                </FormRow>
-              </>
-            ) : null}
-          </Card>
+          <View onLayout={(e) => (second.current = e.nativeEvent.layout.y)}>
+            <Card>
+              <FormRow label="Modal" info="Harga beli per produk. Memang tidak ada modalnya? Ketik 0. Bisa diubah kapan saja, juga saat menjual.">
+                <MoneyInput value={cost} onChangeText={setCost} accessibilityLabel="Modal" error={!!errors.cost} />
+              </FormRow>
+              <FieldError text={errors.cost} />
+              <Divider />
+              <FormRow label="Harga jual">
+                <MoneyInput value={price} onChangeText={setPrice} accessibilityLabel="Harga jual" error={!!errors.price} />
+              </FormRow>
+              <FieldError text={errors.price} />
+              {goods ? (
+                <>
+                  <Divider />
+                  <FormRow label="Stok">
+                    <TextInput
+                      value={stock}
+                      onChangeText={setStock}
+                      keyboardType="decimal-pad"
+                      placeholder="0"
+                      placeholderTextColor={colors.muted}
+                      selectTextOnFocus
+                      accessibilityLabel="Stok"
+                      style={[font(700, 18), styles.smallField, errors.stock ? fieldError : null]}
+                    />
+                  </FormRow>
+                  <FieldError text={errors.stock} />
+                  <Divider />
+                  <FormRow label="Satuan">
+                    <TextInput
+                      value={unit}
+                      onChangeText={setUnit}
+                      placeholder="pcs"
+                      placeholderTextColor={colors.muted}
+                      maxLength={20}
+                      accessibilityLabel="Satuan"
+                      style={[font(700, 18), styles.smallField]}
+                    />
+                  </FormRow>
+                </>
+              ) : null}
+            </Card>
+          </View>
 
           {margin !== null ? (
             <View style={[styles.margin, loss ? styles.marginLoss : styles.marginProfit]}>
