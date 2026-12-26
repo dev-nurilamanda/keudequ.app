@@ -23,7 +23,6 @@ import { CASH_WALLET, type Wallet, type WalletKind } from '../lib/wallets';
 import { colors, font, pressedBg, pressedScale, type } from '../theme';
 import { MonthReportView } from './MonthReportView';
 import { ReportDetailSheet, type ReportDetail } from './ReportDetailSheet';
-import { CountSheet } from './ReportSheets';
 
 type Props = {
   bizId: string;
@@ -41,6 +40,8 @@ type Props = {
   onOpenWallet: (id: string) => void;
   /** Buka lembar Pelunasan. */
   onSettle: () => void;
+  /** Laci belum dihitung → Rekonsiliasi (satu-satunya tempat menghitung, Nuril 27 Des). */
+  onReconcile: () => void;
   onBack: () => void;
 };
 
@@ -60,9 +61,9 @@ const SPANS: { value: Span; label: string }[] = [
 /**
  * Laporan satu layar (Nuril 25 Des, docs/design/laporan/draf.png): untung, total harta, lalu enam kotak
  * tempat uangnya berada (jumlahnya = total harta). Rinciannya di lembar bawah, supaya tidak perlu menggulir.
- * Laci dihitung kapan saja; Salin jurnal tidak menunggu laci dihitung.
+ * Laci dihitung di Lainnya → Rekonsiliasi; Salin jurnal tidak menunggu laci dihitung.
  */
-export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, shareRule, sync, onOpenDay, onOpenWallet, onSettle, onBack }: Props) {
+export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, shareRule, sync, onOpenDay, onOpenWallet, onSettle, onReconcile, onBack }: Props) {
   const today = dayKey();
   // null = hari ini, ikut berganti saat lewat tengah malam.
   const [picked, setPicked] = useState<string | null>(null);
@@ -104,12 +105,7 @@ export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, shareR
   const missing = withoutJournal(sales ?? []);
 
   const [detail, setDetail] = useState<ReportDetail | null>(null);
-  const [counting, setCounting] = useState(false);
-  const count = () => {
-    if (!recap) return;
-    if (opened) setCounting(true);
-    else Alert.alert('Saldo awal belum diisi', 'Isi saldo awal Laci tunai dulu di tab Dompet, baru laci bisa dihitung.');
-  };
+  const count = () => (isOwner ? onReconcile() : Alert.alert('Laci belum dihitung', 'Hanya pemilik yang bisa menghitung laci.'));
 
   // Tanda "disalin" milik hari yang disalin; pindah hari → tanda hilang sendiri.
   const [copiedDay, setCopiedDay] = useState<string | null>(null);
@@ -211,7 +207,7 @@ export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, shareR
             >
               <Text style={[font(500, 14), styles.flex]}>{isToday ? 'Total harta' : 'Total harta akhir hari'}</Text>
               <Text style={[hideDrawer ? font(600, 13.5, colors.muted) : font(800, 20), styles.big]} numberOfLines={1} adjustsFontSizeToFit>
-                {hideDrawer ? 'Hitung laci dulu' : assets === null ? bonWait : formatRupiah(assets)}
+                {hideDrawer ? isOwner ? 'Hitung laci dulu' : 'Laci belum dihitung' : assets === null ? bonWait : formatRupiah(assets)}
               </Text>
               <Ionicons name="chevron-forward" size={16} color={colors.muted} />
             </Pressable>
@@ -226,7 +222,7 @@ export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, shareR
                   !recap
                     ? ''
                     : hideDrawer
-                      ? 'Ketuk untuk hitung'
+                      ? isOwner ? 'Ketuk: Rekonsiliasi' : 'Menunggu pemilik'
                       : recap.countedAt === null
                         ? 'Menurut catatan'
                         : recap.drawerDiff
@@ -261,7 +257,6 @@ export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, shareR
 
       {monthly ? null : (
         <View style={styles.buttons}>
-          {isToday ? <PillButton title="Hitung laci" variant="secondary" onPress={count} disabled={!recap} style={styles.count} /> : null}
           <PillButton
             title={copiedDay === day ? 'Jurnal disalin ✓' : ready && !rows.length ? 'Belum ada jurnal' : `Salin jurnal ${formatShortDay(day)}`}
             onPress={copy}
@@ -272,31 +267,21 @@ export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, shareR
       )}
 
       {recap ? (
-        <>
-          <ReportDetailSheet
-            detail={detail}
-            day={day}
-            isToday={isToday}
-            isOwner={isOwner}
-            recap={recap}
-            flow={drawerFlow(journals ?? [], day, recap.drawerBalance)}
-            sales={summarize(sales ?? [])}
-            bons={bonsThen}
-            owed={owed ?? 0}
-            onClose={() => setDetail(null)}
-            onOpenDay={onOpenDay}
-            onOpenWallet={onOpenWallet}
-            onSettle={onSettle}
-          />
-          <CountSheet
-            visible={counting}
-            bizId={bizId}
-            uid={uid}
-            book={recap.drawerBalance - recap.drawerDiff}
-            current={recap.drawerBalance}
-            onClose={() => setCounting(false)}
-          />
-        </>
+        <ReportDetailSheet
+          detail={detail}
+          day={day}
+          isToday={isToday}
+          isOwner={isOwner}
+          recap={recap}
+          flow={drawerFlow(journals ?? [], day, recap.drawerBalance)}
+          sales={summarize(sales ?? [])}
+          bons={bonsThen}
+          owed={owed ?? 0}
+          onClose={() => setDetail(null)}
+          onOpenDay={onOpenDay}
+          onOpenWallet={onOpenWallet}
+          onSettle={onSettle}
+        />
       ) : null}
     </Screen>
   );
@@ -345,6 +330,5 @@ const styles = StyleSheet.create({
   tileHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   note: { paddingHorizontal: 16 },
   buttons: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingBottom: 8 },
-  count: { flex: 1, paddingHorizontal: 12 },
-  copy: { flex: 1.35, paddingHorizontal: 12 },
+  copy: { flex: 1, paddingHorizontal: 12 },
 });

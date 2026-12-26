@@ -871,3 +871,13 @@ Draf: docs/design/filter-produk/wajib-isi.png.
 - Jasa dengan modal 0: Sumber modal tidak diminta.
 - Semua yang kurang ditandai merah sekaligus, layar menggulir ke yang pertama, isian lain tidak hilang.
 - Berlaku juga saat Ubah produk. Produk lama yang belum lengkap tetap bisa dijual. Rules server tidak diperketat dulu.
+
+## Build #92: Rekonsiliasi (permintaan Nuril 27 Des, dikerjakan)
+Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
+- Lainnya → Rekonsiliasi (pemilik): Kas Tunai, Bank, E-wallet, Server, Persediaan. Satu-satunya tempat menghitung laci; tombolnya hilang dari Laporan. Kotak laci yang belum dihitung membuka Rekonsiliasi.
+- Keputusan Nuril: HANYA membandingkan. Lembar "pilih penyebab" dibatalkan karena terlalu banyak cabang; sebabnya dicatat sendiri di Pengeluaran atau tempat lain, lalu dicocokkan lagi. Saldo, stok, dan untung tidak diubah.
+- Kas Tunai tetap Hitung laci: selisih masuk laporan dan saldo laci disamakan.
+- Angka catatan baru tampil setelah Cocokkan ditekan. Selisih tetap tampil di daftar sampai dicocokkan lagi.
+- Bank, e-wallet, server dinilai per hari; persediaan per bulan, boleh dicicil.
+- Hasil cek terakhir disimpan di dokumen usaha (`recon`), rules tidak berubah.
+- Belum ada: riwayat hasil cek lama; Hapus data tidak menghapus hasil cek terakhir.

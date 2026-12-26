@@ -16,6 +16,7 @@ import { accountTitle } from '../lib/profile';
 import { RESET_OPTIONS, resetPlan, resetSummary, type ResetMode } from '../lib/reset';
 import { fetchResetData, runReset } from '../lib/resetStore';
 import type { Sale } from '../lib/ledger';
+import type { Product } from '../lib/products';
 import type { Wallet } from '../lib/wallets';
 import { BUILD } from '../lib/currentBuild';
 import type { SyncStatus } from '../lib/sync';
@@ -28,6 +29,7 @@ import { DiscountSheet } from './DiscountSheet';
 import { AboutPage } from './AboutPage';
 import { ExportSheet } from './ExportSheet';
 import { HistoryScreen } from './HistoryScreen';
+import { ReconcileScreen } from './ReconcileScreen';
 import { ReportsScreen } from './ReportsScreen';
 import { ShareRuleSheet } from './ShareRuleSheet';
 import { TariffSheet } from './TariffSheet';
@@ -38,6 +40,7 @@ type Props = {
   sync: SyncStatus;
   todaySales: Sale[] | null;
   wallets: Wallet[] | null;
+  products: Product[] | null;
   productExists: (id: string) => boolean;
   /** "Lihat transaksi" di Laporan → tab Penjualan pada hari itu. */
   onOpenDay: (day: string) => void;
@@ -63,9 +66,16 @@ const SYNC_SUB: Record<SyncStatus['state'], string> = {
  * Tab "Lainnya" (dulu Pengaturan): akun paling atas (judul bagian = nama pemilik), lalu Catatan usaha
  * (Laporan), Pengaturan, Data. Akun, Laporan & Data dibuka sebagai halaman sendiri; Pengeluaran jadi tab (Nuril 21 Des).
  */
-export function SettingsScreen({ user, business, sync, todaySales, wallets, productExists, onOpenDay, onOpenWallet, onSettle }: Props) {
+export function SettingsScreen({ user, business, sync, todaySales, wallets, products, productExists, onOpenDay, onOpenWallet, onSettle }: Props) {
   const [open, setOpen] = useState<'export' | 'tariff' | 'discount' | 'share' | 'money' | null>(null);
-  const [page, setPage] = useState<'account' | 'reports' | 'history' | 'data' | 'about' | null>(null);
+  const [page, setPage] = useState<'account' | 'reports' | 'recon' | 'history' | 'data' | 'about' | null>(null);
+  // Dibuka dari Laporan (laci belum dihitung) → tombol kembali ke Laporan.
+  const [fromReports, setFromReports] = useState(false);
+  const openRecon = (from: boolean) => {
+    setFromReports(from);
+    setPage('recon');
+  };
+  const upper = page === 'recon' && fromReports ? 'reports' : null;
   const isOwner = business.members[user.uid] === 'owner';
   const pending = sync.state === 'pending';
   const title = isOwner ? accountTitle(business.ownerProfile, user.displayName) : (user.displayName ?? 'Akun');
@@ -76,11 +86,11 @@ export function SettingsScreen({ user, business, sync, todaySales, wallets, prod
   useEffect(() => {
     if (!tabActive || !page) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      setPage(null);
+      setPage(upper);
       return true;
     });
     return () => sub.remove();
-  }, [page, tabActive]);
+  }, [page, upper, tabActive]);
 
   const confirmSignOut = () => {
     // Data yang belum terkirim tetap aman di HP, tapi pengguna perlu tahu.
@@ -113,9 +123,14 @@ export function SettingsScreen({ user, business, sync, todaySales, wallets, prod
         onOpenDay={onOpenDay}
         onOpenWallet={onOpenWallet}
         onSettle={onSettle}
+        onReconcile={() => openRecon(true)}
         onBack={() => setPage(null)}
       />
     );
+  }
+
+  if (page === 'recon' && isOwner) {
+    return <ReconcileScreen bizId={business.id} uid={user.uid} wallets={wallets} products={products} recon={business.recon} onBack={() => setPage(upper)} />;
   }
 
   if (page === 'history') {
@@ -161,6 +176,12 @@ export function SettingsScreen({ user, business, sync, todaySales, wallets, prod
           <Divider />
           <SettingsRow icon="time-outline" title="Riwayat" onPress={() => setPage('history')} />
           <Divider />
+          {isOwner ? (
+            <>
+              <SettingsRow icon="checkmark-done-outline" title="Rekonsiliasi" onPress={() => openRecon(false)} />
+              <Divider />
+            </>
+          ) : null}
           <SettingsRow icon="calculator-outline" title="Hitung uang" onPress={() => setOpen('money')} />
         </Card>
 

@@ -196,6 +196,7 @@ export function MainTabs({ user, business }: { user: User; business: Business })
         sync={sync}
         todaySales={todayData.sales}
         wallets={wallets}
+        products={products}
         productExists={productExists}
         onOpenDay={(d) => {
           setDay(d);

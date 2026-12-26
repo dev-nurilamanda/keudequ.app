@@ -5,6 +5,7 @@ import type { PaymentAccount } from './ledger';
 import { readDiscounts } from './discount';
 import { readExpenseTypes, type ExpenseType } from './expenses';
 import { readShare, type ShareRule } from './profitShare';
+import { readRecon, type Checks, type ReconState } from './reconcile';
 import { cleanProfile, readOwnerProfile, type OwnerProfile } from './profile';
 import { readTariff, type AdminTariff } from './transfer';
 
@@ -27,6 +28,8 @@ export type Business = {
   ownerAvatar: AvatarId | '';
   /** Pembagian laba bersih (persen), diatur pemilik di Lainnya → Pembagian laba. */
   profitShare: ShareRule;
+  /** Hasil cek terakhir di Lainnya → Rekonsiliasi. */
+  recon: ReconState;
 };
 
 export type BusinessState =
@@ -62,7 +65,7 @@ export function useBusiness(uid: string): BusinessState & { retry: () => void } 
         const d = snap.data() as Omit<Business, 'id'>;
         setState({
           status: 'ready',
-          business: { ...d, id: snap.id, paymentAccounts: d.paymentAccounts ?? [], adminTariff: readTariff(d.adminTariff), discounts: readDiscounts(d.discounts), expenseTypes: readExpenseTypes(d.expenseTypes), ownerProfile: readOwnerProfile(d.ownerProfile), ownerAvatar: readAvatar(d.ownerAvatar), profitShare: readShare(d.profitShare) },
+          business: { ...d, id: snap.id, paymentAccounts: d.paymentAccounts ?? [], adminTariff: readTariff(d.adminTariff), discounts: readDiscounts(d.discounts), expenseTypes: readExpenseTypes(d.expenseTypes), ownerProfile: readOwnerProfile(d.ownerProfile), ownerAvatar: readAvatar(d.ownerAvatar), profitShare: readShare(d.profitShare), recon: readRecon(d.recon) },
         });
       },
       (e) =>
@@ -126,4 +129,9 @@ export function setOwnerAvatar(bizId: string, avatar: AvatarId | '') {
 
 export function setProfitShare(bizId: string, r: ShareRule) {
   return updateDoc(doc(getFirestore(), `businesses/${bizId}`), { profitShare: { ...readShare(r) } });
+}
+
+/** Simpan hasil cek yang baru saja; hasil dompet/produk lain tetap (merge). */
+export function saveChecks(bizId: string, group: 'w' | 'p', list: Checks) {
+  return setDoc(doc(getFirestore(), `businesses/${bizId}`), { recon: { [group]: list } }, { merge: true });
 }
