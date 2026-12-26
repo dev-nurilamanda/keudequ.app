@@ -853,3 +853,17 @@ Draf: docs/design/pembagian-laba/draf.png.
 - Given jatah pribadi 60.000 dan sudah diambil 25.000, When dibagi, Then Ambil pribadi yang dicatat 35.000.
 - **Perlu diputuskan:** bila yang sudah diambil melebihi jatah, dan pembulatan rupiah (usul: sisanya masuk modal).
 - **Tambahan dari Nuril:** (menyusul)
+
+### Tambahan #91 (a): filter di Catat transaksi (permintaan Nuril 27 Des, BELUM dikerjakan)
+Draf: docs/design/filter-produk/filter.png.
+- Tombol corong di samping Cari produk. Isi: Kategori, Provider, Sumber modal. Provider hanya muncul bila kategorinya memakai provider.
+- Pilihan hanya yang punya produk; tombol menyebut jumlah hasil. Ganti kategori: provider yang tidak cocok lepas.
+- Chip kategori dan filter selalu sama. Filter aktif tampil sebagai label dengan tombol lepas. Kosong lagi setiap layar dibuka.
+
+### Tambahan #91 (b): wajib isi sebelum simpan produk (permintaan Nuril 27 Des, BELUM dikerjakan)
+Draf: docs/design/filter-produk/wajib-isi.png (rincian usulan, menunggu persetujuan Nuril).
+- Wajib: Nama, Kategori, Provider (bila barisnya tampil), Sumber modal, Modal, Harga jual, Stok (barang). Satuan kosong = pcs.
+- Kosong berbeda dengan 0: modal 0 dan stok 0 boleh bila diketik; harga jual harus lebih dari 0. Sekarang harga jual kosong tersimpan sebagai 0.
+- Jasa dengan modal 0: Sumber modal tidak diminta.
+- Semua yang kurang ditandai merah sekaligus, layar menggulir ke yang pertama, isian lain tidak hilang.
+- Berlaku juga saat Ubah produk. Produk lama yang belum lengkap tetap bisa dijual. Rules server tidak diperketat dulu.
