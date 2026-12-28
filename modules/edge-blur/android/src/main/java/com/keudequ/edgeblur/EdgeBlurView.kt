@@ -79,16 +79,24 @@ class EdgeBlurView(context: Context, appContext: AppContext) : ExpoView(context,
 
   @RequiresApi(Build.VERSION_CODES.S)
   private inner class Painter {
-    val content = RenderNode("EdgeBlur isi").apply { setPosition(0, 0, width, height) }
+    // Ukuran view disimpan dulu: di dalam blok RenderNode, `width`/`height`/`top` berarti milik RenderNode (0).
+    // Itu yang membuat semua isi hilang di build #97.
+    private val viewWidth = width
+    private val viewHeight = height
+    val content = RenderNode("EdgeBlur isi")
 
     // Sedikit lebih tinggi dari area blur, supaya blur di batas atas tetap mengambil isi di atasnya.
-    private val top = maxOf(0, height - ceil((edge + 30f) * density).toInt())
-    private val start = height - edge * density - top
+    private val bandTop = maxOf(0, viewHeight - ceil((edge + 30f) * density).toInt())
+    private val start = viewHeight - edge * density - bandTop
     private val layers = steps.map { step ->
-      RenderNode("EdgeBlur ${step.sigma}").apply {
-        setPosition(0, top, width, height)
-        setRenderEffect(effect(step))
-      }
+      val node = RenderNode("EdgeBlur ${step.sigma}")
+      node.setPosition(0, bandTop, viewWidth, viewHeight)
+      node.setRenderEffect(effect(step))
+      node
+    }
+
+    init {
+      content.setPosition(0, 0, viewWidth, viewHeight)
     }
 
     private fun effect(step: Step): RenderEffect {
@@ -107,9 +115,9 @@ class EdgeBlurView(context: Context, appContext: AppContext) : ExpoView(context,
     fun draw(canvas: Canvas) {
       canvas.drawRenderNode(content)
       for (layer in layers) {
-        val c = layer.beginRecording(width, height - top)
+        val c = layer.beginRecording(viewWidth, viewHeight - bandTop)
         try {
-          c.translate(0f, -top.toFloat())
+          c.translate(0f, -bandTop.toFloat())
           c.drawRenderNode(content)
         } finally {
           layer.endRecording()

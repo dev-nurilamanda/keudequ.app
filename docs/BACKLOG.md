@@ -926,3 +926,7 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 - Ukuran halus: ketajaman tidak boleh turun lebih dari beberapa persen antarbaris piksel (build #96: 84%; rumus baru: 2,4%).
 - Android 11 ke bawah tetap memudar. Jarak atas yang rapat dari build #96 tidak berubah.
 - Given daftar digulir di Android 12+, When tulisan mendekati tombol atau menu, Then kaburnya naik pelan tanpa garis.
+
+## Build #98: perbaikan layar kosong di build #97 (Nuril 29 Des)
+- Sebab: di `EdgeBlurView`, `width`/`height` di dalam blok `RenderNode.apply` terbaca milik RenderNode (0), jadi isi semua tab digambar di area 0 x 0. Data tidak tersentuh.
+- Pelajaran: tampilan komponen Android tidak boleh dinilai dari browser. Sebelum dikirim, gambar dengan mesin grafis Android (Robolectric NATIVE, `pixelCopyRenderMode=hardware`): build #97 terbukti kosong di sana, versi ini tampil dan ikut bergerak saat digulir.
