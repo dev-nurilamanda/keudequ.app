@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable } from './Pressable';
 import { colors, font, pressedBg, pressedScale, radius } from '../theme';
 
 type Variant = 'primary' | 'dark' | 'secondary' | 'danger' | 'success' | 'soft';

@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Fragment, useEffect, useRef } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../components/Pressable';
 import { SheetModal, SheetPanel } from '../components/BottomSheet';
 import { Card, Divider } from '../components/Card';
 import { PillButton } from '../components/PillButton';

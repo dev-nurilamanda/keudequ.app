@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { forwardRef, type ComponentRef } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 import { colors, font } from '../theme';
 
 /** Baris pilihan di kartu: label kiri, nilai tebal + ⌃⌄ kanan (desain form produk). */

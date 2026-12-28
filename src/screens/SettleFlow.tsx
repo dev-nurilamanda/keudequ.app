@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../components/Pressable';
 import { SheetModal, SheetPanel } from '../components/BottomSheet';
 import { Card, Divider } from '../components/Card';
 import { Chip } from '../components/Chip';

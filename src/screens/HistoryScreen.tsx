@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../components/Pressable';
 import { SheetModal, SheetPanel } from '../components/BottomSheet';
 import { Card, Divider } from '../components/Card';
 import { BonTrail } from '../components/BonTrail';

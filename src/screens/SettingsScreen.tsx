@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { User } from '@react-native-firebase/auth';
 import { useEffect, useState, type ComponentProps } from 'react';
-import { Alert, BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, BackHandler, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '../components/Avatar';
 import { Card, Divider } from '../components/Card';

@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 import { calendarKey, fromDayKey, shiftDay } from '../lib/day';
 import { formatDay } from '../lib/reports';
 import { colors, font } from '../theme';

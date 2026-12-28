@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, type ComponentRef, type RefObject } from 'react';
-import { Pressable, type ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { type ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable } from './Pressable';
 import { DENOMINATIONS, cashLines, pressKey, type CountKey, type Pieces } from '../lib/denominations';
 import { formatNumber, formatRupiah } from '../lib/format';
 import { colors, font, pressedBg, pressedScale } from '../theme';

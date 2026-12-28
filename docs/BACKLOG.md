@@ -930,3 +930,7 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 ## Build #98: perbaikan layar kosong di build #97 (Nuril 29 Des)
 - Sebab: di `EdgeBlurView`, `width`/`height` di dalam blok `RenderNode.apply` terbaca milik RenderNode (0), jadi isi semua tab digambar di area 0 x 0. Data tidak tersentuh.
 - Pelajaran: tampilan komponen Android tidak boleh dinilai dari browser. Sebelum dikirim, gambar dengan mesin grafis Android (Robolectric NATIVE, `pixelCopyRenderMode=hardware`): build #97 terbukti kosong di sana, versi ini tampil dan ikut bergerak saat digulir.
+
+## Build #99: blur lebih rendah & ringan, geseran bukan ketukan (Nuril 29 Des)
+- Blur mulai 24 dp di atas tombol/menu (dulu 48), 3 lapis (dulu 5), paling kabur 5,5 dp (dulu 9). Patokan: enak dipakai saat hemat daya menyala. Masih berat? Langkah berikutnya: memudar saat hemat daya.
+- `components/Pressable`: jari bergeser > 10 dp (`TAP_SLOP`, `lib/tap`) tidak dihitung ketukan; warna tertekan ditunda 70 ms. Semua layar wajib memakainya (dijaga tes). Ketukan cepat tidak terbaca? Longgarkan `TAP_SLOP`.

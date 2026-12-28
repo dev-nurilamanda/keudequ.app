@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
+import { Pressable } from '../components/Pressable';
 import { Avatar } from '../components/Avatar';
 import { SheetModal, SheetPanel } from '../components/BottomSheet';
 import { Card } from '../components/Card';

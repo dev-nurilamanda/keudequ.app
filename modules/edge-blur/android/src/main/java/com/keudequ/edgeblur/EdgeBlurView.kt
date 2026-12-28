@@ -26,11 +26,9 @@ class EdgeBlurView(context: Context, appContext: AppContext) : ExpoView(context,
   private class Step(val sigma: Float, val from: Float, val to: Float)
 
   private val steps = listOf(
-    Step(0.7f, 0f, 18f),
-    Step(1.6f, 10f, 30f),
-    Step(3.0f, 20f, 44f),
-    Step(5.4f, 32f, 58f),
-    Step(9.0f, 44f, 76f)
+    Step(0.9f, 0f, 20f),
+    Step(2.3f, 10f, 36f),
+    Step(5.5f, 24f, 58f)
   )
 
   private val density = resources.displayMetrics.density
@@ -86,7 +84,7 @@ class EdgeBlurView(context: Context, appContext: AppContext) : ExpoView(context,
     val content = RenderNode("EdgeBlur isi")
 
     // Sedikit lebih tinggi dari area blur, supaya blur di batas atas tetap mengambil isi di atasnya.
-    private val bandTop = maxOf(0, viewHeight - ceil((edge + 30f) * density).toInt())
+    private val bandTop = maxOf(0, viewHeight - ceil((edge + 18f) * density).toInt())
     private val start = viewHeight - edge * density - bandTop
     private val layers = steps.map { step ->
       val node = RenderNode("EdgeBlur ${step.sigma}")

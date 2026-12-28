@@ -8,7 +8,7 @@ import { useTabBarHeight } from './TabBar';
 /** Blur asli hanya di Android 12+; di bawah itu berat, jadi tepinya memudar biasa. */
 const CAN_BLUR = Platform.OS === 'android' && Number(Platform.Version) >= 31;
 /** Blur mulai segini di atas tombol/menu, lalu naik pelan (tingkatnya di modules/edge-blur). Akhir daftar diberi jarak yang sama supaya baris terakhir tajam. */
-export const RISE = 48;
+export const RISE = 24;
 
 type Props = {
   /** Tombol yang mengambang di atas menu. */
@@ -38,7 +38,7 @@ export function BottomEdge({ footer, onWhite, behind = colors.background, childr
 
   const rgb = onWhite ? '255,255,255' : '241,243,244'; // colors.card / colors.background
   // Tirai tipis di atas blur, naik pelan juga; tanpa blur, tirainya sendiri yang menutup.
-  const veil: [number, number][] = CAN_BLUR ? [[0, 0], [22, 0.05], [44, 0.18], [90, 0.42], [150, 0.55]] : [[0, 0], [12, 0.08], [24, 0.3], [36, 0.6], [48, 0.82], [70, 0.94]];
+  const veil: [number, number][] = CAN_BLUR ? [[0, 0], [20, 0.05], [40, 0.16], [80, 0.35], [140, 0.45]] : [[0, 0], [8, 0.08], [18, 0.3], [30, 0.6], [44, 0.82], [66, 0.94]];
   const stops = veil.map(([y, a]) => `rgba(${rgb},${a}) ${y}px`).join(', ');
 
   return (

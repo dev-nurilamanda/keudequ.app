@@ -2,7 +2,8 @@ import { Canvas, Group, Path, Picture, Skia, createPicture, type SkPicture } fro
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions, type LayoutRectangle } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions, type LayoutRectangle } from 'react-native';
+import { Pressable } from '../components/Pressable';
 import Animated, {
   useAnimatedStyle,
   useFrameCallback,

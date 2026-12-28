@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../components/Pressable';
 import { BottomEdge, RISE } from '../components/BottomEdge';
 import { DayPicker } from '../components/DayPicker';
 import { InfoLabel } from '../components/InfoTip';

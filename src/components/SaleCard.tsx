@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 import type { Settlement } from '../lib/bon';
 import { formatNumber } from '../lib/format';
 import { paymentLabel, saleCost, saleTitle, type Sale } from '../lib/ledger';

@@ -3,12 +3,12 @@ import {
   Animated,
   KeyboardAvoidingView,
   Modal,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { Pressable } from './Pressable';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius, type } from '../theme';
 import { useKeyboardOpen } from '../lib/useKeyboardOpen';

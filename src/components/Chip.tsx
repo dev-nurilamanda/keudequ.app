@@ -1,4 +1,5 @@
-import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { ScrollView, StyleSheet, Text } from 'react-native';
+import { Pressable } from './Pressable';
 import { colors, font } from '../theme';
 
 /** onCard: chip di dalam kartu putih memakai latar abu supaya tetap terlihat. */

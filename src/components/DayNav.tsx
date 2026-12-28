@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 import { shiftDay } from '../lib/day';
 import { formatDay } from '../lib/reports';
 import { colors, font, radius, type } from '../theme';

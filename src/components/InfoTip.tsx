@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { createContext, useContext, useState, type ReactNode } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { colors, font, radius } from '../theme';
 

@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable } from './Pressable';
 import { findPlatform, searchPlatforms, type PlatformKind } from '../lib/platforms';
 import { colors, font } from '../theme';
 import { Divider } from './Card';

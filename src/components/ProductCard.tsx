@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 import { marginOf } from '../lib/categories';
 import { formatNumber } from '../lib/format';
 import { tracksStock, type Product } from '../lib/products';

@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useEffect, useRef, useState, type ComponentProps, type ComponentRef } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../components/Pressable';
 import { DayPicker } from '../components/DayPicker';
 import { MonthPicker } from '../components/MonthPicker';
-import { BottomEdge, RISE } from '../components/BottomEdge';
+import { BottomEdge } from '../components/BottomEdge';
 import { PillButton } from '../components/PillButton';
 import { Screen } from '../components/Screen';
 import { SegmentedControl } from '../components/SegmentedControl';
@@ -167,7 +168,7 @@ export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, shareR
         }
       >
         {(space) => (
-          <ScrollView ref={page} contentContainerStyle={[styles.content, { paddingBottom: space + RISE - 14 }]} showsVerticalScrollIndicator={false}>
+          <ScrollView ref={page} contentContainerStyle={[styles.content, { paddingBottom: space + 14 }]} showsVerticalScrollIndicator={false}>
             <SegmentedControl options={SPANS} value={span} onChange={setSpan} />
             {monthly ? (
               <MonthReportView

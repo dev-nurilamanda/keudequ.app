@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 import { formatNumber } from '../lib/format';
 import { KIND_LABEL, type Wallet } from '../lib/wallets';
 import { colors, font } from '../theme';

@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type ViewStyle } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type ViewStyle } from 'react-native';
+import { Pressable } from '../components/Pressable';
 import { Card, Divider } from '../components/Card';
 import { DownPayment } from '../components/DownPayment';
 import { FormRow, MoneyInput } from '../components/FormRow';

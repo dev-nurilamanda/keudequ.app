@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { isSource, uncutSources, type Wallet } from '../lib/wallets';
-import { Alert, BackHandler, Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
+import { Alert, BackHandler, SectionList, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SheetModal } from '../components/BottomSheet';
 import { Card } from '../components/Card';
