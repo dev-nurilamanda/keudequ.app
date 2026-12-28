@@ -881,3 +881,17 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 - Bank, e-wallet, server dinilai per hari; persediaan per bulan, boleh dicicil.
 - Hasil cek terakhir disimpan di dokumen usaha (`recon`), rules tidak berubah.
 - Belum ada: riwayat hasil cek lama; Hapus data tidak menghapus hasil cek terakhir.
+
+## Ditunda ke 2027: Bunga dompet (Nuril 28 Des, sambil riset)
+**Masalah:** e-wallet/bank berbunga saldonya naik sendiri, jadi selisih dengan KeudeQu.
+- Rancangan: persen bunga dan tanggal masuk diisi per dompet. KeudeQu menghitung dari saldo akhir hari, lalu pada tanggal itu bertanya "sudah masuk?". Pemilik mencocokkan dengan aplikasinya, baru dicatat. Tidak pernah dicatat otomatis tanpa konfirmasi.
+- Tampil sebagai pendapatan di luar usaha, terpisah dari Penjualan. Bisa sekalian menampung cashback saldo dan bonus.
+- Contoh OVO Nabung (dokumen produk Superbank, cetak 14/09/2026): saldo x 5% x hari / 365; pajak 20% bila saldo di atas 7,5 juta.
+- Belum pasti, perlu dicek dari riwayat asli: dibayar tanggal 28 dan memakai saldo akhir hari (dari FAQ Saku, umur dokumen tidak diketahui); aturan pembulatan.
+- Given saldo 100.000 mengendap 30 hari dan bunga 5%, When tanggal masuk tiba, Then perkiraan 411 ditawarkan; When pemilik mengubahnya menjadi angka di aplikasi, Then angka itu yang dicatat.
+
+## Usul, belum disetujui: Bukti transfer (Nuril 28 Des)
+- Detail transaksi Transfer: Tambah bukti dari galeri (utama), file (Byond tidak bisa screenshot, hanya unduh), kamera (cadangan). Tidak wajib.
+- Firebase Storage perlu paket Blaze. Usul: gambar dikecilkan sekitar 100 KB, disimpan di Firestore (batas 1 MiB per dokumen, gratis 1 GiB), terpisah dari transaksi supaya daftar tetap ringan.
+- Slip memuat nama dan nomor rekening: hanya anggota usaha, ada batas simpan.
+- Perlu dicek: slip unduhan Byond berupa gambar atau PDF.
