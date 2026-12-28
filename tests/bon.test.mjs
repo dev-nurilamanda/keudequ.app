@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bonTrail, groupDebtors, openBons, receivableAt, settlementsOn, splitPayment, unsettleLines, validateSettle } from '../src/lib/bon.ts';
+import { bonTrail, groupDebtors, openBons, paidBonIds, receivableAt, settlementsOn, splitPayment, unsettleLines, validateSettle } from '../src/lib/bon.ts';
 import { reverseLines, saleLines, settleLines } from '../src/lib/wallets.ts';
 
 const wallets = [{ id: 'cash', name: 'Laci tunai', kind: 'cash' }];
@@ -89,4 +89,19 @@ test('perjalanan bon: sisa sesudah tiap kejadian, tidak berubah oleh cicilan ber
   ]);
   assert.equal(settlementsOn('x', k.sales, k.journals)[0].left, 8_000);
   assert.equal(settlementsOn('besok', k.sales, k.journals).length, 0);
+});
+
+test('kartu bon: cicilan tetap kuning, lunas = paid, pelunasan dibatalkan = belum lagi, dibatalkan bukan lunas', () => {
+  const k = book();
+  const s = k.bon(10, 'Budi', 12_000);
+  const off = k.bon(11, 'Siti', 5_000);
+  off.voided = true;
+  const paid = () => [...paidBonIds(k.sales, k.journals)];
+  assert.deepEqual(paid(), []);
+  k.pay(20, 'Budi', 10_000);
+  assert.deepEqual(paid(), []);
+  k.pay(30, 'Budi', 2_000);
+  assert.deepEqual(paid(), [s.id]);
+  k.post(40, 'move', unsettleLines(k.journals, s.id), { ref: s.id, meta: { act: 'unsettle' } });
+  assert.deepEqual(paid(), []);
 });

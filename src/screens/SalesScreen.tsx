@@ -21,6 +21,8 @@ type Props = {
   sales: Sale[] | null;
   /** Pelunasan hari itu: tampil di daftar, tidak dihitung sebagai penjualan. */
   settled: Settlement[];
+  /** Bon yang sudah lunas: kartunya tidak kuning lagi. */
+  paidBons: Set<string>;
   walletName: (id: string) => string;
   error: string | null;
   sync: SyncStatus;
@@ -42,7 +44,7 @@ const STICKY = [1];
  * Judul dan tombol diam; untungnya ikut naik, lalu baris "Transaksi" menempel di bawah judul.
  * ‹ › di kepala membuka hari lain (riwayat); penjualan baru selalu tercatat hari ini.
  */
-export function SalesScreen({ day, today, onChangeDay, sales, settled, walletName, error, sync, cartCount, toast, onStart, onSettle, onOpenSale }: Props) {
+export function SalesScreen({ day, today, onChangeDay, sales, settled, paidBons, walletName, error, sync, cartCount, toast, onStart, onSettle, onOpenSale }: Props) {
   const list = error ? [] : (sales ?? []);
   const sum = summarize(list);
   const rows: Row[] = [
@@ -77,7 +79,11 @@ export function SalesScreen({ day, today, onChangeDay, sales, settled, walletNam
       <View style={styles.heroGrid}>
         <Stat label="Pendapatan" value={sum.revenue} />
         <Stat label="Modal" value={sum.cost} />
-        <Stat label="Bon" value={sum.debt} />
+        <Stat
+          label="Bon"
+          value={sum.debt}
+          info={`Bon yang dibuat ${isToday ? 'hari ini' : dayLabel}, walau sebagian atau semuanya sudah dibayar. Sisa bon yang belum dibayar dari semua hari ada di Laporan.`}
+        />
       </View>
     </View>
   );
@@ -134,7 +140,7 @@ export function SalesScreen({ day, today, onChangeDay, sales, settled, walletNam
             ) : (
               <View style={styles.sheet}>
                 {'sale' in item ? (
-                  <SaleCard sale={item.sale} onPress={() => onOpenSale(item.id)} />
+                  <SaleCard sale={item.sale} paid={paidBons.has(item.id)} onPress={() => onOpenSale(item.id)} />
                 ) : (
                   <SettlementCard pay={item.pay} walletName={walletName} onPress={() => onOpenSale(item.pay.saleId)} />
                 )}
@@ -179,10 +185,12 @@ export function SalesScreen({ day, today, onChangeDay, sales, settled, walletNam
   );
 }
 
-function Stat({ label, value }: { label: string; value: number }) {
+function Stat({ label, value, info }: { label: string; value: number; info?: string }) {
   return (
     <View style={styles.flex}>
-      <Text style={font(500, 12.5, colors.heroMuted)}>{label}</Text>
+      <View style={styles.statLabel}>
+        <InfoLabel label={label} info={info} style={font(500, 12.5, colors.heroMuted)} color={colors.heroMuted} />
+      </View>
       <Text style={font(700, 15, '#FFFFFF')} numberOfLines={1} adjustsFontSizeToFit>{formatNumber(value)}</Text>
     </View>
   );
@@ -193,6 +201,8 @@ const styles = StyleSheet.create({
   hero: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 20, gap: 14 },
   heroTop: { alignItems: 'flex-start', gap: 2 },
   tight: { letterSpacing: -0.5, flexShrink: 1 },
+  // Tinggi sama dengan atau tanpa ⓘ, supaya angkanya sejajar.
+  statLabel: { minHeight: 20, justifyContent: 'center', alignItems: 'flex-start' },
   heroGrid: { flexDirection: 'row', gap: 12 },
   sheetTop: { backgroundColor: colors.card },
   corner: { position: 'absolute', top: 0, left: 0, right: 0, height: 36, backgroundColor: colors.ink },

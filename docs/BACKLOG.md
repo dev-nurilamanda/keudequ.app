@@ -908,3 +908,8 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 - Tidak menyentuh saldo, jurnal, atau untung. Data di `reminders/{id}`.
 - Belum ada: mengubah catatan (Selesai lalu tulis lagi); Hapus data tidak menghapus pengingat.
 - Given 2 catatan belum selesai, When satu ditekan Selesai, Then lencana menjadi 1 dan notifikasinya batal bila tidak ada catatan lain di tanggal itu.
+
+## Build #95: kartu bon lunas dan ⓘ di Bon (Nuril 28 Des)
+- Perbaikan build #93: penjualan bon tetap bertanda `debt` setelah lunas, jadi kartunya tetap kuning. Sekarang lunas dibaca dari jurnal: abu-abu bertulisan "Lunas". Dibayar sebagian = tetap kuning.
+- Penjualan: ⓘ di judul Bon, karena angkanya (bon yang dibuat hari itu) berbeda dari Laporan (sisa bon semua hari).
+- Given bon 12.000, When dibayar 10.000, Then kuning; When sisanya dibayar, Then abu-abu dan "Lunas"; When pelunasannya dibatalkan, Then kuning lagi.

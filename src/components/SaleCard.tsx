@@ -16,9 +16,10 @@ const RULE = 'rgba(16,20,24,0.10)';
  * Satu transaksi = baris keterangan (jam | cara bayar) + kartu (nama, lalu Modal/Jual/Untung).
  * Ketuk kartu → detail. Nama orang berutang hanya tampil di detail.
  */
-export function SaleCard({ sale, onPress }: { sale: Sale; onPress: () => void }) {
+export function SaleCard({ sale, paid, onPress }: { sale: Sale; /** Bon ini sudah lunas (lihat paidBonIds). */ paid?: boolean; onPress: () => void }) {
   const off = sale.voided;
-  const debt = sale.paymentMethod === 'debt' && !off;
+  const bon = sale.paymentMethod === 'debt' && !off;
+  const debt = bon && !paid;
   const loss = sale.profit < 0;
   const title = saleTitle(sale.items);
   const cost = saleCost(sale);
@@ -28,7 +29,7 @@ export function SaleCard({ sale, onPress }: { sale: Sale; onPress: () => void })
   const profitColor = off ? colors.faint : loss ? colors.loss : colors.profit;
   // Transfer / Tarik tunai: dompet yang dipakai, dan kolom Biaya bank / Admin (bukan Modal / Jual).
   const trx = sale.trx;
-  const method = off ? 'Dibatalkan' : trx ? trx.walletName : paymentLabel({ ...sale, debtor: undefined });
+  const method = off ? 'Dibatalkan' : bon ? 'Lunas' : trx ? trx.walletName : paymentLabel({ ...sale, debtor: undefined });
 
   return (
     <View style={styles.item}>
@@ -40,7 +41,7 @@ export function SaleCard({ sale, onPress }: { sale: Sale; onPress: () => void })
               <Text style={font(700, 12, '#7A4100')}>Utang</Text>
             </View>
           ) : (
-            <Text style={styles.metaText}>{method}</Text>
+            <Text style={bon ? font(700, 12.5, colors.profit) : styles.metaText}>{method}</Text>
           )}
           {pending ? <Text style={styles.metaText}>{debt ? pending.slice(3) : pending}</Text> : null}
         </View>

@@ -72,6 +72,12 @@ export function openBons(sales: Sale[], journals: Journal[]): Bon[] {
     .sort((a, b) => a.sale.clientCreatedAt - b.sale.clientCreatedAt);
 }
 
+/** Bon yang sudah lunas. Penjualannya sendiri tetap bertanda `debt` (tidak boleh diubah), jadi lunasnya dibaca dari jurnal. */
+export const paidBonIds = (sales: Sale[], journals: Journal[]): Set<string> => {
+  const open = new Set(openBons(sales, journals).map((b) => b.sale.id));
+  return new Set(sales.filter((s) => s.paymentMethod === 'debt' && !s.voided && !open.has(s.id)).map((s) => s.id));
+};
+
 /** Semua bon satu orang. `bons` dari yang paling lama. */
 export type Debtor = { key: string; name: string; bons: Bon[]; total: number };
 

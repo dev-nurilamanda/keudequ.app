@@ -7,7 +7,7 @@ import { TabBar } from '../components/TabBar';
 import type { Business } from '../lib/business';
 import { cartCount, cartReducer } from '../lib/cart';
 import type { PaymentAccount, Sale } from '../lib/ledger';
-import { openBons, settlementsOn } from '../lib/bon';
+import { openBons, paidBonIds, settlementsOn } from '../lib/bon';
 import { useNotes } from '../lib/noteStore';
 import { useBonReminder, useNoteReminder } from '../lib/reminder';
 import { useProducts } from '../lib/products';
@@ -93,6 +93,7 @@ export function MainTabs({ user, business }: { user: User; business: Business })
   const debts = useDebtSales(business.id);
   const settlements = useSettlements(business.id);
   const settled = settlementsOn(day, debts.sales ?? [], debts.sales ? (settlements.journals ?? []) : []);
+  const paidBons = useMemo(() => paidBonIds(debts.sales ?? [], debts.sales ? (settlements.journals ?? []) : []), [debts.sales, settlements.journals]);
   useBonReminder(debts.sales && settlements.journals ? openBons(debts.sales, settlements.journals).length > 0 : null, () => setSettling(true));
   const sync = useSyncStatus(business.id, today);
   const { wallets, empty: noWallets, uncoded, error: walletError } = useWallets(business.id);
@@ -167,6 +168,7 @@ export function MainTabs({ user, business }: { user: User; business: Business })
         onChangeDay={setDay}
         sales={shown.sales}
         settled={settled}
+        paidBons={paidBons}
         walletName={(id) => wallets?.find((w) => w.id === id)?.name ?? 'Dompet terhapus'}
         error={shown.error}
         sync={sync}
