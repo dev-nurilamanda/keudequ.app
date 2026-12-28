@@ -1,24 +1,14 @@
-import { BlurTargetView, BlurView } from 'expo-blur';
-import { useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { PixelRatio, Platform, StyleSheet, View } from 'react-native';
+import { useContext, useEffect, useState, type ReactNode } from 'react';
+import { Platform, StyleSheet, View } from 'react-native';
 import { TabActive } from '../navigation/tabActive';
 import { colors } from '../theme';
+import { EdgeBlur } from './EdgeBlur';
 import { useTabBarHeight } from './TabBar';
 
 /** Blur asli hanya di Android 12+; di bawah itu berat, jadi tepinya memudar biasa. */
-const CAN_BLUR = Platform.OS !== 'android' || Number(Platform.Version) >= 31;
-/** Tinggi tepi di atas tombol/menu = dua lapis pertama BANDS. Jarak akhir daftar minimal segini supaya baris terakhir tajam. */
-export const RISE = 32;
-/**
- * Makin ke bawah makin kabur (kekuatan dalam dp); lapis terakhir mengisi sisanya.
- * Tiap lapis menggambar ulang satu layar penuh di GPU: jangan ditambah tanpa diuji di HP.
- */
-const BANDS = [
-  { height: 14, blur: 1.2 },
-  { height: 18, blur: 3.5 },
-  { height: 0, blur: 8 },
-];
-const intensity = (dp: number) => Math.min(100, Math.round(dp * 1.73 * PixelRatio.get()));
+const CAN_BLUR = Platform.OS === 'android' && Number(Platform.Version) >= 31;
+/** Blur mulai segini di atas tombol/menu, lalu naik pelan (tingkatnya di modules/edge-blur). Akhir daftar diberi jarak yang sama supaya baris terakhir tajam. */
+export const RISE = 48;
 
 type Props = {
   /** Tombol yang mengambang di atas menu. */
@@ -35,7 +25,6 @@ type Props = {
 export function BottomEdge({ footer, onWhite, behind = colors.background, children }: Props) {
   const tabBar = useTabBarHeight();
   const [footerHeight, setFooterHeight] = useState(64);
-  const target = useRef<ComponentRef<typeof View>>(null);
   const space = tabBar + (footer ? footerHeight : 0);
 
   // Tab yang tidak terlihat melepas blurnya (hemat memori), setelah animasi pindah tab selesai.
@@ -48,31 +37,16 @@ export function BottomEdge({ footer, onWhite, behind = colors.background, childr
   const blur = CAN_BLUR && (active || shown);
 
   const rgb = onWhite ? '255,255,255' : '241,243,244'; // colors.card / colors.background
-  const stops = CAN_BLUR
-    ? `rgba(${rgb},0) 0%, rgba(${rgb},0.5) 45%, rgba(${rgb},0.7) 100%`
-    : `rgba(${rgb},0) 0%, rgba(${rgb},0.96) 45%, rgba(${rgb},1) 100%`;
+  // Tirai tipis di atas blur, naik pelan juga; tanpa blur, tirainya sendiri yang menutup.
+  const veil: [number, number][] = CAN_BLUR ? [[0, 0], [22, 0.05], [44, 0.18], [90, 0.42], [150, 0.55]] : [[0, 0], [12, 0.08], [24, 0.3], [36, 0.6], [48, 0.82], [70, 0.94]];
+  const stops = veil.map(([y, a]) => `rgba(${rgb},${a}) ${y}px`).join(', ');
 
   return (
     <View style={styles.flex}>
-      <BlurTargetView ref={target} style={styles.flex}>
-        {/* Latar di dalam target: latar milik target sendiri tidak ikut dikaburkan. */}
+      <EdgeBlur edge={blur ? space + RISE : 0} style={styles.flex}>
         <View style={[styles.flex, { backgroundColor: behind }]}>{children(space)}</View>
-      </BlurTargetView>
-      <View style={[styles.edge, { height: space + RISE }]} pointerEvents="none">
-        {blur
-          ? BANDS.map((b) => (
-              <BlurView
-                key={b.blur}
-                blurTarget={target}
-                blurMethod="dimezisBlurViewSdk31Plus"
-                tint="light"
-                intensity={intensity(b.blur)}
-                style={b.height ? { height: b.height } : styles.flex}
-              />
-            ))
-          : null}
-        <View style={[StyleSheet.absoluteFill, { experimental_backgroundImage: `linear-gradient(to bottom, ${stops})` }]} />
-      </View>
+      </EdgeBlur>
+      <View style={[styles.edge, { height: space + RISE, experimental_backgroundImage: `linear-gradient(to bottom, ${stops})` }]} pointerEvents="none" />
       {footer ? (
         <View style={[styles.footer, { bottom: tabBar }]} pointerEvents="box-none" onLayout={(e) => setFooterHeight(e.nativeEvent.layout.height)}>
           {footer}

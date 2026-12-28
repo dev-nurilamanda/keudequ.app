@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ComponentProps, type ComponentRef } f
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { DayPicker } from '../components/DayPicker';
 import { MonthPicker } from '../components/MonthPicker';
-import { BottomEdge } from '../components/BottomEdge';
+import { BottomEdge, RISE } from '../components/BottomEdge';
 import { PillButton } from '../components/PillButton';
 import { Screen } from '../components/Screen';
 import { SegmentedControl } from '../components/SegmentedControl';
@@ -167,7 +167,7 @@ export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, shareR
         }
       >
         {(space) => (
-          <ScrollView ref={page} contentContainerStyle={[styles.content, { paddingBottom: space + 10 }]} showsVerticalScrollIndicator={false}>
+          <ScrollView ref={page} contentContainerStyle={[styles.content, { paddingBottom: space + RISE - 14 }]} showsVerticalScrollIndicator={false}>
             <SegmentedControl options={SPANS} value={span} onChange={setSpan} />
             {monthly ? (
               <MonthReportView

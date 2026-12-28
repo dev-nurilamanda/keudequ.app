@@ -920,3 +920,9 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 - Jarak atas dirapatkan di semua halaman, dan judul semua tab sejajar.
 - Harus diuji di HP: kehalusan gulir (termasuk hemat daya). Tersendat = kembali ke memudar (`CAN_BLUR` jadi false).
 - Given daftar panjang, When digulir sampai mentok, Then baris terakhir tajam dan tidak tertutup tombol atau menu.
+
+## Build #97: blur tepi bawah jadi halus (Nuril 29 Des, disetujui)
+- Perbaikan build #96: `expo-blur` hanya satu kekuatan per kotak, jadi batas antar tingkatnya terlihat sebagai garis rata. Diganti komponen Android sendiri (`modules/edge-blur`): salinan yang makin kabur muncul lewat gradasi yang saling menyambung. `expo-blur` dibuang.
+- Ukuran halus: ketajaman tidak boleh turun lebih dari beberapa persen antarbaris piksel (build #96: 84%; rumus baru: 2,4%).
+- Android 11 ke bawah tetap memudar. Jarak atas yang rapat dari build #96 tidak berubah.
+- Given daftar digulir di Android 12+, When tulisan mendekati tombol atau menu, Then kaburnya naik pelan tanpa garis.

@@ -3,7 +3,7 @@ import type { TextStyle } from 'react-native';
 /**
  * Tema KeudeQu — dari desain "KeudeQu desain UX & UI - Penjualan" (Nuril).
  * Latar abu muda, kartu putih full rounded, kartu ringkasan hitam, aksen hijau mint.
- * Tanpa bayangan. Blur hanya di tepi bawah (BottomEdge) dan hanya di Android 12+: ringan di HP kelas bawah.
+ * Tanpa bayangan. Blur hanya di tepi bawah (BottomEdge) dan hanya di Android 12+ (modules/edge-blur): ringan di HP kelas bawah.
  */
 export const colors = {
   background: '#F1F3F4',
