@@ -913,3 +913,10 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 - Perbaikan build #93: penjualan bon tetap bertanda `debt` setelah lunas, jadi kartunya tetap kuning. Sekarang lunas dibaca dari jurnal: abu-abu bertulisan "Lunas". Dibayar sebagian = tetap kuning.
 - Penjualan: ⓘ di judul Bon, karena angkanya (bon yang dibuat hari itu) berbeda dari Laporan (sisa bon semua hari).
 - Given bon 12.000, When dibayar 10.000, Then kuning; When sisanya dibayar, Then abu-abu dan "Lunas"; When pelunasannya dibatalkan, Then kuning lagi.
+
+## Build #96: daftar satu layar penuh dengan tepi bawah blur (Nuril 29 Des, disetujui)
+- Semua tab dan halaman di dalamnya: daftar sampai ke ujung layar, tombol dan menu mengambang di atasnya, tepi bawah makin kabur (`BottomEdge`). Bentuk menu tidak berubah.
+- Blur asli (`expo-blur`) hanya di Android 12+; di bawahnya memudar biasa. Hanya tab yang terlihat yang memasang blur.
+- Jarak atas dirapatkan di semua halaman, dan judul semua tab sejajar.
+- Harus diuji di HP: kehalusan gulir (termasuk hemat daya). Tersendat = kembali ke memudar (`CAN_BLUR` jadi false).
+- Given daftar panjang, When digulir sampai mentok, Then baris terakhir tajam dan tidak tertutup tombol atau menu.

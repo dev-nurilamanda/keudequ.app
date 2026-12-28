@@ -33,7 +33,7 @@ export function Screen({ title, aside, onBack, nav, dark, children }: Props) {
     );
   }
   return (
-    <View style={[styles.root, dark && { backgroundColor: colors.ink }, { paddingTop: insets.top + 20 }]}>
+    <View style={[styles.root, dark && { backgroundColor: colors.ink }, { paddingTop: insets.top + 6 }]}>
       <View style={styles.header}>
         <Text style={[type.title, styles.title, dark && { color: '#FFFFFF' }]} numberOfLines={1} accessibilityRole="header">{title}</Text>
         {aside ? <View style={styles.aside}>{aside}</View> : null}
@@ -45,10 +45,11 @@ export function Screen({ title, aside, onBack, nav, dark, children }: Props) {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 14, gap: 8 },
+  // Tinggi tetap 44: judul semua tab sejajar, dengan atau tanpa tombol bulat di kanannya.
+  header: { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingHorizontal: 16, marginBottom: 10, gap: 8 },
   title: { flex: 1, letterSpacing: -0.5 },
   aside: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10 },
   headTitle: { flex: 1, textAlign: 'center' },
   left: { textAlign: 'left' },
   side: { width: 44, alignItems: 'flex-end' },

@@ -32,14 +32,18 @@ const EASE = {
 };
 const INK_CLEAR = 'rgba(16,20,24,0)'; // colors.ink (#101418) transparan: warna tidak memudar lewat abu-abu
 
+const useBottomGap = () => Math.max(useSafeAreaInsets().bottom, 8);
+/** Tinggi menu yang mengambang di atas isi layar: jarak atas 6 + pil 60 + tepi bawah HP. */
+export const useTabBarHeight = () => 66 + useBottomGap();
+
 /**
  * Tab bar pil putih (Nuril 21 Des, draf video): tab aktif = pil hitam ikon + nama yang melebar halus,
- * tab lain hanya ikon. Animasi di UI thread (Reanimated), jadi tetap halus walau layar sedang dimuat.
+ * tab lain hanya ikon. Mengambang di atas daftar (Nuril 29 Des). Animasi di UI thread (Reanimated), jadi tetap halus walau layar sedang dimuat.
  */
 export function TabBar<T extends string>({ tabs, active, onChange, onWhite }: Props<T>) {
-  const insets = useSafeAreaInsets();
+  const paddingBottom = useBottomGap();
   return (
-    <View style={[styles.outer, onWhite && styles.outerWhite, { paddingBottom: Math.max(insets.bottom, 8) }]}>
+    <View style={[styles.outer, { paddingBottom }]} pointerEvents="box-none">
       <View style={[styles.bar, onWhite && styles.barOnWhite]} accessibilityRole="tablist">
         {tabs.map((t) => (
           <TabItem key={t.key} tab={t} on={t.key === active} onPress={() => onChange(t.key)} />
@@ -92,9 +96,12 @@ function TabItem<T extends string>({ tab, on, onPress }: { tab: Tab<T>; on: bool
 
 const styles = StyleSheet.create({
   outer: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
     paddingHorizontal: 16,
     paddingTop: 6,
-    backgroundColor: colors.background,
   },
   bar: {
     flexDirection: 'row',
@@ -103,7 +110,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     gap: 2,
   },
-  outerWhite: { backgroundColor: colors.card },
   barOnWhite: { backgroundColor: colors.background },
   tab: { flexBasis: 0, height: 52, borderRadius: 26, overflow: 'hidden' },
   // Dari kiri, supaya angka panjang melebar ke luar ikon, bukan menutupinya.

@@ -4,6 +4,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BottomEdge, RISE } from '../components/BottomEdge';
 import { Card, Divider } from '../components/Card';
 import { RoundButton } from '../components/RoundButton';
 import { displayVersion, formatBuiltAt, versionReport, type BuildInfo } from '../lib/buildInfo';
@@ -39,61 +40,65 @@ export function AboutPage({ build, onBack }: { build: BuildInfo; onBack: () => v
         <Text style={[type.navTitle, styles.headTitle]} accessibilityRole="header">Tentang aplikasi</Text>
         <View style={{ width: 44 }} />
       </View>
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}>
-        <View style={styles.hero}>
-          <Image source={require('../../assets/icon.png')} style={styles.icon} accessibilityIgnoresInvertColors />
-          <Text style={font(800, 26)}>KeudeQu</Text>
-          <Text style={font(500, 14, colors.muted)}>Catat penjualan, tahu untungnya.</Text>
-          <View style={styles.pills}>
-            <Text style={[font(700, 12.5, '#FFFFFF'), styles.pill, { backgroundColor: colors.ink }]}>Versi {version}</Text>
-            <Text style={[font(700, 12.5, ch.fg), styles.pill, { backgroundColor: ch.bg }]}>{ch.label}</Text>
-          </View>
-        </View>
+      <BottomEdge>
+        {(space) => (
+          <ScrollView contentContainerStyle={[styles.content, { paddingBottom: space + RISE }]}>
+            <View style={styles.hero}>
+              <Image source={require('../../assets/icon.png')} style={styles.icon} accessibilityIgnoresInvertColors />
+              <Text style={font(800, 26)}>KeudeQu</Text>
+              <Text style={font(500, 14, colors.muted)}>Catat penjualan, tahu untungnya.</Text>
+              <View style={styles.pills}>
+                <Text style={[font(700, 12.5, '#FFFFFF'), styles.pill, { backgroundColor: colors.ink }]}>Versi {version}</Text>
+                <Text style={[font(700, 12.5, ch.fg), styles.pill, { backgroundColor: ch.bg }]}>{ch.label}</Text>
+              </View>
+            </View>
 
-        <Text style={[type.section, styles.sectionTitle]}>Informasi versi</Text>
-        <Card>
-          <InfoRow icon="layers-outline" label="Versi" value={version} />
-          <Divider />
-          <InfoRow icon="hammer-outline" label="Build" value={build.build ?? '—'} />
-          <Divider />
-          <InfoRow
-            icon="git-commit-outline"
-            label="Kode versi"
-            value={build.commit}
-            mono
-            right={
-              <Pressable
-                onPress={() => copy('commit')}
-                accessibilityRole="button"
-                accessibilityLabel="Salin kode versi"
-                hitSlop={8}
-                style={({ pressed }) => [styles.copyBtn, pressed && { backgroundColor: '#D3EDDF', ...pressedScale }]}
-              >
-                <Ionicons name={copied === 'commit' ? 'checkmark' : 'copy-outline'} size={16} color={colors.profit} />
-              </Pressable>
-            }
-          />
-          <Divider />
-          <InfoRow icon="calendar-outline" label="Tanggal build" value={formatBuiltAt(build.builtAt)} />
-        </Card>
+            <Text style={[type.section, styles.sectionTitle]}>Informasi versi</Text>
+            <Card>
+              <InfoRow icon="layers-outline" label="Versi" value={version} />
+              <Divider />
+              <InfoRow icon="hammer-outline" label="Build" value={build.build ?? '—'} />
+              <Divider />
+              <InfoRow
+                icon="git-commit-outline"
+                label="Kode versi"
+                value={build.commit}
+                mono
+                right={
+                  <Pressable
+                    onPress={() => copy('commit')}
+                    accessibilityRole="button"
+                    accessibilityLabel="Salin kode versi"
+                    hitSlop={8}
+                    style={({ pressed }) => [styles.copyBtn, pressed && { backgroundColor: '#D3EDDF', ...pressedScale }]}
+                  >
+                    <Ionicons name={copied === 'commit' ? 'checkmark' : 'copy-outline'} size={16} color={colors.profit} />
+                  </Pressable>
+                }
+              />
+              <Divider />
+              <InfoRow icon="calendar-outline" label="Tanggal build" value={formatBuiltAt(build.builtAt)} />
+            </Card>
 
-        <Pressable
-          onPress={() => copy('all')}
-          accessibilityRole="button"
-          style={({ pressed }) => [styles.copyAll, pressed && { backgroundColor: pressedBg(colors.card), ...pressedScale }]}
-        >
-          <Ionicons name={copied === 'all' ? 'checkmark' : 'copy-outline'} size={18} color={colors.ink} />
-          <Text style={font(700, 14.5)}>{copied === 'all' ? 'Info versi disalin' : 'Salin info versi untuk laporan bug'}</Text>
-        </Pressable>
-        {build.channel === 'uji' ? (
-          <Text style={[type.caption, styles.center]}>Label Uji = APK percobaan, belum rilis resmi.</Text>
-        ) : null}
+            <Pressable
+              onPress={() => copy('all')}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.copyAll, pressed && { backgroundColor: pressedBg(colors.card), ...pressedScale }]}
+            >
+              <Ionicons name={copied === 'all' ? 'checkmark' : 'copy-outline'} size={18} color={colors.ink} />
+              <Text style={font(700, 14.5)}>{copied === 'all' ? 'Info versi disalin' : 'Salin info versi untuk laporan bug'}</Text>
+            </Pressable>
+            {build.channel === 'uji' ? (
+              <Text style={[type.caption, styles.center]}>Label Uji = APK percobaan, belum rilis resmi.</Text>
+            ) : null}
 
-        <View style={styles.footer}>
-          <Text style={[font(600, 13.5, colors.ink), styles.center]}>Dari konter kecil di Aceh, untuk usaha kecil di mana saja.</Text>
-          <Text style={[type.caption, styles.center]}>© {new Date().getFullYear()} KeudeQu · oleh Nuril Amanda</Text>
-        </View>
-      </ScrollView>
+            <View style={styles.footer}>
+              <Text style={[font(600, 13.5, colors.ink), styles.center]}>Dari konter kecil di Aceh, untuk usaha kecil di mana saja.</Text>
+              <Text style={[type.caption, styles.center]}>© {new Date().getFullYear()} KeudeQu · oleh Nuril Amanda</Text>
+            </View>
+          </ScrollView>
+        )}
+      </BottomEdge>
     </View>
   );
 }
@@ -115,7 +120,7 @@ function InfoRow({ icon, label, value, mono, right }: { icon: IconName; label: s
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10 },
   headTitle: { flex: 1, textAlign: 'center' },
   content: { paddingHorizontal: 16, gap: 10 },
   hero: { alignItems: 'center', gap: 6, paddingTop: 8, paddingBottom: 4 },

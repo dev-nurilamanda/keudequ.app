@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, SectionList, StyleSheet, Text, View } from 'react-native';
+import { BottomEdge, RISE } from '../components/BottomEdge';
 import { ChipRow } from '../components/Chip';
 import { EmptyProducts } from '../components/EmptyProducts';
 import { ProductCard } from '../components/ProductCard';
 import { RoundButton } from '../components/RoundButton';
 import { Screen } from '../components/Screen';
 import { SearchField } from '../components/SearchField';
+import { useTabBarHeight } from '../components/TabBar';
 import { DEFAULT_CATEGORIES, groupProducts } from '../lib/categories';
 import type { Product } from '../lib/products';
 import { filterProducts, usedCategories } from '../lib/search';
@@ -21,6 +23,7 @@ export function ProductsScreen({ bizId, products, error, walletNames = [] }: Pro
   const [editing, setEditing] = useState<Product | null>(null);
   const [formOpen, setFormOpen] = useState(false);
 
+  const tabBar = useTabBarHeight();
   const list = products ?? [];
   const selling = list.filter((p) => p.active !== false).length;
   const cats = useMemo(() => usedCategories(list, DEFAULT_CATEGORIES), [list]);
@@ -48,42 +51,48 @@ export function ProductsScreen({ bizId, products, error, walletNames = [] }: Pro
       ) : !products ? (
         <ActivityIndicator style={{ marginTop: 32 }} color={colors.ink} />
       ) : list.length === 0 ? (
-        <EmptyProducts onAdd={() => open(null)} />
+        <View style={[styles.flex, { paddingBottom: tabBar }]}>
+          <EmptyProducts onAdd={() => open(null)} />
+        </View>
       ) : (
         <>
           <View style={styles.search}>
             <SearchField value={q} onChangeText={setQ} placeholder="Cari nama atau provider" />
           </View>
-          <SectionList
-            sections={sections}
-            keyExtractor={(p) => p.id}
-            contentContainerStyle={styles.list}
-            keyboardShouldPersistTaps="handled"
-            stickySectionHeadersEnabled={false}
-            // Kategori ikut naik saat digulir; hanya kolom cari yang diam (Nuril 25 Des).
-            ListHeaderComponent={
-              <View style={styles.chips}>
-                <ChipRow items={cats} value={category} onChange={setCategory} />
-              </View>
-            }
-            ListEmptyComponent={<Text style={[type.caption, styles.center]}>Tidak ada produk yang cocok.</Text>}
-            renderSectionHeader={({ section }) => (
-              <Text style={[type.section, styles.sectionTitle, section.inactive && { color: colors.muted }]}>
-                {section.title}
-              </Text>
+          <BottomEdge>
+            {(space) => (
+              <SectionList
+                sections={sections}
+                keyExtractor={(p) => p.id}
+                contentContainerStyle={[styles.list, { paddingBottom: space + RISE }]}
+                keyboardShouldPersistTaps="handled"
+                stickySectionHeadersEnabled={false}
+                // Kategori ikut naik saat digulir; hanya kolom cari yang diam (Nuril 25 Des).
+                ListHeaderComponent={
+                  <View style={styles.chips}>
+                    <ChipRow items={cats} value={category} onChange={setCategory} />
+                  </View>
+                }
+                ListEmptyComponent={<Text style={[type.caption, styles.center]}>Tidak ada produk yang cocok.</Text>}
+                renderSectionHeader={({ section }) => (
+                  <Text style={[type.section, styles.sectionTitle, section.inactive && { color: colors.muted }]}>
+                    {section.title}
+                  </Text>
+                )}
+                renderItem={({ item, index, section }) => (
+                  <View
+                    style={[
+                      styles.clip,
+                      index === 0 && styles.top,
+                      index === section.data.length - 1 && styles.bottom,
+                    ]}
+                  >
+                    <ProductCard product={item} first={index === 0} dim={section.inactive} onPress={() => open(item)} />
+                  </View>
+                )}
+              />
             )}
-            renderItem={({ item, index, section }) => (
-              <View
-                style={[
-                  styles.clip,
-                  index === 0 && styles.top,
-                  index === section.data.length - 1 && styles.bottom,
-                ]}
-              >
-                <ProductCard product={item} first={index === 0} dim={section.inactive} onPress={() => open(item)} />
-              </View>
-            )}
-          />
+          </BottomEdge>
         </>
       )}
       <ProductFormModal
@@ -99,10 +108,11 @@ export function ProductsScreen({ bizId, products, error, walletNames = [] }: Pro
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
   pad: { padding: 16 },
   search: { paddingBottom: 8 },
   chips: { marginHorizontal: -16, paddingTop: 4 },
-  list: { paddingHorizontal: 16, paddingBottom: 16 },
+  list: { paddingHorizontal: 16 },
   sectionTitle: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 8 },
   clip: { overflow: 'hidden' },
   top: { borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card },

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BottomSheet } from '../components/BottomSheet';
 import { Card, Divider } from '../components/Card';
+import { BottomEdge, RISE } from '../components/BottomEdge';
 import { PillButton } from '../components/PillButton';
 import { RoundButton } from '../components/RoundButton';
 import { Screen } from '../components/Screen';
@@ -27,60 +28,64 @@ export function NotesScreen({ bizId, open, error, onBack }: { bizId: string; ope
 
   return (
     <Screen title="Pengingat" onBack={onBack} aside={<RoundButton name="add" label="Tambah pengingat" onPress={() => setAdding(true)} />}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {problem ? <Text style={[font(600, 13, colors.loss), styles.side]}>Data gagal dimuat: {problem}</Text> : null}
-        {open?.length ? (
-          <>
-            <Text style={[type.section, styles.side]}>Belum selesai</Text>
-            {open.map((n) => (
-              <NoteCard key={n.id} note={n} today={today} onDone={() => setNoteDone(bizId, n.id, true).catch(fail)} />
-            ))}
-          </>
-        ) : open ? (
-          <Card style={styles.empty}>
-            <Ionicons name="notifications-outline" size={26} color={colors.muted} />
-            <Text style={font(700, 15)}>Tidak ada pengingat</Text>
-            <Text style={[type.caption, styles.center]}>Tekan + untuk mencatat yang harus diingat, misalnya kembalian yang kurang.</Text>
-          </Card>
-        ) : null}
-
-        {done.notes?.length ? (
-          <>
-            <Pressable
-              onPress={() => setShowDone((s) => !s)}
-              accessibilityRole="button"
-              accessibilityState={{ expanded: showDone }}
-              style={({ pressed }) => [styles.toggle, pressed && { backgroundColor: colors.pressed }]}
-            >
-              <Text style={font(600, 13.5, colors.muted)}>Sudah selesai</Text>
-              <Ionicons name={showDone ? 'chevron-up' : 'chevron-down'} size={16} color={colors.muted} />
-            </Pressable>
-            {showDone ? (
-              <Card>
-                {done.notes.map((n, i) => (
-                  <View key={n.id}>
-                    {i ? <Divider /> : null}
-                    <View style={styles.doneRow}>
-                      <View style={styles.flex}>
-                        <Text style={font(600, 14.5)}>{n.text}</Text>
-                        <Text style={type.caption}>Selesai {formatDay(calendarKey(new Date(n.doneAt)))}</Text>
-                      </View>
-                      <Pressable
-                        onPress={() => setNoteDone(bizId, n.id, false).catch(fail)}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Kembalikan ${n.text}`}
-                        style={({ pressed }) => [styles.undo, pressed && { backgroundColor: colors.pressed }]}
-                      >
-                        <Text style={font(700, 13)}>Kembalikan</Text>
-                      </Pressable>
-                    </View>
-                  </View>
+      <BottomEdge>
+        {(space) => (
+          <ScrollView contentContainerStyle={[styles.content, { paddingBottom: space + RISE }]} showsVerticalScrollIndicator={false}>
+            {problem ? <Text style={[font(600, 13, colors.loss), styles.side]}>Data gagal dimuat: {problem}</Text> : null}
+            {open?.length ? (
+              <>
+                <Text style={[type.section, styles.side]}>Belum selesai</Text>
+                {open.map((n) => (
+                  <NoteCard key={n.id} note={n} today={today} onDone={() => setNoteDone(bizId, n.id, true).catch(fail)} />
                 ))}
+              </>
+            ) : open ? (
+              <Card style={styles.empty}>
+                <Ionicons name="notifications-outline" size={26} color={colors.muted} />
+                <Text style={font(700, 15)}>Tidak ada pengingat</Text>
+                <Text style={[type.caption, styles.center]}>Tekan + untuk mencatat yang harus diingat, misalnya kembalian yang kurang.</Text>
               </Card>
             ) : null}
-          </>
-        ) : null}
-      </ScrollView>
+
+            {done.notes?.length ? (
+              <>
+                <Pressable
+                  onPress={() => setShowDone((s) => !s)}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: showDone }}
+                  style={({ pressed }) => [styles.toggle, pressed && { backgroundColor: colors.pressed }]}
+                >
+                  <Text style={font(600, 13.5, colors.muted)}>Sudah selesai</Text>
+                  <Ionicons name={showDone ? 'chevron-up' : 'chevron-down'} size={16} color={colors.muted} />
+                </Pressable>
+                {showDone ? (
+                  <Card>
+                    {done.notes.map((n, i) => (
+                      <View key={n.id}>
+                        {i ? <Divider /> : null}
+                        <View style={styles.doneRow}>
+                          <View style={styles.flex}>
+                            <Text style={font(600, 14.5)}>{n.text}</Text>
+                            <Text style={type.caption}>Selesai {formatDay(calendarKey(new Date(n.doneAt)))}</Text>
+                          </View>
+                          <Pressable
+                            onPress={() => setNoteDone(bizId, n.id, false).catch(fail)}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Kembalikan ${n.text}`}
+                            style={({ pressed }) => [styles.undo, pressed && { backgroundColor: colors.pressed }]}
+                          >
+                            <Text style={font(700, 13)}>Kembalikan</Text>
+                          </Pressable>
+                        </View>
+                      </View>
+                    ))}
+                  </Card>
+                ) : null}
+              </>
+            ) : null}
+          </ScrollView>
+        )}
+      </BottomEdge>
       {adding ? <AddSheet bizId={bizId} today={today} onClose={() => setAdding(false)} /> : null}
     </Screen>
   );
@@ -155,7 +160,7 @@ function AddSheet({ bizId, today, onClose }: { bizId: string; today: string; onC
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 24, gap: 12 },
+  content: { paddingHorizontal: 16, paddingTop: 6, gap: 12 },
   side: { marginHorizontal: 16 },
   center: { textAlign: 'center' },
   flex: { flex: 1, gap: 2 },

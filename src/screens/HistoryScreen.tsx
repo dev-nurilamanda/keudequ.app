@@ -6,6 +6,7 @@ import { Card, Divider } from '../components/Card';
 import { BonTrail } from '../components/BonTrail';
 import { ChipRow } from '../components/Chip';
 import { DayNav } from '../components/DayNav';
+import { BottomEdge, RISE } from '../components/BottomEdge';
 import { PillButton } from '../components/PillButton';
 import { Screen } from '../components/Screen';
 import { SyncBadge } from '../components/SyncBadge';
@@ -101,23 +102,27 @@ export function HistoryScreen({ bizId, uid, ownerUid, isOwner, todaySales, walle
       ) : !events ? (
         <LateSpinner key={day} />
       ) : (
-        <FlatList
-          key={`${day}/${group ?? ''}`}
-          data={list}
-          keyExtractor={(e) => e.id}
-          contentContainerStyle={styles.list}
-          renderItem={({ item, index }) => (
-            <View style={[styles.clip, index === 0 ? styles.top : styles.joined, index === list.length - 1 && styles.bottom]}>
-              {index ? <Divider /> : null}
-              <EventRow event={item} onPress={() => setOpenId(item.id)} />
-            </View>
+        <BottomEdge>
+          {(space) => (
+            <FlatList
+              key={`${day}/${group ?? ''}`}
+              data={list}
+              keyExtractor={(e) => e.id}
+              contentContainerStyle={[styles.list, { paddingBottom: space + RISE }]}
+              renderItem={({ item, index }) => (
+                <View style={[styles.clip, index === 0 ? styles.top : styles.joined, index === list.length - 1 && styles.bottom]}>
+                  {index ? <Divider /> : null}
+                  <EventRow event={item} onPress={() => setOpenId(item.id)} />
+                </View>
+              )}
+              ListEmptyComponent={
+                <Text style={[type.caption, styles.center]}>
+                  {group && events.length ? `Tidak ada kejadian ${group.toLowerCase()} ${isToday ? 'hari ini' : 'pada hari itu'}.` : `Belum ada kejadian uang ${isToday ? 'hari ini' : 'pada hari itu'}.`}
+                </Text>
+              }
+            />
           )}
-          ListEmptyComponent={
-            <Text style={[type.caption, styles.center]}>
-              {group && events.length ? `Tidak ada kejadian ${group.toLowerCase()} ${isToday ? 'hari ini' : 'pada hari itu'}.` : `Belum ada kejadian uang ${isToday ? 'hari ini' : 'pada hari itu'}.`}
-            </Text>
-          }
-        />
+        </BottomEdge>
       )}
 
       <SheetModal visible={open !== null} onClose={close}>
@@ -264,7 +269,7 @@ function Cells({ account, debit, credit, head, bold }: { account: string; debit:
 const styles = StyleSheet.create({
   pad: { paddingHorizontal: 16 },
   chips: { paddingVertical: 10 },
-  list: { paddingHorizontal: 16, paddingBottom: 32 },
+  list: { paddingHorizontal: 16 },
   clip: { overflow: 'hidden', backgroundColor: colors.card },
   top: { borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card },
   // Baris saling menindih 1 titik: pembulatan piksel tidak lagi menyisakan celah tipis (foto 42577).

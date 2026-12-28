@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { BottomEdge, RISE } from '../components/BottomEdge';
 import { Card, Divider } from '../components/Card';
 import { Screen } from '../components/Screen';
 import { dayKey, startOfDay } from '../lib/day';
@@ -62,47 +63,51 @@ export function ReconcileScreen({ bizId, uid, wallets, products, recon, onBack }
 
   return (
     <Screen title="Rekonsiliasi" onBack={onBack}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {error ? <Text style={[font(600, 13, colors.loss), styles.note]}>Data gagal dimuat: {error}</Text> : null}
-        <View style={styles.hero}>
-          <Text style={font(500, 13, colors.heroMuted)}>Sudah cocok</Text>
-          <Text style={font(800, 21, '#FFFFFF')}>{ready ? `${done} dari ${total} bagian` : '…'}</Text>
-          <View style={styles.bar}>
-            <View style={{ flex: ready ? done : 0, backgroundColor: colors.mint }} />
-            <View style={{ flex: ready ? total - done : 1 }} />
-          </View>
-        </View>
-        <Card>
-          <Row
-            icon="cash-outline"
-            title="Kas Tunai"
-            sub={counted ? `Dihitung ${formatTime(counted.at)}` : 'Belum dihitung hari ini'}
-            tag={!journals ? null : !counted ? <ReconTag tone="todo" text="Belum" /> : counted.diff ? <ReconTag tone="diff" text={`${counted.diff < 0 ? 'Kurang' : 'Lebih'} ${formatNumber(Math.abs(counted.diff))}`} /> : <ReconTag tone="ok" text="Pas" />}
-            onPress={openCash}
-          />
-          {groups.map((g) => (
-            <View key={g.kind}>
+      <BottomEdge>
+        {(space) => (
+          <ScrollView contentContainerStyle={[styles.content, { paddingBottom: space + RISE }]} showsVerticalScrollIndicator={false}>
+            {error ? <Text style={[font(600, 13, colors.loss), styles.note]}>Data gagal dimuat: {error}</Text> : null}
+            <View style={styles.hero}>
+              <Text style={font(500, 13, colors.heroMuted)}>Sudah cocok</Text>
+              <Text style={font(800, 21, '#FFFFFF')}>{ready ? `${done} dari ${total} bagian` : '…'}</Text>
+              <View style={styles.bar}>
+                <View style={{ flex: ready ? done : 0, backgroundColor: colors.mint }} />
+                <View style={{ flex: ready ? total - done : 1 }} />
+              </View>
+            </View>
+            <Card>
+              <Row
+                icon="cash-outline"
+                title="Kas Tunai"
+                sub={counted ? `Dihitung ${formatTime(counted.at)}` : 'Belum dihitung hari ini'}
+                tag={!journals ? null : !counted ? <ReconTag tone="todo" text="Belum" /> : counted.diff ? <ReconTag tone="diff" text={`${counted.diff < 0 ? 'Kurang' : 'Lebih'} ${formatNumber(Math.abs(counted.diff))}`} /> : <ReconTag tone="ok" text="Pas" />}
+                onPress={openCash}
+              />
+              {groups.map((g) => (
+                <View key={g.kind}>
+                  <Divider />
+                  <Row
+                    icon={g.icon}
+                    title={g.label}
+                    sub={!wallets ? '…' : g.list.length ? when(g.status, `${g.list.length} ${g.unit}`) : 'Belum ada di tab Dompet'}
+                    tag={<StatusTag s={g.status} />}
+                    onPress={g.list.length ? () => setOpen(g.kind) : undefined}
+                  />
+                </View>
+              ))}
               <Divider />
               <Row
-                icon={g.icon}
-                title={g.label}
-                sub={!wallets ? '…' : g.list.length ? when(g.status, `${g.list.length} ${g.unit}`) : 'Belum ada di tab Dompet'}
-                tag={<StatusTag s={g.status} />}
-                onPress={g.list.length ? () => setOpen(g.kind) : undefined}
+                icon="cube-outline"
+                title="Persediaan"
+                sub={!products ? '…' : goods.length ? `${stock.checked} dari ${goods.length} produk bulan ini` : 'Belum ada barang'}
+                tag={<StatusTag s={stock} stock />}
+                onPress={goods.length ? () => setOpen('goods') : undefined}
               />
-            </View>
-          ))}
-          <Divider />
-          <Row
-            icon="cube-outline"
-            title="Persediaan"
-            sub={!products ? '…' : goods.length ? `${stock.checked} dari ${goods.length} produk bulan ini` : 'Belum ada barang'}
-            tag={<StatusTag s={stock} stock />}
-            onPress={goods.length ? () => setOpen('goods') : undefined}
-          />
-        </Card>
-        <Text style={[type.caption, styles.note]}>Selisih kas langsung masuk Laporan. Selisih yang lain hanya ditampilkan: cari sebabnya, catat, lalu cocokkan lagi.</Text>
-      </ScrollView>
+            </Card>
+            <Text style={[type.caption, styles.note]}>Selisih kas langsung masuk Laporan. Selisih yang lain hanya ditampilkan: cari sebabnya, catat, lalu cocokkan lagi.</Text>
+          </ScrollView>
+        )}
+      </BottomEdge>
 
       {group ? <WalletCheckSheet title={group.label} bizId={bizId} wallets={group.list} checks={recon.w} onClose={() => setOpen(null)} /> : null}
       {open === 'goods' ? <StockCheckSheet bizId={bizId} products={goods} checks={recon.p} onClose={() => setOpen(null)} /> : null}
@@ -144,7 +149,7 @@ function Row({ icon, title, sub, tag, onPress }: { icon: ComponentProps<typeof I
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { paddingHorizontal: 16, paddingBottom: 24, gap: 12 },
+  content: { paddingHorizontal: 16, gap: 12 },
   hero: { backgroundColor: colors.ink, borderRadius: 24, padding: 16, gap: 4 },
   bar: { flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: '#39414A', marginTop: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, minHeight: 64 },

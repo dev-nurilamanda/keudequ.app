@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '../components/Avatar';
 import { Card, Divider } from '../components/Card';
 import { CountBadge } from '../components/CountBadge';
+import { BottomEdge, RISE } from '../components/BottomEdge';
 import { PillButton } from '../components/PillButton';
 import { RoundButton } from '../components/RoundButton';
 import { Screen } from '../components/Screen';
@@ -168,82 +169,86 @@ export function SettingsScreen({ user, business, sync, todaySales, wallets, prod
 
   return (
     <Screen title="Lainnya">
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text style={[type.section, styles.sectionTitle]} numberOfLines={1}>{title}</Text>
-        <Card>
-          <Pressable
-            onPress={() => setPage('account')}
-            accessibilityRole="button"
-            accessibilityLabel={`Akun ${title}`}
-            style={({ pressed }) => [styles.profile, pressed && { backgroundColor: colors.pressed }]}
-          >
-            <Avatar name={title} photoURL={user.photoURL} avatar={isOwner ? business.ownerAvatar : ''} size={48} />
-            <View style={styles.flex}>
-              <Text style={font(700, 16)} numberOfLines={1}>{title}</Text>
-              <Text style={type.caption} numberOfLines={1}>Akun Google · {user.email}</Text>
-            </View>
-            <Text style={[font(600, 12, colors.profit), styles.badge]}>{isOwner ? 'Pemilik' : 'Kasir'}</Text>
-            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-          </Pressable>
-        </Card>
+      <BottomEdge>
+        {(space) => (
+          <ScrollView contentContainerStyle={[styles.content, { paddingBottom: space + RISE }]}>
+            <Text style={[type.section, styles.sectionTitle]} numberOfLines={1}>{title}</Text>
+            <Card>
+              <Pressable
+                onPress={() => setPage('account')}
+                accessibilityRole="button"
+                accessibilityLabel={`Akun ${title}`}
+                style={({ pressed }) => [styles.profile, pressed && { backgroundColor: colors.pressed }]}
+              >
+                <Avatar name={title} photoURL={user.photoURL} avatar={isOwner ? business.ownerAvatar : ''} size={48} />
+                <View style={styles.flex}>
+                  <Text style={font(700, 16)} numberOfLines={1}>{title}</Text>
+                  <Text style={type.caption} numberOfLines={1}>Akun Google · {user.email}</Text>
+                </View>
+                <Text style={[font(600, 12, colors.profit), styles.badge]}>{isOwner ? 'Pemilik' : 'Kasir'}</Text>
+                <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+              </Pressable>
+            </Card>
 
-        <Text style={[type.section, styles.sectionTitle]}>Catatan usaha</Text>
-        <Card>
-          {isOwner ? (
-            <>
+            <Text style={[type.section, styles.sectionTitle]}>Catatan usaha</Text>
+            <Card>
+              {isOwner ? (
+                <>
+                  <SettingsRow
+                    icon="notifications-outline"
+                    title="Pengingat"
+                    accessibilityHint={notes.notes?.length ? `${notes.notes.length} belum selesai` : undefined}
+                    right={<CountBadge count={notes.notes?.length ?? 0} />}
+                    onPress={() => setPage('notes')}
+                  />
+                  <Divider />
+                </>
+              ) : null}
+              <SettingsRow icon="bar-chart-outline" title="Laporan" onPress={() => setPage('reports')} />
+              <Divider />
+              <SettingsRow icon="time-outline" title="Riwayat" onPress={() => setPage('history')} />
+              <Divider />
+              {isOwner ? (
+                <>
+                  <SettingsRow icon="checkmark-done-outline" title="Rekonsiliasi" onPress={() => openRecon(false)} />
+                  <Divider />
+                </>
+              ) : null}
+              <SettingsRow icon="calculator-outline" title="Hitung uang" onPress={() => setOpen('money')} />
+            </Card>
+
+            {isOwner ? (
+              <>
+                <Text style={[type.section, styles.sectionTitle]}>Pengaturan</Text>
+                <Card>
+                  <SettingsRow icon="swap-vertical-outline" title="Tarif admin transfer" onPress={() => setOpen('tariff')} />
+                  <Divider />
+                  <SettingsRow icon="pricetag-outline" title="Diskon" onPress={() => setOpen('discount')} />
+                  <Divider />
+                  <SettingsRow icon="pie-chart-outline" title="Pembagian laba" onPress={() => setOpen('share')} />
+                </Card>
+              </>
+            ) : null}
+
+            <Text style={[type.section, styles.sectionTitle]}>Data</Text>
+            <Card>
               <SettingsRow
-                icon="notifications-outline"
-                title="Pengingat"
-                accessibilityHint={notes.notes?.length ? `${notes.notes.length} belum selesai` : undefined}
-                right={<CountBadge count={notes.notes?.length ?? 0} />}
-                onPress={() => setPage('notes')}
+                icon="cloud-outline"
+                title={SYNC_TEXT[sync.state]}
+                right={<SyncBadge status={sync} compact quiet />}
+                onPress={() => setPage('data')}
               />
               <Divider />
-            </>
-          ) : null}
-          <SettingsRow icon="bar-chart-outline" title="Laporan" onPress={() => setPage('reports')} />
-          <Divider />
-          <SettingsRow icon="time-outline" title="Riwayat" onPress={() => setPage('history')} />
-          <Divider />
-          {isOwner ? (
-            <>
-              <SettingsRow icon="checkmark-done-outline" title="Rekonsiliasi" onPress={() => openRecon(false)} />
-              <Divider />
-            </>
-          ) : null}
-          <SettingsRow icon="calculator-outline" title="Hitung uang" onPress={() => setOpen('money')} />
-        </Card>
-
-        {isOwner ? (
-          <>
-            <Text style={[type.section, styles.sectionTitle]}>Pengaturan</Text>
-            <Card>
-              <SettingsRow icon="swap-vertical-outline" title="Tarif admin transfer" onPress={() => setOpen('tariff')} />
-              <Divider />
-              <SettingsRow icon="pricetag-outline" title="Diskon" onPress={() => setOpen('discount')} />
-              <Divider />
-              <SettingsRow icon="pie-chart-outline" title="Pembagian laba" onPress={() => setOpen('share')} />
+              <SettingsRow icon="download-outline" title="Ekspor data" onPress={() => setOpen('export')} />
             </Card>
-          </>
-        ) : null}
 
-        <Text style={[type.section, styles.sectionTitle]}>Data</Text>
-        <Card>
-          <SettingsRow
-            icon="cloud-outline"
-            title={SYNC_TEXT[sync.state]}
-            right={<SyncBadge status={sync} compact quiet />}
-            onPress={() => setPage('data')}
-          />
-          <Divider />
-          <SettingsRow icon="download-outline" title="Ekspor data" onPress={() => setOpen('export')} />
-        </Card>
-
-        <Text style={[type.section, styles.sectionTitle]}>Aplikasi</Text>
-        <Card>
-          <SettingsRow icon="information-circle-outline" title="Tentang aplikasi" onPress={() => setPage('about')} />
-        </Card>
-      </ScrollView>
+            <Text style={[type.section, styles.sectionTitle]}>Aplikasi</Text>
+            <Card>
+              <SettingsRow icon="information-circle-outline" title="Tentang aplikasi" onPress={() => setPage('about')} />
+            </Card>
+          </ScrollView>
+        )}
+      </BottomEdge>
 
       <MoneyCountSheet visible={open === 'money'} onClose={() => setOpen(null)} />
       <ExportSheet visible={open === 'export'} business={business} onClose={() => setOpen(null)} />
@@ -282,53 +287,57 @@ function AccountPage({
         <Text style={[type.navTitle, styles.headTitle]} accessibilityRole="header">Akun</Text>
         <View style={{ width: 44 }} />
       </View>
-      <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.big}>
-          {/* Avatar tersimpan di dokumen usaha, jadi hanya pemilik yang bisa menggantinya. */}
-          <Pressable
-            onPress={() => setPicking(true)}
-            disabled={!isOwner}
-            accessibilityRole={isOwner ? 'button' : undefined}
-            accessibilityLabel="Ganti avatar"
-            style={({ pressed }) => pressed && pressedScale}
-          >
-            <Avatar name={title} photoURL={user.photoURL} avatar={isOwner ? business.ownerAvatar : ''} size={84} />
-            {isOwner ? (
-              <View style={styles.pencil}>
-                <Ionicons name="pencil" size={14} color="#FFFFFF" />
-              </View>
-            ) : null}
-          </Pressable>
-          <Text style={font(800, 19)} numberOfLines={1}>{title}</Text>
-          <Text style={type.caption} numberOfLines={1}>Akun Google · {user.email}</Text>
-        </View>
-        <Card>
-          <Pressable
-            onPress={isOwner ? () => setEditing(true) : undefined}
-            disabled={!isOwner}
-            accessibilityRole={isOwner ? 'button' : undefined}
-            accessibilityLabel="Profil usaha"
-            style={({ pressed }) => pressed && { backgroundColor: colors.pressed }}
-          >
-            <View style={styles.profileHead}>
-              <Text style={[font(700, 13, colors.profit), styles.flex]}>Profil usaha</Text>
-              {isOwner ? (
-                <View style={styles.edit}>
-                  <Ionicons name="create-outline" size={16} color={colors.profit} />
-                  <Text style={font(600, 13, colors.profit)}>Ubah</Text>
-                </View>
-              ) : null}
+      <BottomEdge>
+        {(space) => (
+          <ScrollView contentContainerStyle={[styles.content, { paddingBottom: space + RISE }]}>
+            <View style={styles.big}>
+              {/* Avatar tersimpan di dokumen usaha, jadi hanya pemilik yang bisa menggantinya. */}
+              <Pressable
+                onPress={() => setPicking(true)}
+                disabled={!isOwner}
+                accessibilityRole={isOwner ? 'button' : undefined}
+                accessibilityLabel="Ganti avatar"
+                style={({ pressed }) => pressed && pressedScale}
+              >
+                <Avatar name={title} photoURL={user.photoURL} avatar={isOwner ? business.ownerAvatar : ''} size={84} />
+                {isOwner ? (
+                  <View style={styles.pencil}>
+                    <Ionicons name="pencil" size={14} color="#FFFFFF" />
+                  </View>
+                ) : null}
+              </Pressable>
+              <Text style={font(800, 19)} numberOfLines={1}>{title}</Text>
+              <Text style={type.caption} numberOfLines={1}>Akun Google · {user.email}</Text>
             </View>
-            <ProfileRow icon="storefront-outline" label="Nama usaha" value={business.name} />
-            <Divider />
-            <ProfileRow icon="person-outline" label="Nama pemilik" value={p.name} />
-            <Divider />
-            <ProfileRow icon="location-outline" label="Alamat" value={p.address} />
-          </Pressable>
-        </Card>
-        <View style={{ height: 6 }} />
-        <PillButton title="Keluar" variant="danger" onPress={onSignOut} />
-      </ScrollView>
+            <Card>
+              <Pressable
+                onPress={isOwner ? () => setEditing(true) : undefined}
+                disabled={!isOwner}
+                accessibilityRole={isOwner ? 'button' : undefined}
+                accessibilityLabel="Profil usaha"
+                style={({ pressed }) => pressed && { backgroundColor: colors.pressed }}
+              >
+                <View style={styles.profileHead}>
+                  <Text style={[font(700, 13, colors.profit), styles.flex]}>Profil usaha</Text>
+                  {isOwner ? (
+                    <View style={styles.edit}>
+                      <Ionicons name="create-outline" size={16} color={colors.profit} />
+                      <Text style={font(600, 13, colors.profit)}>Ubah</Text>
+                    </View>
+                  ) : null}
+                </View>
+                <ProfileRow icon="storefront-outline" label="Nama usaha" value={business.name} />
+                <Divider />
+                <ProfileRow icon="person-outline" label="Nama pemilik" value={p.name} />
+                <Divider />
+                <ProfileRow icon="location-outline" label="Alamat" value={p.address} />
+              </Pressable>
+            </Card>
+            <View style={{ height: 6 }} />
+            <PillButton title="Keluar" variant="danger" onPress={onSignOut} />
+          </ScrollView>
+        )}
+      </BottomEdge>
       <AvatarSheet visible={picking} bizId={business.id} current={business.ownerAvatar} name={title} photoURL={user.photoURL} onClose={() => setPicking(false)} />
       <ProfileSheet visible={editing} business={business} fallbackName={user.displayName ?? ''} onClose={() => setEditing(false)} />
     </View>
@@ -399,58 +408,62 @@ function DataPage({ business, isOwner, sync, onBack }: { business: Business; isO
         <Text style={[type.navTitle, styles.headTitle]} accessibilityRole="header">Data di server</Text>
         <View style={{ width: 44 }} />
       </View>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Card style={styles.status}>
-          <SyncBadge status={sync} compact />
-          <View style={styles.flex}>
-            <Text style={font(700, 15)}>{SYNC_TEXT[sync.state]}</Text>
-            <Text style={type.caption}>{SYNC_SUB[sync.state]}</Text>
-          </View>
-        </Card>
+      <BottomEdge>
+        {(space) => (
+          <ScrollView contentContainerStyle={[styles.content, { paddingBottom: space + RISE }]}>
+            <Card style={styles.status}>
+              <SyncBadge status={sync} compact />
+              <View style={styles.flex}>
+                <Text style={font(700, 15)}>{SYNC_TEXT[sync.state]}</Text>
+                <Text style={type.caption}>{SYNC_SUB[sync.state]}</Text>
+              </View>
+            </Card>
 
-        {isOwner ? (
-          <>
-            <Text style={[type.section, styles.sectionTitle]}>Hapus data</Text>
-            {RESET_OPTIONS.map((o) => {
-              const on = o.mode === mode;
-              return (
-                <Pressable
-                  key={o.mode}
-                  onPress={() => setMode(o.mode)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: on }}
-                  style={[styles.option, on && styles.optionOn]}
-                >
-                  <View style={[styles.radio, on && styles.radioOn]} />
-                  <View style={[styles.flex, { gap: 3 }]}>
-                    <Text style={font(700, 15)}>{o.title}</Text>
-                    <Text style={font(500, 12.5, colors.loss)}>Dihapus: {o.deleted}</Text>
-                    <Text style={font(500, 12.5, colors.profit)}>Tetap: {o.kept}</Text>
-                  </View>
-                </Pressable>
-              );
-            })}
-            {pending ? (
-              <Text style={[font(600, 13, colors.loss), styles.center]}>
-                Tunggu semua data terkirim dulu — kalau tidak, data itu muncul lagi setelah dihapus.
-              </Text>
+            {isOwner ? (
+              <>
+                <Text style={[type.section, styles.sectionTitle]}>Hapus data</Text>
+                {RESET_OPTIONS.map((o) => {
+                  const on = o.mode === mode;
+                  return (
+                    <Pressable
+                      key={o.mode}
+                      onPress={() => setMode(o.mode)}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: on }}
+                      style={[styles.option, on && styles.optionOn]}
+                    >
+                      <View style={[styles.radio, on && styles.radioOn]} />
+                      <View style={[styles.flex, { gap: 3 }]}>
+                        <Text style={font(700, 15)}>{o.title}</Text>
+                        <Text style={font(500, 12.5, colors.loss)}>Dihapus: {o.deleted}</Text>
+                        <Text style={font(500, 12.5, colors.profit)}>Tetap: {o.kept}</Text>
+                      </View>
+                    </Pressable>
+                  );
+                })}
+                {pending ? (
+                  <Text style={[font(600, 13, colors.loss), styles.center]}>
+                    Tunggu semua data terkirim dulu — kalau tidak, data itu muncul lagi setelah dihapus.
+                  </Text>
+                ) : null}
+                {busy ? <Text style={[font(600, 13, colors.muted), styles.center]}>{busy}</Text> : null}
+                {done ? <Text style={[font(600, 13, colors.profit), styles.center]}>{done}</Text> : null}
+                <PillButton title="Hapus data" variant="danger" onPress={start} disabled={!!busy || pending} />
+                <Text style={[type.caption, styles.center]}>Hanya pemilik. Butuh internet. Ekspor CSV dulu bila masih ingin menyimpan datanya.</Text>
+              </>
             ) : null}
-            {busy ? <Text style={[font(600, 13, colors.muted), styles.center]}>{busy}</Text> : null}
-            {done ? <Text style={[font(600, 13, colors.profit), styles.center]}>{done}</Text> : null}
-            <PillButton title="Hapus data" variant="danger" onPress={start} disabled={!!busy || pending} />
-            <Text style={[type.caption, styles.center]}>Hanya pemilik. Butuh internet. Ekspor CSV dulu bila masih ingin menyimpan datanya.</Text>
-          </>
-        ) : null}
-      </ScrollView>
+          </ScrollView>
+        )}
+      </BottomEdge>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10 },
   headTitle: { flex: 1, textAlign: 'center' },
-  content: { paddingHorizontal: 16, paddingBottom: 32, gap: 10 },
+  content: { paddingHorizontal: 16, gap: 10 },
   profile: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
   badge: { backgroundColor: '#E6F4EC', borderRadius: 10, paddingHorizontal: 9, paddingVertical: 3, overflow: 'hidden' },
   flex: { flex: 1 },

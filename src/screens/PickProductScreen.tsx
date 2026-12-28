@@ -353,7 +353,7 @@ const styles = StyleSheet.create({
   trxButton: { flex: 1, height: 56, borderRadius: 28, backgroundColor: colors.card, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   root: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 24, paddingBottom: 12 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10 },
   title: { flex: 1, textAlign: 'center' },
   pad: { padding: 16 },
   empty: { padding: 20, gap: 10 },

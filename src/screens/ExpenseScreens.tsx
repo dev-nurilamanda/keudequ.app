@@ -4,6 +4,7 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, Text
 import { BottomSheet } from '../components/BottomSheet';
 import { Card, Divider } from '../components/Card';
 import { FormRow, MoneyInput } from '../components/FormRow';
+import { BottomEdge, RISE } from '../components/BottomEdge';
 import { PillButton } from '../components/PillButton';
 import { Screen } from '../components/Screen';
 import { Select } from '../components/Select';
@@ -79,104 +80,111 @@ export function ExpensePage({
 
   return (
     <Screen title="Pengeluaran">
-      <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.hero}>
-          <View style={styles.heroTop}>
-            <Text style={[font(500, 14, colors.heroMuted), styles.flex]}>Beban operasional</Text>
-            <View style={styles.monthNav}>
-              <Pressable onPress={() => setMonth(shiftMonth(month, -1))} hitSlop={10} accessibilityRole="button" accessibilityLabel="Bulan sebelumnya">
-                <Ionicons name="chevron-back" size={16} color="#FFFFFF" />
-              </Pressable>
-              <Text style={font(700, 13, '#FFFFFF')}>{monthShort(month)}</Text>
-              <Pressable
-                onPress={() => !atNow && setMonth(shiftMonth(month, 1))}
-                disabled={atNow}
-                hitSlop={10}
-                accessibilityRole="button"
-                accessibilityLabel="Bulan berikutnya"
-                style={atNow && { opacity: 0.3 }}
-              >
-                <Ionicons name="chevron-forward" size={16} color="#FFFFFF" />
-              </Pressable>
-            </View>
+      <BottomEdge
+        footer={
+          <View style={styles.footer}>
+            <Pressable onPress={() => setAdding(true)} accessibilityRole="button" style={({ pressed }) => [styles.action, pressed && { backgroundColor: pressedBg(colors.mint), ...pressedScale }]}>
+              <Ionicons name="bag-handle-outline" size={18} color={colors.ink} />
+              <Text style={font(700, 14.5, colors.ink)}>Catat pengeluaran</Text>
+            </Pressable>
           </View>
-          <Text style={[font(800, 28, '#FFFFFF'), styles.tight]} numberOfLines={1} adjustsFontSizeToFit>
-            {formatRupiah(s?.total ?? 0)}
-          </Text>
-        </View>
+        }
+      >
+        {(space) => (
+          <ScrollView contentContainerStyle={[styles.content, { paddingBottom: space + RISE }]}>
+            <View style={styles.hero}>
+              <View style={styles.heroTop}>
+                <Text style={[font(500, 14, colors.heroMuted), styles.flex]}>Beban operasional</Text>
+                <View style={styles.monthNav}>
+                  <Pressable onPress={() => setMonth(shiftMonth(month, -1))} hitSlop={10} accessibilityRole="button" accessibilityLabel="Bulan sebelumnya">
+                    <Ionicons name="chevron-back" size={16} color="#FFFFFF" />
+                  </Pressable>
+                  <Text style={font(700, 13, '#FFFFFF')}>{monthShort(month)}</Text>
+                  <Pressable
+                    onPress={() => !atNow && setMonth(shiftMonth(month, 1))}
+                    disabled={atNow}
+                    hitSlop={10}
+                    accessibilityRole="button"
+                    accessibilityLabel="Bulan berikutnya"
+                    style={atNow && { opacity: 0.3 }}
+                  >
+                    <Ionicons name="chevron-forward" size={16} color="#FFFFFF" />
+                  </Pressable>
+                </View>
+              </View>
+              <Text style={[font(800, 28, '#FFFFFF'), styles.tight]} numberOfLines={1} adjustsFontSizeToFit>
+                {formatRupiah(s?.total ?? 0)}
+              </Text>
+            </View>
 
-        {toast ? <Text style={[font(600, 13, colors.profit), styles.center]}>{toast}</Text> : null}
+            {toast ? <Text style={[font(600, 13, colors.profit), styles.center]}>{toast}</Text> : null}
 
-        {error ? (
-          <Text style={[font(600, 14, colors.loss), styles.pad]}>Gagal dimuat: {error}</Text>
-        ) : !s ? (
-          <ActivityIndicator style={styles.loading} color={colors.ink} />
-        ) : s.rows.length === 0 ? (
-          <Text style={[type.caption, styles.center]}>Belum ada pengeluaran pada {monthName(month)}.</Text>
-        ) : (
-          <>
-            {s.byType.length ? (
-              <Card style={styles.bars}>
-                {s.byType.map((t) => (
-                  <View key={t.id} style={styles.bar}>
-                    <View style={styles.barTop}>
-                      <Text style={[font(600, 14), styles.flex]} numberOfLines={1}>{t.name}</Text>
-                      <Text style={font(600, 14)}>{formatNumber(t.amount)}</Text>
-                    </View>
-                    <View style={styles.track}>
-                      <View style={[styles.fill, { width: `${Math.max(2, (t.amount / max) * 100)}%` }]} />
-                    </View>
+            {error ? (
+              <Text style={[font(600, 14, colors.loss), styles.pad]}>Gagal dimuat: {error}</Text>
+            ) : !s ? (
+              <ActivityIndicator style={styles.loading} color={colors.ink} />
+            ) : s.rows.length === 0 ? (
+              <Text style={[type.caption, styles.center]}>Belum ada pengeluaran pada {monthName(month)}.</Text>
+            ) : (
+              <>
+                {s.byType.length ? (
+                  <Card style={styles.bars}>
+                    {s.byType.map((t) => (
+                      <View key={t.id} style={styles.bar}>
+                        <View style={styles.barTop}>
+                          <Text style={[font(600, 14), styles.flex]} numberOfLines={1}>{t.name}</Text>
+                          <Text style={font(600, 14)}>{formatNumber(t.amount)}</Text>
+                        </View>
+                        <View style={styles.track}>
+                          <View style={[styles.fill, { width: `${Math.max(2, (t.amount / max) * 100)}%` }]} />
+                        </View>
+                      </View>
+                    ))}
+                  </Card>
+                ) : null}
+                {groups.map((g) => (
+                  <View key={g.day}>
+                    <Text style={[type.section, styles.section]}>{g.day === today ? `Hari ini, ${formatDay(g.day)}` : formatDay(g.day)}</Text>
+                    <Card>
+                      {g.rows.map((r, i) => {
+                        const sub = [
+                          TIME.format(new Date(r.j.at)),
+                          r.voided ? 'Batal (salah catat)' : r.j.kind === 'move' ? moveLabel(r.j) : r.j.note,
+                          !r.voided && r.j.by && r.j.by !== business.ownerUid ? 'oleh kasir' : '',
+                          r.j.pending ? 'belum terkirim' : '',
+                        ].filter(Boolean);
+                        return (
+                          <View key={r.j.id}>
+                            {i ? <Divider /> : null}
+                            <Pressable
+                              onPress={() => setDetail(r)}
+                              accessibilityRole="button"
+                              style={({ pressed }) => [styles.row, r.voided && styles.voided, pressed && { backgroundColor: colors.pressed }]}
+                            >
+                              <View style={styles.icon}>
+                                <Ionicons name={iconOf(r.typeId)} size={18} color={colors.ink} />
+                              </View>
+                              <View style={styles.flex}>
+                                <Text style={font(600, 14.5)} numberOfLines={1}>{r.name}</Text>
+                                <Text style={font(500, 12, colors.muted)} numberOfLines={2}>{sub.join(' · ')}</Text>
+                              </View>
+                              <View style={styles.right}>
+                                <Text style={[font(700, 14.5, colors.loss), r.voided && styles.strike]}>−{formatNumber(r.amount)}</Text>
+                                <Text style={font(500, 12, colors.muted)} numberOfLines={1}>{nameOf(r.walletId)}</Text>
+                              </View>
+                            </Pressable>
+                          </View>
+                        );
+                      })}
+                    </Card>
                   </View>
                 ))}
-              </Card>
-            ) : null}
-            {groups.map((g) => (
-              <View key={g.day}>
-                <Text style={[type.section, styles.section]}>{g.day === today ? `Hari ini, ${formatDay(g.day)}` : formatDay(g.day)}</Text>
-                <Card>
-                  {g.rows.map((r, i) => {
-                    const sub = [
-                      TIME.format(new Date(r.j.at)),
-                      r.voided ? 'Batal (salah catat)' : r.j.kind === 'move' ? moveLabel(r.j) : r.j.note,
-                      !r.voided && r.j.by && r.j.by !== business.ownerUid ? 'oleh kasir' : '',
-                      r.j.pending ? 'belum terkirim' : '',
-                    ].filter(Boolean);
-                    return (
-                      <View key={r.j.id}>
-                        {i ? <Divider /> : null}
-                        <Pressable
-                          onPress={() => setDetail(r)}
-                          accessibilityRole="button"
-                          style={({ pressed }) => [styles.row, r.voided && styles.voided, pressed && { backgroundColor: colors.pressed }]}
-                        >
-                          <View style={styles.icon}>
-                            <Ionicons name={iconOf(r.typeId)} size={18} color={colors.ink} />
-                          </View>
-                          <View style={styles.flex}>
-                            <Text style={font(600, 14.5)} numberOfLines={1}>{r.name}</Text>
-                            <Text style={font(500, 12, colors.muted)} numberOfLines={2}>{sub.join(' · ')}</Text>
-                          </View>
-                          <View style={styles.right}>
-                            <Text style={[font(700, 14.5, colors.loss), r.voided && styles.strike]}>−{formatNumber(r.amount)}</Text>
-                            <Text style={font(500, 12, colors.muted)} numberOfLines={1}>{nameOf(r.walletId)}</Text>
-                          </View>
-                        </Pressable>
-                      </View>
-                    );
-                  })}
-                </Card>
-              </View>
-            ))}
-          </>
+              </>
+            )}
+            <Text style={[type.caption, styles.center]}>Biaya admin dari Pindah saldo masuk otomatis — tidak perlu dicatat dua kali.</Text>
+          </ScrollView>
         )}
-        <Text style={[type.caption, styles.center]}>Biaya admin dari Pindah saldo masuk otomatis — tidak perlu dicatat dua kali.</Text>
-      </ScrollView>
-      <View style={styles.footer}>
-        <Pressable onPress={() => setAdding(true)} accessibilityRole="button" style={({ pressed }) => [styles.action, pressed && { backgroundColor: pressedBg(colors.mint), ...pressedScale }]}>
-          <Ionicons name="bag-handle-outline" size={18} color={colors.ink} />
-          <Text style={font(700, 14.5, colors.ink)}>Catat pengeluaran</Text>
-        </Pressable>
-      </View>
+      </BottomEdge>
 
       <ExpenseSheet
         visible={adding}
@@ -427,7 +435,7 @@ function KV({ k, v }: { k: string; v: string }) {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 16, paddingBottom: 24, gap: 10 },
+  content: { paddingHorizontal: 16, gap: 10 },
   hero: { borderRadius: radius.card, backgroundColor: colors.ink, paddingVertical: 18, paddingHorizontal: 20, gap: 6 },
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   monthNav: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#22282E', borderRadius: 18, paddingVertical: 6, paddingHorizontal: 10 },

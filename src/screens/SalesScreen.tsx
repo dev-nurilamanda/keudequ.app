@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { BottomEdge, RISE } from '../components/BottomEdge';
 import { DayPicker } from '../components/DayPicker';
 import { InfoLabel } from '../components/InfoTip';
 import { PillButton } from '../components/PillButton';
@@ -54,7 +55,6 @@ export function SalesScreen({ day, today, onChangeDay, sales, settled, paidBons,
   const isToday = day === today;
   const dayLabel = formatDay(day);
   const [scrolled, setScrolled] = useState(false);
-  const [barHeight, setBarHeight] = useState(0);
   const [heroHeight, setHeroHeight] = useState(0);
   useEffect(() => setScrolled(false), [day]); // daftar hari baru mulai dari atas
 
@@ -120,67 +120,72 @@ export function SalesScreen({ day, today, onChangeDay, sales, settled, paidBons,
         </>
       }
     >
-      <View style={styles.flex}>
-        <FlatList
-          key={day}
-          data={[HEAD, ...rows]}
-          keyExtractor={(s) => s.id}
-          style={styles.flex}
-          contentContainerStyle={styles.list}
-          stickyHeaderIndices={STICKY}
-          onScroll={(e) => {
-            const y = heroHeight > 0 && e.nativeEvent.contentOffset.y > heroHeight;
-            if (y !== scrolled) setScrolled(y);
-          }}
-          scrollEventThrottle={16}
-          ListHeaderComponent={hero}
-          renderItem={({ item }) =>
-            'head' in item ? (
-              head
-            ) : (
-              <View style={styles.sheet}>
-                {'sale' in item ? (
-                  <SaleCard sale={item.sale} paid={paidBons.has(item.id)} onPress={() => onOpenSale(item.id)} />
-                ) : (
-                  <SettlementCard pay={item.pay} walletName={walletName} onPress={() => onOpenSale(item.pay.saleId)} />
-                )}
-              </View>
-            )
-          }
-          ListFooterComponent={
-            <View style={[styles.rest, { paddingBottom: barHeight + 18 }]}>
-              {error ? (
-                <View style={styles.center}>
-                  <Text style={[font(700, 15, colors.loss), styles.centerText]}>Penjualan gagal dimuat</Text>
-                  <Text style={[type.caption, styles.centerText]}>{error}</Text>
-                </View>
-              ) : !sales ? (
-                <ActivityIndicator style={{ marginTop: 24 }} color={colors.ink} />
-              ) : rows.length === 0 ? (
-                <View style={styles.empty}>
-                  <Text style={[font(500, 15, colors.muted), styles.centerText]}>
-                    {isToday ? 'Belum ada penjualan hari ini' : `Tidak ada penjualan pada ${dayLabel}`}
-                  </Text>
-                </View>
-              ) : null}
+      <BottomEdge
+        onWhite
+        behind={colors.ink}
+        footer={
+          <View style={styles.bottomBar}>
+            {toast ? (
+              <Text style={[font(600, 13, colors.profit), styles.toast]} accessibilityLiveRegion="polite">
+                {toast}
+              </Text>
+            ) : null}
+            <View style={styles.buttons}>
+              <PillButton title="Pelunasan" variant="soft" onPress={onSettle} style={styles.settle} />
+              <PillButton title={cartCount ? `Lanjutkan (${cartCount} barang)` : 'Catat transaksi'} onPress={onStart} style={styles.record} />
             </View>
-          }
-          ListFooterComponentStyle={[styles.rest, styles.overlap]}
-        />
-
-        {/* Tombol di depan panel, berlatar putih supaya kartu tidak terlihat di selanya. */}
-        <View style={styles.bottomBar} onLayout={(e) => setBarHeight(e.nativeEvent.layout.height)}>
-          {toast ? (
-            <Text style={[font(600, 13, colors.profit), styles.centerText]} accessibilityLiveRegion="polite">
-              {toast}
-            </Text>
-          ) : null}
-          <View style={styles.buttons}>
-            <PillButton title="Pelunasan" variant="soft" onPress={onSettle} style={styles.settle} />
-            <PillButton title={cartCount ? `Lanjutkan (${cartCount} barang)` : 'Catat transaksi'} onPress={onStart} style={styles.record} />
           </View>
-        </View>
-      </View>
+        }
+      >
+        {(space) => (
+          <FlatList
+            key={day}
+            data={[HEAD, ...rows]}
+            keyExtractor={(s) => s.id}
+            style={styles.flex}
+            contentContainerStyle={styles.list}
+            stickyHeaderIndices={STICKY}
+            onScroll={(e) => {
+              const y = heroHeight > 0 && e.nativeEvent.contentOffset.y > heroHeight;
+              if (y !== scrolled) setScrolled(y);
+            }}
+            scrollEventThrottle={16}
+            ListHeaderComponent={hero}
+            renderItem={({ item }) =>
+              'head' in item ? (
+                head
+              ) : (
+                <View style={styles.sheet}>
+                  {'sale' in item ? (
+                    <SaleCard sale={item.sale} paid={paidBons.has(item.id)} onPress={() => onOpenSale(item.id)} />
+                  ) : (
+                    <SettlementCard pay={item.pay} walletName={walletName} onPress={() => onOpenSale(item.pay.saleId)} />
+                  )}
+                </View>
+              )
+            }
+            ListFooterComponent={
+              <View style={[styles.rest, { paddingBottom: space + RISE }]}>
+                {error ? (
+                  <View style={styles.center}>
+                    <Text style={[font(700, 15, colors.loss), styles.centerText]}>Penjualan gagal dimuat</Text>
+                    <Text style={[type.caption, styles.centerText]}>{error}</Text>
+                  </View>
+                ) : !sales ? (
+                  <ActivityIndicator style={{ marginTop: 24 }} color={colors.ink} />
+                ) : rows.length === 0 ? (
+                  <View style={styles.empty}>
+                    <Text style={[font(500, 15, colors.muted), styles.centerText]}>
+                      {isToday ? 'Belum ada penjualan hari ini' : `Tidak ada penjualan pada ${dayLabel}`}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+            }
+            ListFooterComponentStyle={[styles.rest, styles.overlap]}
+          />
+        )}
+      </BottomEdge>
     </Screen>
   );
 }
@@ -218,16 +223,12 @@ const styles = StyleSheet.create({
   centerText: { textAlign: 'center' },
   empty: { flex: 1, justifyContent: 'center', paddingHorizontal: 24 },
   bottomBar: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: colors.card,
     paddingHorizontal: 16,
     paddingTop: 10,
     paddingBottom: 8,
     gap: 10,
   },
+  toast: { alignSelf: 'center', textAlign: 'center', backgroundColor: colors.card, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 6, overflow: 'hidden' },
   buttons: { flexDirection: 'row', gap: 10 },
   settle: { flex: 1, paddingHorizontal: 12 },
   record: { flex: 1.35, paddingHorizontal: 12 },

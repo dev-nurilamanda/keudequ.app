@@ -66,7 +66,7 @@ export function PageBody({ title, onClose, children, footer, overlay }: Omit<Pro
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10 },
   title: { flex: 1, textAlign: 'center' },
   side: { width: 44 },
   body: { flex: 1 },
