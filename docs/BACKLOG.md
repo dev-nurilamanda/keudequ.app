@@ -895,3 +895,8 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 - Firebase Storage perlu paket Blaze. Usul: gambar dikecilkan sekitar 100 KB, disimpan di Firestore (batas 1 MiB per dokumen, gratis 1 GiB), terpisah dari transaksi supaya daftar tetap ringan.
 - Slip memuat nama dan nomor rekening: hanya anggota usaha, ada batas simpan.
 - Perlu dicek: slip unduhan Byond berupa gambar atau PDF.
+
+## Build #93: kartu utang kuning (Nuril 28 Des, disetujui)
+- Penjualan: kartu bon yang belum lunas berwarna kuning, label Utang tetap ada. Lunas = abu-abu lagi. Kartu Pelunasan tetap abu-abu.
+- Nama dompet Bank/E-wallet: tulisan pencarian menjadi "Cari atau ketik nama lain", karena tombol "Pakai nama ini" tidak ditemukan.
+- Given bon dibayar sebagian, When daftar Penjualan dibuka, Then kartunya masih kuning; When dilunasi, Then abu-abu.

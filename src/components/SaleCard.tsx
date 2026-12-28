@@ -7,6 +7,9 @@ import { CASH_WALLET } from '../lib/wallets';
 import { colors, font } from '../theme';
 
 const CARD = '#F1F3F4';
+/** Bon belum lunas: satu-satunya kartu berwarna, supaya langsung terlihat (Nuril 28 Des). */
+const DEBT_CARD = '#FFF0D4';
+const DEBT_PRESSED = '#FFE3B0';
 const RULE = 'rgba(16,20,24,0.10)';
 
 /**
@@ -47,7 +50,7 @@ export function SaleCard({ sale, onPress }: { sale: Sale; onPress: () => void })
         onPress={onPress}
         accessibilityRole="button"
         accessibilityLabel={`${title}, ${formatTime(sale.clientCreatedAt)}, ${debt ? 'Utang' : method}${pending}, ${trx ? 'admin' : 'jual'} ${formatNumber(sale.total)}, ${loss ? 'rugi' : 'untung'} ${formatNumber(Math.abs(sale.profit))}`}
-        style={({ pressed }) => [styles.card, pressed && { backgroundColor: colors.pressed }]}
+        style={({ pressed }) => [styles.card, debt && styles.debtCard, pressed && { backgroundColor: debt ? DEBT_PRESSED : colors.pressed }]}
       >
         <Text style={[font(600, 15, ink), strike]} numberOfLines={2}>
           {title}
@@ -123,6 +126,7 @@ const styles = StyleSheet.create({
   metaText: font(500, 12.5, colors.muted),
   debt: { backgroundColor: '#FFEBC7', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 2, marginRight: 4 },
   card: { backgroundColor: CARD, borderRadius: 26, paddingTop: 15, paddingHorizontal: 18, paddingBottom: 14 },
+  debtCard: { backgroundColor: DEBT_CARD },
   rule: { height: 1, backgroundColor: RULE, marginTop: 12, marginBottom: 11 },
   cols: { flexDirection: 'row', gap: 10 },
   col: { flex: 1, alignItems: 'flex-start' },

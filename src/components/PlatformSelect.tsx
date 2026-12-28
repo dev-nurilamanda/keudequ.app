@@ -50,7 +50,7 @@ export function PlatformSelect({ label, kind, value, onChange }: Props) {
             <TextInput
               value={q}
               onChangeText={setQ}
-              placeholder={kind === 'bank' ? 'Cari bank' : 'Cari e-wallet'}
+              placeholder="Cari atau ketik nama lain"
               placeholderTextColor={colors.muted}
               autoCorrect={false}
               maxLength={40}
