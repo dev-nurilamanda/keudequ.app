@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { Easing, ReduceMotion, interpolateColor, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, font } from '../theme';
+import { CountBadge } from './CountBadge';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -12,6 +13,8 @@ type Tab<T extends string> = {
   label: string;
   icon: IconName;
   iconOn: IconName;
+  /** Lencana angka di sudut ikon; 0 = tidak tampil. */
+  badge?: number;
 };
 
 type Props<T extends string> = {
@@ -67,11 +70,18 @@ function TabItem<T extends string>({ tab, on, onPress }: { tab: Tab<T>; on: bool
       <Pressable
         accessibilityRole="tab"
         accessibilityState={{ selected: on }}
-        accessibilityLabel={tab.label}
+        accessibilityLabel={tab.badge ? `${tab.label}, ${tab.badge} pengingat` : tab.label}
         onPress={onPress}
         style={styles.press}
       >
-        <Ionicons name={on ? tab.iconOn : tab.icon} size={21} color={on ? '#FFFFFF' : colors.muted} />
+        <View>
+          <Ionicons name={on ? tab.iconOn : tab.icon} size={21} color={on ? '#FFFFFF' : colors.muted} />
+          {tab.badge ? (
+            <View style={styles.badge}>
+              <CountBadge count={tab.badge} small />
+            </View>
+          ) : null}
+        </View>
         <Animated.Text style={[font(700, 13, '#FFFFFF'), label]} numberOfLines={1}>
           {tab.label}
         </Animated.Text>
@@ -96,6 +106,8 @@ const styles = StyleSheet.create({
   outerWhite: { backgroundColor: colors.card },
   barOnWhite: { backgroundColor: colors.background },
   tab: { flexBasis: 0, height: 52, borderRadius: 26, overflow: 'hidden' },
+  // Dari kiri, supaya angka panjang melebar ke luar ikon, bukan menutupinya.
+  badge: { position: 'absolute', top: -7, left: 12 },
   press: {
     flex: 1,
     flexDirection: 'row',

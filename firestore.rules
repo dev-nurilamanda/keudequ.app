@@ -10,6 +10,7 @@ rules_version = '2';
 //                                 voided?, voidedAt?, voidedBy? }
 //   dailySummary/{yyyy-mm-dd}   { total, count, profit, byMethod: { cash, debt, acc_<id>, … }, voided?, discount? }
 //   wallets/{walletId}          { name, kind, payable, source?, lowAt?, balance, opened, active, order, createdAt }
+//   reminders/{id}              { text, at, due, doneAt } catatan pengingat, hanya pemilik; doneAt 0 = belum selesai
 //   journal/{ms_rand}           { day, at, kind, note, ref?, lines: [{ acc, amt }], wallets, meta?, by, createdAt }
 //                               kind expense: Beban expense:<jenis> (D) / w:<dompet> (K); unexpense = jurnal balik (pemilik)
 //                               double entry: amt + = debit, − = kredit; jumlah semua baris WAJIB 0.
@@ -200,6 +201,19 @@ service cloud.firestore {
         allow update: if false;
         // Hapus data percobaan: hanya pemilik. Kasir tidak pernah bisa menghapus jurnal.
         allow delete: if isOwner(bizId);
+      }
+
+      // Pengingat: catatan pribadi pemilik. Kasir tidak bisa membaca maupun menulis.
+      match /reminders/{id} {
+        allow read: if isOwner(bizId);
+        allow create: if isOwner(bizId)
+          && request.resource.data.keys().hasOnly(['text', 'at', 'due', 'doneAt'])
+          && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 200
+          && request.resource.data.at is number
+          && request.resource.data.due is string && request.resource.data.due.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+          && request.resource.data.doneAt == 0;
+        // Hanya Selesai / Kembalikan; isi dan tanggalnya tetap.
+        allow update: if isOwner(bizId) && onlyChanges(['doneAt']) && request.resource.data.doneAt is number;
       }
 
       match /dailySummary/{day} {

@@ -8,7 +8,8 @@ import type { Business } from '../lib/business';
 import { cartCount, cartReducer } from '../lib/cart';
 import type { PaymentAccount, Sale } from '../lib/ledger';
 import { openBons, settlementsOn } from '../lib/bon';
-import { useBonReminder } from '../lib/reminder';
+import { useNotes } from '../lib/noteStore';
+import { useBonReminder, useNoteReminder } from '../lib/reminder';
 import { useProducts } from '../lib/products';
 import { dayKey, useDaySales, useDebtSales } from '../lib/sales';
 import { useSyncStatus } from '../lib/sync';
@@ -96,6 +97,16 @@ export function MainTabs({ user, business }: { user: User; business: Business })
   const sync = useSyncStatus(business.id, today);
   const { wallets, empty: noWallets, uncoded, error: walletError } = useWallets(business.id);
   const isOwner = business.members[user.uid] === 'owner';
+  // Pengingat: lencana di Lainnya + notifikasi pada tanggal berakhir (hanya pemilik).
+  const notes = useNotes(business.id, 'open', isOwner);
+  const [notesRequest, setNotesRequest] = useState<object | null>(null);
+  useNoteReminder(notes.notes, () => {
+    setPicking(false);
+    setSettling(false);
+    setDetailId(null);
+    setNotesRequest({});
+    go('settings');
+  });
   const expenses = useExpenseJournal(business.id, visited.includes('expenses'));
 
   // Pertama kali: Laci tunai + akun pembayaran lama menjadi dompet (hanya pemilik, sekali).
@@ -207,6 +218,8 @@ export function MainTabs({ user, business }: { user: User; business: Business })
           go('wallets');
         }}
         onSettle={() => setSettling(true)}
+        notes={notes}
+        notesRequest={notesRequest}
       />
     );
 
@@ -261,6 +274,7 @@ export function MainTabs({ user, business }: { user: User; business: Business })
             label: 'Lainnya',
             icon: 'ellipsis-horizontal-circle-outline',
             iconOn: 'ellipsis-horizontal-circle',
+            badge: notes.notes?.length,
           },
         ]}
         active={tab}

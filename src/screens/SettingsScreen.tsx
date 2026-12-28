@@ -5,6 +5,7 @@ import { Alert, BackHandler, Pressable, ScrollView, StyleSheet, Text, View } fro
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '../components/Avatar';
 import { Card, Divider } from '../components/Card';
+import { CountBadge } from '../components/CountBadge';
 import { PillButton } from '../components/PillButton';
 import { RoundButton } from '../components/RoundButton';
 import { Screen } from '../components/Screen';
@@ -12,6 +13,7 @@ import { SettingsRow } from '../components/SettingsRow';
 import { SyncBadge } from '../components/SyncBadge';
 import type { Business } from '../lib/business';
 import { signOut } from '../lib/firebase';
+import type { Note } from '../lib/notes';
 import { accountTitle } from '../lib/profile';
 import { RESET_OPTIONS, resetPlan, resetSummary, type ResetMode } from '../lib/reset';
 import { fetchResetData, runReset } from '../lib/resetStore';
@@ -29,6 +31,7 @@ import { DiscountSheet } from './DiscountSheet';
 import { AboutPage } from './AboutPage';
 import { ExportSheet } from './ExportSheet';
 import { HistoryScreen } from './HistoryScreen';
+import { NotesScreen } from './NotesScreen';
 import { ReconcileScreen } from './ReconcileScreen';
 import { ReportsScreen } from './ReportsScreen';
 import { ShareRuleSheet } from './ShareRuleSheet';
@@ -48,6 +51,10 @@ type Props = {
   onOpenWallet: (id: string) => void;
   /** "Buka Pelunasan" di Laporan. */
   onSettle: () => void;
+  /** Pengingat yang belum selesai (pemilik). */
+  notes: { notes: Note[] | null; error: string };
+  /** Notifikasi Pengingat diketuk → buka halamannya. Objek baru tiap ketukan. */
+  notesRequest: object | null;
 };
 
 const SYNC_TEXT: Record<SyncStatus['state'], string> = {
@@ -66,9 +73,15 @@ const SYNC_SUB: Record<SyncStatus['state'], string> = {
  * Tab "Lainnya" (dulu Pengaturan): akun paling atas (judul bagian = nama pemilik), lalu Catatan usaha
  * (Laporan), Pengaturan, Data. Akun, Laporan & Data dibuka sebagai halaman sendiri; Pengeluaran jadi tab (Nuril 21 Des).
  */
-export function SettingsScreen({ user, business, sync, todaySales, wallets, products, productExists, onOpenDay, onOpenWallet, onSettle }: Props) {
+export function SettingsScreen({ user, business, sync, todaySales, wallets, products, productExists, onOpenDay, onOpenWallet, onSettle, notes, notesRequest }: Props) {
   const [open, setOpen] = useState<'export' | 'tariff' | 'discount' | 'share' | 'money' | null>(null);
-  const [page, setPage] = useState<'account' | 'reports' | 'recon' | 'history' | 'data' | 'about' | null>(null);
+  const [page, setPage] = useState<'account' | 'reports' | 'recon' | 'history' | 'notes' | 'data' | 'about' | null>(null);
+  const [seenRequest, setSeenRequest] = useState<object | null>(null);
+  if (notesRequest !== seenRequest) {
+    setSeenRequest(notesRequest);
+    setOpen(null);
+    setPage('notes');
+  }
   // Dibuka dari Laporan (laci belum dihitung) → tombol kembali ke Laporan.
   const [fromReports, setFromReports] = useState(false);
   const openRecon = (from: boolean) => {
@@ -133,6 +146,10 @@ export function SettingsScreen({ user, business, sync, todaySales, wallets, prod
     return <ReconcileScreen bizId={business.id} uid={user.uid} wallets={wallets} products={products} recon={business.recon} onBack={() => setPage(upper)} />;
   }
 
+  if (page === 'notes' && isOwner) {
+    return <NotesScreen bizId={business.id} open={notes.notes} error={notes.error} onBack={() => setPage(null)} />;
+  }
+
   if (page === 'history') {
     return (
       <HistoryScreen
@@ -172,6 +189,18 @@ export function SettingsScreen({ user, business, sync, todaySales, wallets, prod
 
         <Text style={[type.section, styles.sectionTitle]}>Catatan usaha</Text>
         <Card>
+          {isOwner ? (
+            <>
+              <SettingsRow
+                icon="notifications-outline"
+                title="Pengingat"
+                accessibilityHint={notes.notes?.length ? `${notes.notes.length} belum selesai` : undefined}
+                right={<CountBadge count={notes.notes?.length ?? 0} />}
+                onPress={() => setPage('notes')}
+              />
+              <Divider />
+            </>
+          ) : null}
           <SettingsRow icon="bar-chart-outline" title="Laporan" onPress={() => setPage('reports')} />
           <Divider />
           <SettingsRow icon="time-outline" title="Riwayat" onPress={() => setPage('history')} />

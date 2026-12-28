@@ -900,3 +900,11 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 - Penjualan: kartu bon yang belum lunas berwarna kuning, label Utang tetap ada. Lunas = abu-abu lagi. Kartu Pelunasan tetap abu-abu.
 - Nama dompet Bank/E-wallet: tulisan pencarian menjadi "Cari atau ketik nama lain", karena tombol "Pakai nama ini" tidak ditemukan.
 - Given bon dibayar sebagian, When daftar Penjualan dibuka, Then kartunya masih kuning; When dilunasi, Then abu-abu.
+
+## Build #94: Pengingat (Nuril 28 Des, disetujui)
+- Lainnya -> Pengingat (pemilik saja, dijaga rules): tanggal dicatat otomatis, catatan, tanggal berakhir (bawaan besok), tombol Selesai. Lencana angka di barisnya dan di ikon tab Lainnya.
+- Lewat tanggal tetap berlencana sampai Selesai. "Sudah selesai" menampilkan 20 terakhir, bisa Kembalikan.
+- Notifikasi tanggal berakhir jam 13.00, tanpa isi catatan. Dicatat setelah 13.00 untuk hari yang sama = 20.00. Beberapa catatan di jam yang sama = satu notifikasi. Diketuk = membuka Pengingat.
+- Tidak menyentuh saldo, jurnal, atau untung. Data di `reminders/{id}`.
+- Belum ada: mengubah catatan (Selesai lalu tulis lagi); Hapus data tidak menghapus pengingat.
+- Given 2 catatan belum selesai, When satu ditekan Selesai, Then lencana menjadi 1 dan notifikasinya batal bila tidak ada catatan lain di tanggal itu.

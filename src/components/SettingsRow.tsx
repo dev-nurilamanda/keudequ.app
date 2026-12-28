@@ -12,12 +12,14 @@ export function SettingsRow({
   value,
   onPress,
   right,
+  accessibilityHint,
 }: {
   icon: IconName;
   title: string;
   value?: string;
   onPress?: () => void;
   right?: ReactNode;
+  accessibilityHint?: string;
 }) {
   return (
     <Pressable
@@ -25,6 +27,7 @@ export function SettingsRow({
       disabled={!onPress}
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={value ? `${title}, ${value}` : title}
+      accessibilityHint={accessibilityHint}
       style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.pressed }]}
     >
       <View style={styles.icon}>

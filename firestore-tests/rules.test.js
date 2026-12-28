@@ -5,7 +5,7 @@ import {
   assertSucceeds,
   initializeTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { deleteField, doc, getDoc, increment, serverTimestamp, setDoc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
+import { collection, deleteField, doc, getDoc, getDocs, increment, serverTimestamp, setDoc, updateDoc, deleteDoc, query, where, writeBatch } from 'firebase/firestore';
 
 let env;
 const OWNER = 'nuril';
@@ -511,5 +511,33 @@ describe('Hapus data percobaan', () => {
   it('orang lain TIDAK bisa menghapus', async () => {
     await seed();
     await assertFails(deleteDoc(doc(db(STRANGER), `${BIZ}/sales/s1`)));
+  });
+});
+
+describe('Pengingat', () => {
+  const ref = (uid, id = 'n1') => doc(db(uid), `${BIZ}/reminders/${id}`);
+  const n = (extra = {}) => ({ text: 'Kembalian kurang 1.000', at: 1798426800000, due: '2026-12-29', doneAt: 0, ...extra });
+  beforeEach(() => env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), `${BIZ}/reminders/n1`), n())));
+
+  it('pemilik bisa menambah dan membaca daftarnya', async () => {
+    await assertSucceeds(setDoc(ref(OWNER, 'n2'), n()));
+    await assertSucceeds(getDocs(query(collection(db(OWNER), `${BIZ}/reminders`), where('doneAt', '==', 0))));
+  });
+  it('pemilik bisa menekan Selesai dan mengembalikannya', async () => {
+    await assertSucceeds(updateDoc(ref(OWNER), { doneAt: 1798430400000 }));
+    await assertSucceeds(updateDoc(ref(OWNER), { doneAt: 0 }));
+  });
+  it('kasir dan orang lain TIDAK bisa membaca atau menulis', async () => {
+    for (const uid of [CASHIER, STRANGER]) {
+      await assertFails(getDoc(ref(uid)));
+      await assertFails(setDoc(ref(uid, 'n3'), n()));
+      await assertFails(updateDoc(ref(uid), { doneAt: 5 }));
+    }
+  });
+  it('isi kosong, terlalu panjang, atau tanggal salah ditolak', async () => {
+    await assertFails(setDoc(ref(OWNER, 'a'), n({ text: '' })));
+    await assertFails(setDoc(ref(OWNER, 'b'), n({ text: 'x'.repeat(201) })));
+    await assertFails(setDoc(ref(OWNER, 'c'), n({ due: 'besok' })));
+    await assertFails(updateDoc(ref(OWNER), { text: 'lain' }));
   });
 });
