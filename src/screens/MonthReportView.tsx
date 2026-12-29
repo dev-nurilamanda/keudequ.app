@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { Card, Divider } from '../components/Card';
+import { ProfitChart } from '../components/ProfitChart';
 import { monthRange } from '../lib/day';
 import { formatNumber, formatRupiah } from '../lib/format';
 import { drawnState, monthReport, shares, type Part } from '../lib/monthReport';
@@ -89,6 +90,7 @@ export function MonthReportView({ bizId, uid, month, isOwner, ended, bons, walle
 
       <Card>
         <Text style={[font(800, 15.5), styles.daysTitle]}>Untung per hari</Text>
+        <ProfitChart key={month} days={r.days} />
         {r.days.length ? (
           r.days.map((d, i) => (
             <View key={d.day}>

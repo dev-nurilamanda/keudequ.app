@@ -949,3 +949,9 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 ## Build #102: animasi pembuka tidak membeku lagi (Nuril 29 Des, video 43639)
 - Diukur dari video #101: animasi berhenti 577 + 742 ms, karena Penjualan dibangun bersamaan dengan animasi. Sekarang data usaha diambil selama animasi, halamannya baru dibangun setelah logo utuh (`Intro.onBuilt`), dan layar pembuka memudar setelah penjualan hari ini tampil (`MainTabs.onReady`), paling lama 6 dtk.
 - Diuji urutannya: normal, belum punya usaha, gagal dimuat, jaringan macet.
+
+## Build #103: grafik garis di Laporan > Bulan > Untung per hari (Nuril 29 Des, draf 2 dipilih)
+- Draf 1 (garis lurus + bulatan) ditolak: kasar. Yang dipakai: garis halus tanpa bulatan, mint memudar di bawahnya, satu garis putus-putus = 0, bagian rugi merah.
+- Garisnya kubik monoton (`smoothPath`): lewat tepat di tiap angka dan tidak pernah melewatinya, jadi tidak ada puncak palsu (dijaga tes).
+- Hari tanpa catatan di antara dua hari digambar 0. Kurang dari 2 hari: grafik tidak tampil.
+- Sentuh atau geser mendatar membaca satu hari; geser tegak tetap menggulir halaman. Daftar hari tetap di bawahnya.
