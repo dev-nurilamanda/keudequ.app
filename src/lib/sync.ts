@@ -7,6 +7,10 @@ export type SyncStatus = { state: 'synced' | 'offline' | 'pending' };
 
 type Source = { pending: boolean; fromCache: boolean };
 type Name = 'products' | 'wallets' | 'business' | 'sales';
+// Objek tetap: status yang sama tidak membuat layar dihitung ulang.
+const PENDING: SyncStatus = { state: 'pending' };
+const OFFLINE: SyncStatus = { state: 'offline' };
+const SYNCED: SyncStatus = { state: 'synced' };
 const UNKNOWN: Source = { pending: false, fromCache: true };
 
 /**
@@ -49,7 +53,5 @@ export function useSyncStatus(bizId: string, today: string): SyncStatus {
   }, [bizId, today]);
 
   const all = Object.values(src);
-  if (all.some((s) => s.pending)) return { state: 'pending' };
-  if (all.some((s) => s.fromCache)) return { state: 'offline' };
-  return { state: 'synced' };
+  return all.some((s) => s.pending) ? PENDING : all.some((s) => s.fromCache) ? OFFLINE : SYNCED;
 }

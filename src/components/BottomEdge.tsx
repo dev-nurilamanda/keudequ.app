@@ -27,15 +27,6 @@ export function BottomEdge({ footer, onWhite, behind = colors.background, childr
   const [footerHeight, setFooterHeight] = useState(64);
   const space = tabBar + (footer ? footerHeight : 0);
 
-  // Tab yang tidak terlihat melepas blurnya (hemat memori), setelah animasi pindah tab selesai.
-  const active = useContext(TabActive);
-  const [shown, setShown] = useState(active);
-  useEffect(() => {
-    const t = setTimeout(() => setShown(active), 500);
-    return () => clearTimeout(t);
-  }, [active]);
-  const blur = CAN_BLUR && (active || shown);
-
   const rgb = onWhite ? '255,255,255' : '241,243,244'; // colors.card / colors.background
   // Tirai tipis di atas blur, naik pelan juga; tanpa blur, tirainya sendiri yang menutup.
   const veil: [number, number][] = CAN_BLUR ? [[0, 0], [20, 0.05], [40, 0.16], [80, 0.35], [140, 0.45]] : [[0, 0], [8, 0.08], [18, 0.3], [30, 0.6], [44, 0.82], [66, 0.94]];
@@ -43,9 +34,9 @@ export function BottomEdge({ footer, onWhite, behind = colors.background, childr
 
   return (
     <View style={styles.flex}>
-      <EdgeBlur edge={blur ? space + RISE : 0} style={styles.flex}>
+      <TabBlur edge={space + RISE}>
         <View style={[styles.flex, { backgroundColor: behind }]}>{children(space)}</View>
-      </EdgeBlur>
+      </TabBlur>
       <View style={[styles.edge, { height: space + RISE, experimental_backgroundImage: `linear-gradient(to bottom, ${stops})` }]} pointerEvents="none" />
       {footer ? (
         <View style={[styles.footer, { bottom: tabBar }]} pointerEvents="box-none" onLayout={(e) => setFooterHeight(e.nativeEvent.layout.height)}>
@@ -53,6 +44,24 @@ export function BottomEdge({ footer, onWhite, behind = colors.background, childr
         </View>
       ) : null}
     </View>
+  );
+}
+
+/**
+ * Tab yang tidak terlihat melepas blurnya (hemat memori), setelah animasi pindah tab selesai.
+ * Terpisah dari BottomEdge, supaya pindah tab tidak menghitung ulang seluruh daftarnya.
+ */
+function TabBlur({ edge, children }: { edge: number; children: ReactNode }) {
+  const active = useContext(TabActive);
+  const [shown, setShown] = useState(active);
+  useEffect(() => {
+    const t = setTimeout(() => setShown(active), 500);
+    return () => clearTimeout(t);
+  }, [active]);
+  return (
+    <EdgeBlur edge={CAN_BLUR && (active || shown) ? edge : 0} style={styles.flex}>
+      {children}
+    </EdgeBlur>
   );
 }
 

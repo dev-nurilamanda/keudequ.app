@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { BottomSheet } from '../components/BottomSheet';
@@ -41,13 +41,14 @@ const ICON: Record<string, IconName> = {
 const iconOf = (typeId: string): IconName => ICON[typeId] ?? 'receipt-outline';
 
 /** Tab Pengeluaran: kartu hitam (bulan di dalamnya), batang per jenis, baris per hari. */
-export function ExpensePage({
+export const ExpensePage = memo(function ExpensePage({
   business,
   uid,
   isOwner,
   journals,
   error,
   wallets,
+  today,
 }: {
   business: Business;
   uid: string;
@@ -55,8 +56,9 @@ export function ExpensePage({
   journals: Journal[] | null;
   error: string | null;
   wallets: Wallet[];
+  today: string;
 }) {
-  const thisMonth = dayKey().slice(0, 7);
+  const thisMonth = today.slice(0, 7);
   const [month, setMonth] = useState(thisMonth);
   const [adding, setAdding] = useState(false);
   const [detail, setDetail] = useState<ExpenseRow | null>(null);
@@ -66,7 +68,6 @@ export function ExpensePage({
   const atNow = month >= thisMonth;
   const max = Math.max(1, ...(s?.byType.map((t) => t.amount) ?? [1]));
   const nameOf = (id: string | null) => wallets.find((w) => w.id === id)?.name ?? '';
-  const today = dayKey();
   const groups: { day: string; rows: ExpenseRow[] }[] = [];
   for (const r of s?.rows ?? []) {
     const g = groups[groups.length - 1];
@@ -214,7 +215,7 @@ export function ExpensePage({
       />
     </Screen>
   );
-}
+});
 
 const ADD = '__add';
 

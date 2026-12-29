@@ -14,21 +14,25 @@ import androidx.annotation.RequiresApi
 import expo.modules.kotlin.AppContext
 import expo.modules.kotlin.views.ExpoView
 import kotlin.math.ceil
+import kotlin.math.floor
 
 /**
  * Isi yang makin kabur ke tepi bawah, tanpa garis batas (Android 12+; di bawahnya digambar biasa).
  *
  * Isi digambar tajam, lalu ditimpa beberapa salinan yang makin kabur. Tiap salinan muncul perlahan lewat
- * gradasi, dan gradasinya saling menyambung. Salinan hanya setinggi area blur, bukan satu layar.
+ * gradasi, dan gradasinya saling menyambung.
+ *
+ * Supaya ringan saat digulir: tiap salinan hanya setinggi bagian yang terlihat (di bawahnya sudah tertutup salinan
+ * berikutnya), dan yang kabur digambar kecil lalu dibesarkan. Blur menghapus detail, jadi hasilnya sama.
  */
 class EdgeBlurView(context: Context, appContext: AppContext) : ExpoView(context, appContext) {
-  /** Kekuatan blur (sigma), mulai muncul, dan muncul penuh; dalam dp dari atas area blur. */
-  private class Step(val sigma: Float, val from: Float, val to: Float)
+  /** Kekuatan blur (sigma), mulai muncul, muncul penuh, dan tertutup salinan berikutnya; dalam dp dari atas area blur. `scale` = ukuran gambarnya. */
+  private class Step(val sigma: Float, val from: Float, val to: Float, val end: Float, val scale: Float)
 
   private val steps = listOf(
-    Step(0.9f, 0f, 20f),
-    Step(2.3f, 10f, 36f),
-    Step(5.5f, 24f, 58f)
+    Step(0.9f, 0f, 20f, 36f, 1f),
+    Step(2.3f, 10f, 36f, 58f, 0.5f),
+    Step(5.5f, 24f, 58f, Float.MAX_VALUE, 0.25f)
   )
 
   private val density = resources.displayMetrics.density
@@ -83,44 +87,68 @@ class EdgeBlurView(context: Context, appContext: AppContext) : ExpoView(context,
     private val viewHeight = height
     val content = RenderNode("EdgeBlur isi")
 
-    // Sedikit lebih tinggi dari area blur, supaya blur di batas atas tetap mengambil isi di atasnya.
-    private val bandTop = maxOf(0, viewHeight - ceil((edge + 18f) * density).toInt())
-    private val start = viewHeight - edge * density - bandTop
-    private val layers = steps.map { step ->
-      val node = RenderNode("EdgeBlur ${step.sigma}")
-      node.setPosition(0, bandTop, viewWidth, viewHeight)
-      node.setRenderEffect(effect(step))
-      node
-    }
+    private val layers = steps.map { Layer(it) }
 
     init {
       content.setPosition(0, 0, viewWidth, viewHeight)
     }
 
-    private fun effect(step: Step): RenderEffect {
-      // Android menghitung sigma = radius * 0,57735 + 0,5.
-      val radius = maxOf(0.1f, (step.sigma * density - 0.5f) / 0.57735f)
-      val blur = RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP)
-      val mask = RenderEffect.createShaderEffect(
-        LinearGradient(
-          0f, start + step.from * density, 0f, start + step.to * density,
-          Color.TRANSPARENT, Color.BLACK, Shader.TileMode.CLAMP
-        )
-      )
-      return RenderEffect.createBlendModeEffect(blur, mask, BlendMode.DST_IN)
-    }
-
     fun draw(canvas: Canvas) {
       canvas.drawRenderNode(content)
-      for (layer in layers) {
-        val c = layer.beginRecording(viewWidth, viewHeight - bandTop)
+      for (layer in layers) layer.draw(canvas)
+    }
+
+    private inner class Layer(step: Step) {
+      private val scale = step.scale
+      private val start = viewHeight - edge * density
+
+      // Dilebihkan sedikit, supaya blur di pinggirnya tetap mengambil isi di sekitarnya.
+      private val spare = 2f * step.sigma * density
+      private val bandTop = maxOf(0, floor(start + step.from * density - spare).toInt())
+      private val bandBottom = minOf(viewHeight.toFloat(), start + step.end * density) + spare
+      private val bandWidth = ceil(viewWidth * scale).toInt()
+      private val bandHeight = ceil((bandBottom - bandTop) * scale).toInt()
+      private val node = RenderNode("EdgeBlur ${step.sigma}")
+
+      init {
+        node.setPosition(0, 0, bandWidth, maxOf(0, bandHeight))
+        node.setRenderEffect(effect(step))
+      }
+
+      private fun effect(step: Step): RenderEffect {
+        // Android menghitung sigma = radius * 0,57735 + 0,5.
+        val radius = maxOf(0.1f, (step.sigma * density * scale - 0.5f) / 0.57735f)
+        val blur = RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP)
+        val mask = RenderEffect.createShaderEffect(
+          LinearGradient(
+            0f, (start + step.from * density - bandTop) * scale, 0f, (start + step.to * density - bandTop) * scale,
+            Color.TRANSPARENT, Color.BLACK, Shader.TileMode.CLAMP
+          )
+        )
+        return RenderEffect.createBlendModeEffect(blur, mask, BlendMode.DST_IN)
+      }
+
+      fun draw(canvas: Canvas) {
+        if (bandHeight <= 0) return
+        val c = node.beginRecording(bandWidth, bandHeight)
         try {
+          c.scale(scale, scale)
           c.translate(0f, -bandTop.toFloat())
           c.drawRenderNode(content)
+          // Di bawah tepi layar tidak ada isi, jadi blurnya menipis dan tulisan tajam mengintip. Isinya dicerminkan ke sana.
+          if (bandBottom > viewHeight) {
+            c.translate(0f, 2f * viewHeight)
+            c.scale(1f, -1f)
+            c.drawRenderNode(content)
+          }
         } finally {
-          layer.endRecording()
+          node.endRecording()
         }
-        canvas.drawRenderNode(layer)
+        canvas.save()
+        canvas.translate(0f, bandTop.toFloat())
+        canvas.scale(1f / scale, 1f / scale)
+        canvas.drawRenderNode(node)
+        canvas.restore()
       }
     }
   }

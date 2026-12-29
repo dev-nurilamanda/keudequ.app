@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { ActivityIndicator, BackHandler, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -40,6 +40,8 @@ type Props = {
   sync: SyncStatus;
   /** Diminta dari Laporan: buka mutasi dompet ini. Objek baru = permintaan baru. */
   request: { id: string } | null;
+  /** Diteruskan (bukan dihitung di sini), supaya layar ini ikut berganti hari dan bulan lewat tengah malam. */
+  today: string;
 };
 
 type SheetState =
@@ -51,12 +53,12 @@ type SheetState =
   | null;
 
 /** Tab Dompet (docs/design/dompet): total uang, daftar dompet, mutasi per dompet, pindah saldo. */
-export function WalletsScreen({ bizId, uid, isOwner, wallets, error, sync, request }: Props) {
+export const WalletsScreen = memo(function WalletsScreen({ bizId, uid, isOwner, wallets, error, sync, request, today }: Props) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [ownerOpen, setOwnerOpen] = useState(false);
   // Uang pemilik hanya untuk pemilik: berapa yang diambil pemilik bukan urusan kasir.
   const owner = useOwnerJournal(bizId, isOwner);
-  const thisMonth = dayKey().slice(0, 7);
+  const thisMonth = today.slice(0, 7);
   const ownerNow = owner.journals ? ownerSummary(owner.journals, thisMonth) : null;
   const [sheet, setSheet] = useState<SheetState>(null);
   const [toast, setToast] = useState('');
@@ -297,7 +299,7 @@ export function WalletsScreen({ bizId, uid, isOwner, wallets, error, sync, reque
       {sheets}
     </Screen>
   );
-}
+});
 
 function WalletRow({ wallet: w, onPress, dim }: { wallet: Wallet; onPress: () => void; dim?: boolean }) {
   const low = isLow(w);

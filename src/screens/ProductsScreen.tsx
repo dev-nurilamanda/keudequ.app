@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { ActivityIndicator, SectionList, StyleSheet, Text, View } from 'react-native';
 import { BottomEdge, RISE } from '../components/BottomEdge';
 import { ChipRow } from '../components/Chip';
@@ -14,17 +14,20 @@ import { filterProducts, usedCategories } from '../lib/search';
 import { colors, font, radius, type } from '../theme';
 import { ProductFormModal } from './ProductFormModal';
 
+const NO_PRODUCTS: Product[] = [];
+const NO_NAMES: string[] = [];
+
 type Props = { bizId: string; products: Product[] | null; error: string | null; walletNames?: string[] };
 
 /** Daftar produk (desain Nuril "pill"): nama + harga jual, dikelompokkan per kategori. */
-export function ProductsScreen({ bizId, products, error, walletNames = [] }: Props) {
+export const ProductsScreen = memo(function ProductsScreen({ bizId, products, error, walletNames = NO_NAMES }: Props) {
   const [q, setQ] = useState('');
   const [category, setCategory] = useState<string | null>(null);
   const [editing, setEditing] = useState<Product | null>(null);
   const [formOpen, setFormOpen] = useState(false);
 
   const tabBar = useTabBarHeight();
-  const list = products ?? [];
+  const list = products ?? NO_PRODUCTS;
   const selling = list.filter((p) => p.active !== false).length;
   const cats = useMemo(() => usedCategories(list, DEFAULT_CATEGORIES), [list]);
   const sections = useMemo(() => groupProducts(filterProducts(list, q, category)), [list, q, category]);
@@ -105,7 +108,7 @@ export function ProductsScreen({ bizId, products, error, walletNames = [] }: Pro
       />
     </Screen>
   );
-}
+});
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },

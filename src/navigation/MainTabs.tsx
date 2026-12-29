@@ -12,9 +12,10 @@ import { useNotes } from '../lib/noteStore';
 import { useBonReminder, useNoteReminder } from '../lib/reminder';
 import { useProducts } from '../lib/products';
 import { dayKey, useDaySales, useDebtSales } from '../lib/sales';
+import { useEvent } from '../lib/useEvent';
 import { useSyncStatus } from '../lib/sync';
 import { createDefaultWallets, renameWallets, saveCodes, useExpenseJournal, useSettlements, useWallets } from '../lib/walletStore';
-import { isSource, walletRenames } from '../lib/wallets';
+import { isSource, walletRenames, type Wallet } from '../lib/wallets';
 import { ExpensePage } from '../screens/ExpenseScreens';
 import { PickProductScreen } from '../screens/PickProductScreen';
 import { ProductsScreen } from '../screens/ProductsScreen';
@@ -27,6 +28,7 @@ import { colors } from '../theme';
 import { TabActive } from './tabActive';
 
 type Tab = 'sales' | 'products' | 'wallets' | 'expenses' | 'settings';
+const NO_WALLETS: Wallet[] = [];
 const TAB_ORDER: Tab[] = ['sales', 'products', 'wallets', 'expenses', 'settings'];
 
 /**
@@ -56,7 +58,7 @@ export function MainTabs({ user, business }: { user: User; business: Business })
   const toIdx = useSharedValue(0);
   const dir = useSharedValue(1);
   const [run, setRun] = useState(0);
-  const go = (t: Tab) => {
+  const go = useEvent((t: Tab) => {
     if (t === tab) return;
     const a = TAB_ORDER.indexOf(tab);
     const b = TAB_ORDER.indexOf(t);
@@ -67,7 +69,7 @@ export function MainTabs({ user, business }: { user: User; business: Business })
     setVisited((v) => (v.includes(t) ? v : [...v, t]));
     setTab(t);
     setRun((n) => n + 1);
-  };
+  });
   // Mulai setelah render (layar tujuan pasti sudah ada, termasuk saat pertama kali dibuka).
   useEffect(() => {
     if (run) progress.value = withTiming(1, SLIDE);
@@ -85,14 +87,14 @@ export function MainTabs({ user, business }: { user: User; business: Business })
   const [picked, setPicked] = useState<string | null>(null);
   const day = picked && picked < today ? picked : today;
   const viewingToday = day === today;
-  const setDay = (d: string) => setPicked(d >= today ? null : d);
+  const setDay = useEvent((d: string) => setPicked(d >= today ? null : d));
   const todayData = useDaySales(business.id, today); // dipakai juga oleh Laporan
   const pastData = useDaySales(business.id, viewingToday ? null : day);
   const shown = viewingToday ? todayData : pastData;
   // Bon & pelunasan: daftar Penjualan (kartu pelunasan) dan lembar Pelunasan.
   const debts = useDebtSales(business.id);
   const settlements = useSettlements(business.id);
-  const settled = settlementsOn(day, debts.sales ?? [], debts.sales ? (settlements.journals ?? []) : []);
+  const settled = useMemo(() => settlementsOn(day, debts.sales ?? [], debts.sales ? (settlements.journals ?? []) : []), [day, debts.sales, settlements.journals]);
   const paidBons = useMemo(() => paidBonIds(debts.sales ?? [], debts.sales ? (settlements.journals ?? []) : []), [debts.sales, settlements.journals]);
   useBonReminder(debts.sales && settlements.journals ? openBons(debts.sales, settlements.journals).length > 0 : null, () => setSettling(true));
   const sync = useSyncStatus(business.id, today);
@@ -155,10 +157,32 @@ export function MainTabs({ user, business }: { user: User; business: Business })
   }, []);
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  const productExists = (id: string) => !!products?.some((p) => p.id === id);
+  const productExists = useCallback((id: string) => !!products?.some((p) => p.id === id), [products]);
   // Ambil versi terbaru dari daftar (status batal/terkirim ikut berubah saat lembar terbuka).
   const detail: Sale | null = (shown.sales?.find((s) => s.id === detailId) ?? debts.sales?.find((s) => s.id === detailId)) ?? null;
   const closePick = useCallback(() => setPicking(false), []);
+
+  // Layar tab memakai memo: pindah tab hanya menghitung yang datanya berubah. Jadi semua yang dikirim ke bawah
+  // harus tetap sama selama isinya sama (tanpa fungsi/daftar baru tiap kali menggambar).
+  const walletName = useCallback((id: string) => wallets?.find((w) => w.id === id)?.name ?? 'Dompet terhapus', [wallets]);
+  const walletNames = useMemo(() => (wallets ?? NO_WALLETS).filter(isSource).map((w) => w.name), [wallets]);
+  const startPicking = useCallback(() => {
+    setToast('');
+    setPicking(true);
+  }, []);
+  const startSettling = useCallback(() => {
+    setToast('');
+    setSettling(true);
+  }, []);
+  const openSettling = useCallback(() => setSettling(true), []);
+  const openDay = useEvent((d: string) => {
+    setDay(d);
+    go('sales');
+  });
+  const openWallet = useEvent((id: string) => {
+    setWalletRequest({ id });
+    go('wallets');
+  });
 
   const renderTab = (t: Tab) =>
     t === 'sales' ? (
@@ -169,19 +193,13 @@ export function MainTabs({ user, business }: { user: User; business: Business })
         sales={shown.sales}
         settled={settled}
         paidBons={paidBons}
-        walletName={(id) => wallets?.find((w) => w.id === id)?.name ?? 'Dompet terhapus'}
+        walletName={walletName}
         error={shown.error}
         sync={sync}
         cartCount={cartCount(cart)}
         toast={toast}
-        onStart={() => {
-          setToast('');
-          setPicking(true);
-        }}
-        onSettle={() => {
-          setToast('');
-          setSettling(true);
-        }}
+        onStart={startPicking}
+        onSettle={startSettling}
         onOpenSale={setDetailId}
       />
     ) : t === 'products' ? (
@@ -189,10 +207,10 @@ export function MainTabs({ user, business }: { user: User; business: Business })
         bizId={business.id}
         products={products}
         error={error}
-        walletNames={(wallets ?? []).filter(isSource).map((w) => w.name)}
+        walletNames={walletNames}
       />
     ) : t === 'wallets' ? (
-      <WalletsScreen bizId={business.id} uid={user.uid} isOwner={isOwner} wallets={wallets} error={walletError} sync={sync} request={walletRequest} />
+      <WalletsScreen bizId={business.id} uid={user.uid} isOwner={isOwner} wallets={wallets} error={walletError} sync={sync} request={walletRequest} today={today} />
     ) : t === 'expenses' ? (
       <ExpensePage
         business={business}
@@ -200,7 +218,8 @@ export function MainTabs({ user, business }: { user: User; business: Business })
         isOwner={isOwner}
         journals={expenses.journals}
         error={expenses.error}
-        wallets={wallets ?? []}
+        wallets={wallets ?? NO_WALLETS}
+        today={today}
       />
     ) : (
       <SettingsScreen
@@ -211,15 +230,9 @@ export function MainTabs({ user, business }: { user: User; business: Business })
         wallets={wallets}
         products={products}
         productExists={productExists}
-        onOpenDay={(d) => {
-          setDay(d);
-          go('sales');
-        }}
-        onOpenWallet={(id) => {
-          setWalletRequest({ id });
-          go('wallets');
-        }}
-        onSettle={() => setSettling(true)}
+        onOpenDay={openDay}
+        onOpenWallet={openWallet}
+        onSettle={openSettling}
         notes={notes}
         notesRequest={notesRequest}
       />

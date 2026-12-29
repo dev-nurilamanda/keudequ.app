@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { BottomEdge, RISE } from '../components/BottomEdge';
@@ -46,13 +46,15 @@ const STICKY = [1];
  * Judul dan tombol diam; untungnya ikut naik, lalu baris "Transaksi" menempel di bawah judul.
  * ‹ › di kepala membuka hari lain (riwayat); penjualan baru selalu tercatat hari ini.
  */
-export function SalesScreen({ day, today, onChangeDay, sales, settled, paidBons, walletName, error, sync, cartCount, toast, onStart, onSettle, onOpenSale }: Props) {
-  const list = error ? [] : (sales ?? []);
-  const sum = summarize(list);
-  const rows: Row[] = [
-    ...list.map((sale) => ({ id: sale.id, at: sale.clientCreatedAt, sale })),
-    ...(error || !sales ? [] : settled).map((pay) => ({ id: pay.id, at: pay.at, pay })),
-  ].sort((a, b) => b.at - a.at);
+export const SalesScreen = memo(function SalesScreen({ day, today, onChangeDay, sales, settled, paidBons, walletName, error, sync, cartCount, toast, onStart, onSettle, onOpenSale }: Props) {
+  const { sum, rows } = useMemo(() => {
+    const list = error ? [] : (sales ?? []);
+    const all: Row[] = [
+      ...list.map((sale) => ({ id: sale.id, at: sale.clientCreatedAt, sale })),
+      ...(error || !sales ? [] : settled).map((pay) => ({ id: pay.id, at: pay.at, pay })),
+    ];
+    return { sum: summarize(list), rows: all.sort((a, b) => b.at - a.at) };
+  }, [sales, settled, error]);
   const isToday = day === today;
   const dayLabel = formatDay(day);
   const [scrolled, setScrolled] = useState(false);
@@ -158,9 +160,9 @@ export function SalesScreen({ day, today, onChangeDay, sales, settled, paidBons,
               ) : (
                 <View style={styles.sheet}>
                   {'sale' in item ? (
-                    <SaleCard sale={item.sale} paid={paidBons.has(item.id)} onPress={() => onOpenSale(item.id)} />
+                    <SaleCard sale={item.sale} paid={paidBons.has(item.id)} onOpen={onOpenSale} />
                   ) : (
-                    <SettlementCard pay={item.pay} walletName={walletName} onPress={() => onOpenSale(item.pay.saleId)} />
+                    <SettlementCard pay={item.pay} walletName={walletName} onOpen={onOpenSale} />
                   )}
                 </View>
               )
@@ -189,7 +191,7 @@ export function SalesScreen({ day, today, onChangeDay, sales, settled, paidBons,
       </BottomEdge>
     </Screen>
   );
-}
+});
 
 function Stat({ label, value, info }: { label: string; value: number; info?: string }) {
   return (

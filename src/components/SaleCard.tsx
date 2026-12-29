@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 import type { Settlement } from '../lib/bon';
@@ -17,7 +18,7 @@ const RULE = 'rgba(16,20,24,0.10)';
  * Satu transaksi = baris keterangan (jam | cara bayar) + kartu (nama, lalu Modal/Jual/Untung).
  * Ketuk kartu → detail. Nama orang berutang hanya tampil di detail.
  */
-export function SaleCard({ sale, paid, onPress }: { sale: Sale; /** Bon ini sudah lunas (lihat paidBonIds). */ paid?: boolean; onPress: () => void }) {
+export const SaleCard = memo(function SaleCard({ sale, paid, onOpen }: { sale: Sale; /** Bon ini sudah lunas (lihat paidBonIds). */ paid?: boolean; onOpen: (saleId: string) => void }) {
   const off = sale.voided;
   const bon = sale.paymentMethod === 'debt' && !off;
   const debt = bon && !paid;
@@ -49,7 +50,7 @@ export function SaleCard({ sale, paid, onPress }: { sale: Sale; /** Bon ini suda
       </View>
 
       <Pressable
-        onPress={onPress}
+        onPress={() => onOpen(sale.id)}
         accessibilityRole="button"
         accessibilityLabel={`${title}, ${formatTime(sale.clientCreatedAt)}, ${debt ? 'Utang' : method}${pending}, ${trx ? 'admin' : 'jual'} ${formatNumber(sale.total)}, ${loss ? 'rugi' : 'untung'} ${formatNumber(Math.abs(sale.profit))}`}
         style={({ pressed }) => [styles.card, debt && styles.debtCard, pressed && { backgroundColor: debt ? DEBT_PRESSED : colors.pressed }]}
@@ -66,10 +67,10 @@ export function SaleCard({ sale, paid, onPress }: { sale: Sale; /** Bon ini suda
       </Pressable>
     </View>
   );
-}
+});
 
 /** Pelunasan bon di daftar Penjualan (docs/design/sisa-bon/draf.png). Ketuk → detail bonnya. */
-export function SettlementCard({ pay, walletName, onPress }: { pay: Settlement; walletName: (id: string) => string; onPress: () => void }) {
+export const SettlementCard = memo(function SettlementCard({ pay, walletName, onOpen }: { pay: Settlement; walletName: (id: string) => string; onOpen: (saleId: string) => void }) {
   const undo = pay.amount < 0;
   const title = `${undo ? 'Batal: ' : ''}Pelunasan ${pay.name}`;
   const into = pay.walletIds.map((id) => (id === CASH_WALLET ? 'Tunai' : walletName(id))).join(', ');
@@ -84,7 +85,7 @@ export function SettlementCard({ pay, walletName, onPress }: { pay: Settlement; 
         </Text>
       </View>
       <Pressable
-        onPress={onPress}
+        onPress={() => onOpen(pay.saleId)}
         accessibilityRole="button"
         accessibilityLabel={`${title}, ${pay.item}, ${formatTime(pay.at)}, ${into}, ${paid} ${formatNumber(Math.abs(pay.amount))}${pay.left === null ? '' : `, sisa bon ${formatNumber(pay.left)}`}`}
         style={({ pressed }) => [styles.card, pressed && { backgroundColor: colors.pressed }]}
@@ -100,7 +101,7 @@ export function SettlementCard({ pay, walletName, onPress }: { pay: Settlement; 
       </Pressable>
     </View>
   );
-}
+});
 
 function Col({ label, value, color, strike }: { label: string; value: number; color: string; strike: boolean }) {
   return (

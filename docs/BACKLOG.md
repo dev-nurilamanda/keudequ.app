@@ -934,3 +934,8 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 ## Build #99: blur lebih rendah & ringan, geseran bukan ketukan (Nuril 29 Des)
 - Blur mulai 24 dp di atas tombol/menu (dulu 48), 3 lapis (dulu 5), paling kabur 5,5 dp (dulu 9). Patokan: enak dipakai saat hemat daya menyala. Masih berat? Langkah berikutnya: memudar saat hemat daya.
 - `components/Pressable`: jari bergeser > 10 dp (`TAP_SLOP`, `lib/tap`) tidak dihitung ketukan; warna tertekan ditunda 70 ms. Semua layar wajib memakainya (dijaga tes). Ketukan cepat tidak terbaca? Longgarkan `TAP_SLOP`.
+
+## Build #100: lebih ringan saat gulir dan pindah tab (Nuril 29 Des: "masih sedikit lag")
+- Pindah tab dulu menghitung ulang semua layar yang pernah dibuka. Sekarang layar tab memakai `memo`, dan `MainTabs` mengirim data/fungsi yang tetap (`useMemo`, `useCallback`, `useEvent`). Menambah properti baru ke layar tab: jangan kirim fungsi/daftar yang dibuat ulang tiap menggambar, nanti lagnya kembali. Tanggal dikirim sebagai `today`, supaya tetap berganti lewat tengah malam.
+- Blur: tiap lapis hanya setinggi bagian yang terlihat, lapis kedua digambar 1/2 dan ketiga 1/4 ukuran. Tepi bawah dicerminkan supaya tulisan tajam tidak mengintip.
+- Alat uji (HP asli belum diukur): blur 29 → 2,5 ms per gambar; kerja pindah tab sekitar 1.000 → 70 ms (perangkat dilambatkan, data dilebihkan). Isi layar sama persis dengan #99.

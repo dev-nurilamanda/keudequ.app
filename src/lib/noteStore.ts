@@ -5,6 +5,7 @@ import { byDue, MAX_NOTE, readNote, type Note } from './notes';
 const notesCol = (bizId: string) => collection(getFirestore(), `businesses/${bizId}/reminders`);
 
 type State = { notes: Note[] | null; error: string };
+const NONE: State = { notes: null, error: '' };
 
 /**
  * Hanya pemilik yang boleh membaca (rules), jadi `enabled` false untuk kasir.
@@ -27,7 +28,7 @@ export function useNotes(bizId: string, which: 'open' | 'done', enabled: boolean
       (e) => setState({ notes: null, error: e.message }),
     );
   }, [bizId, which, enabled]);
-  return enabled ? state : { notes: null, error: '' };
+  return enabled ? state : NONE;
 }
 
 /** Tidak di-await: saat offline, promise baru selesai setelah tersinkron. */

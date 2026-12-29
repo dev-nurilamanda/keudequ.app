@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { User } from '@react-native-firebase/auth';
-import { useEffect, useState, type ComponentProps } from 'react';
+import { memo, useEffect, useState, type ComponentProps } from 'react';
 import { Alert, BackHandler, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -75,7 +75,7 @@ const SYNC_SUB: Record<SyncStatus['state'], string> = {
  * Tab "Lainnya" (dulu Pengaturan): akun paling atas (judul bagian = nama pemilik), lalu Catatan usaha
  * (Laporan), Pengaturan, Data. Akun, Laporan & Data dibuka sebagai halaman sendiri; Pengeluaran jadi tab (Nuril 21 Des).
  */
-export function SettingsScreen({ user, business, sync, todaySales, wallets, products, productExists, onOpenDay, onOpenWallet, onSettle, notes, notesRequest }: Props) {
+export const SettingsScreen = memo(function SettingsScreen({ user, business, sync, todaySales, wallets, products, productExists, onOpenDay, onOpenWallet, onSettle, notes, notesRequest }: Props) {
   const [open, setOpen] = useState<'export' | 'tariff' | 'discount' | 'share' | 'money' | null>(null);
   const [page, setPage] = useState<'account' | 'reports' | 'recon' | 'history' | 'notes' | 'data' | 'about' | null>(null);
   const [seenRequest, setSeenRequest] = useState<object | null>(null);
@@ -258,7 +258,7 @@ export function SettingsScreen({ user, business, sync, todaySales, wallets, prod
       <DiscountSheet visible={open === 'discount'} business={business} onClose={() => setOpen(null)} />
     </Screen>
   );
-}
+});
 
 /** Halaman Akun: foto & akun Google, kartu Profil usaha (ketuk → ubah, pemilik), Keluar. */
 function AccountPage({
