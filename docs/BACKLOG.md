@@ -945,3 +945,7 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 - Animasi: tenda jatuh, mint mengisi, cahaya hijau naik dari tepi bawah, nama KeudeQu di bawah logo muncul huruf demi huruf dari titik bulat. ±1,2 dtk (dulu ±1,7).
 - Halaman masuk juga mulai dari kerangka yang sama.
 - 1,5-1,7 dtk pertama tetap gelap berkerangka: Android hanya mengizinkan satu warna di sana. Jeda cold start sendiri belum dikerjakan.
+
+## Build #102: animasi pembuka tidak membeku lagi (Nuril 29 Des, video 43639)
+- Diukur dari video #101: animasi berhenti 577 + 742 ms, karena Penjualan dibangun bersamaan dengan animasi. Sekarang data usaha diambil selama animasi, halamannya baru dibangun setelah logo utuh (`Intro.onBuilt`), dan layar pembuka memudar setelah penjualan hari ini tampil (`MainTabs.onReady`), paling lama 6 dtk.
+- Diuji urutannya: normal, belum punya usaha, gagal dimuat, jaringan macet.

@@ -56,8 +56,10 @@ function Root() {
   const [ready, setReady] = useState(false);
   const [appReady, setAppReady] = useState(false);
   const [intro, setIntro] = useState(true);
+  const [built, setBuilt] = useState(false);
   const finishIntro = useCallback(() => setIntro(false), []);
   const markReady = useCallback(() => setAppReady(true), []);
+  const markBuilt = useCallback(() => setBuilt(true), []);
 
   useEffect(
     () =>
@@ -83,8 +85,8 @@ function Root() {
   if (!user) return <SignedOut />;
   return (
     <>
-      <SignedIn user={user} onReady={markReady} />
-      {intro ? <Intro done={appReady} onFinish={finishIntro} /> : null}
+      <SignedIn user={user} wait={!built} onReady={markReady} />
+      {intro ? <Intro done={appReady} onBuilt={markBuilt} onFinish={finishIntro} /> : null}
     </>
   );
 }
@@ -107,12 +109,18 @@ function SignedOut() {
   return <LoginScreen onLogin={login} buildLabel={BUILD_LABEL} />;
 }
 
-function SignedIn({ user, onReady }: { user: User; onReady: () => void }) {
+/**
+ * `wait`: animasi pembuka masih bergerak. Data usaha sudah diambil, tapi halamannya belum dibangun: membangunnya
+ * menahan layar ±0,6 dtk dan animasinya membeku (video 43639). Sesudah logo utuh, jeda itu tidak terlihat.
+ */
+function SignedIn({ user, wait, onReady }: { user: User; wait: boolean; onReady: () => void }) {
   const biz = useBusiness(user.uid);
   useEffect(() => {
-    if (biz.status !== 'loading') onReady();
-  }, [biz.status, onReady]);
+    // Usaha siap: MainTabs yang memberi tahu, setelah penjualannya tampil.
+    if (!wait && (biz.status === 'none' || biz.status === 'error')) onReady();
+  }, [wait, biz.status, onReady]);
 
+  if (wait) return null;
   if (biz.status === 'loading') return <Centered text="Memuat data usaha…" />;
   if (biz.status === 'error') {
     return (
@@ -133,7 +141,7 @@ function SignedIn({ user, onReady }: { user: User; onReady: () => void }) {
       </Page>
     );
   }
-  return <MainTabs user={user} business={biz.business} />;
+  return <MainTabs user={user} business={biz.business} onReady={onReady} />;
 }
 
 /** Halaman sederhana (sebelum masuk aplikasi utama) yang menghormati safe area. */

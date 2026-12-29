@@ -26,7 +26,7 @@ const HOLD = 0.1;
  * Animasi selalu selesai dulu; baru setelah data usaha siap (`done`) layar memudar membuka aplikasi.
  * "Kurangi animasi" di HP: logo langsung utuh, tanpa gerak.
  */
-export function Intro({ done, onFinish }: { done: boolean; onFinish: () => void }) {
+export function Intro({ done, onBuilt, onFinish }: { done: boolean; /** Logo sudah utuh dan diam: boleh mulai kerja berat. */ onBuilt: () => void; onFinish: () => void }) {
   const { width: W, height: H } = useWindowDimensions();
   const reduced = useReducedMotion();
   const paths = useMemo<LogoPaths>(
@@ -56,6 +56,10 @@ export function Intro({ done, onFinish }: { done: boolean; onFinish: () => void 
       scheduleOnRN(setComplete, true);
     }
   });
+
+  useEffect(() => {
+    if (complete) onBuilt();
+  }, [complete, onBuilt]);
 
   useEffect(() => {
     if (!done || !complete) return;

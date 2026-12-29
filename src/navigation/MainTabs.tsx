@@ -46,7 +46,7 @@ const SLIDE = {
  * Data yang dipakai banyak layar (produk, penjualan hari ini, keranjang, status sinkron)
  * dipegang di sini: satu listener untuk semua tab, dan keranjang tidak hilang saat pindah tab.
  */
-export function MainTabs({ user, business }: { user: User; business: Business }) {
+export function MainTabs({ user, business, onReady }: { user: User; business: Business; /** Penjualan hari ini sudah tampil: layar pembuka boleh menyingkir. */ onReady?: () => void }) {
   const [tab, setTab] = useState<Tab>('sales');
   // Tab yang pernah dibuka tetap ter-mount (hanya digeser): pindah tab tidak membangun layar dari nol,
   // jadi slide tidak tersendat di tengah (video 42330: satu frame beku di tengah slide).
@@ -89,6 +89,10 @@ export function MainTabs({ user, business }: { user: User; business: Business })
   const viewingToday = day === today;
   const setDay = useEvent((d: string) => setPicked(d >= today ? null : d));
   const todayData = useDaySales(business.id, today); // dipakai juga oleh Laporan
+  const loaded = !!todayData.sales || !!todayData.error;
+  useEffect(() => {
+    if (loaded) onReady?.();
+  }, [loaded, onReady]);
   const pastData = useDaySales(business.id, viewingToday ? null : day);
   const shown = viewingToday ? todayData : pastData;
   // Bon & pelunasan: daftar Penjualan (kartu pelunasan) dan lembar Pelunasan.
