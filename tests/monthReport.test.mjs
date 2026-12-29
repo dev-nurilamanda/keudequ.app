@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { monthRange, shiftMonth } from '../src/lib/day.ts';
 import { expenseLines, unexpenseLines } from '../src/lib/expenses.ts';
+import { summarize } from '../src/lib/ledger.ts';
 import { drawnState, monthReport, shares } from '../src/lib/monthReport.ts';
 import { buildRecap } from '../src/lib/recap.ts';
 import { countLines, moveLines, ownerLines } from '../src/lib/wallets.ts';
@@ -53,6 +54,11 @@ test('bulan: untung sebulan = jumlah untung di layar Hari', () => {
   assert.equal(r.days.reduce((s, d) => s + d.net, 0), r.netProfit);
   const d26 = buildRecap('2026-12-26', sales.filter((s) => s.clientCreatedAt >= at(12, 26, 0)), journals, []);
   assert.equal(r.days[0].net, d26.netProfit);
+  // Jumlah transaksi = hitungan di tab Penjualan: yang batal, pelunasan, dan pengeluaran tidak ikut.
+  const inMonth = sales.filter((s) => s.clientCreatedAt >= at(12, 1, 4));
+  assert.equal(r.days[0].count, summarize(sales.filter((s) => s.clientCreatedAt >= at(12, 26, 0))).count);
+  assert.equal(r.days.reduce((s, d) => s + d.count, 0), summarize(inMonth).count);
+  assert.ok(summarize(inMonth).count < inMonth.length, 'contoh harus memuat transaksi batal');
 });
 
 test('bulan kosong: semua nol, tanpa baris', () => {

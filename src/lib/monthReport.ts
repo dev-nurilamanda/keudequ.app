@@ -22,8 +22,8 @@ export type MonthReport = {
   sources: Part[];
   /** Jumlahnya selalu `expense`. */
   expenses: Part[];
-  /** Hari yang ada catatannya, terbaru dulu. */
-  days: { day: string; net: number }[];
+  /** Hari yang ada catatannya, terbaru dulu. `count` = penjualan sah, sama dengan hitungan di tab Penjualan. */
+  days: { day: string; net: number; count: number }[];
 };
 
 type MonthSale = Pick<Sale, 'items' | 'total' | 'paymentMethod' | 'voided' | 'trx' | 'clientCreatedAt'>;
@@ -65,7 +65,7 @@ export function monthReport(month: string, sales: MonthSale[], journals: Journal
     r.drawerDiff += c.drawerDiff;
     r.netProfit += c.netProfit;
     r.drawn += c.drawn;
-    if (c.count || c.expense || c.drawerDiff) r.days.push({ day, net: c.netProfit });
+    if (c.count || c.expense || c.drawerDiff) r.days.push({ day, net: c.netProfit, count: c.count });
     for (const s of d.sales) src[s.trx?.kind ?? 'product'] += s.trx ? s.total : s.total - saleCost(s);
     if (c.bankFee) spend(BANK_FEE.id, BANK_FEE.name, c.bankFee);
     for (const j of d.journals) {

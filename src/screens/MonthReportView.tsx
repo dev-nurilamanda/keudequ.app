@@ -6,6 +6,7 @@ import { Card, Divider } from '../components/Card';
 import { ProfitChart } from '../components/ProfitChart';
 import { monthRange } from '../lib/day';
 import { formatNumber, formatRupiah } from '../lib/format';
+import { countText } from '../lib/ledger';
 import { drawnState, monthReport, shares, type Part } from '../lib/monthReport';
 import { formatDay } from '../lib/reports';
 import { useMonthSales } from '../lib/sales';
@@ -101,7 +102,10 @@ export function MonthReportView({ bizId, uid, month, isOwner, ended, bons, walle
                 accessibilityHint="Buka laporan hari itu"
                 style={({ pressed }) => [styles.day, pressed && { backgroundColor: colors.pressed }]}
               >
-                <Text style={[font(600, 14.5), styles.flex]}>{formatDay(d.day)}</Text>
+                <View style={styles.flex}>
+                  <Text style={font(600, 14.5)}>{formatDay(d.day)}</Text>
+                  <Text style={font(500, 12, colors.muted)}>{countText(d.count, 0)}</Text>
+                </View>
                 <Text style={font(700, 14.5, d.net < 0 ? colors.loss : d.net ? colors.profit : colors.muted)}>{formatNumber(d.net)}</Text>
                 <Ionicons name="chevron-forward" size={15} color={colors.muted} />
               </Pressable>
@@ -199,7 +203,7 @@ const styles = StyleSheet.create({
   tall: { height: 12, borderRadius: 6 },
   fill: { height: '100%', borderRadius: 6 },
   daysTitle: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 6 },
-  day: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, minHeight: 48 },
+  day: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingVertical: 8, minHeight: 56 },
   empty: { paddingHorizontal: 16, paddingBottom: 16 },
   note: { paddingHorizontal: 16 },
   wait: { marginTop: 32 },

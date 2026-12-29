@@ -955,3 +955,6 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 - Garisnya kubik monoton (`smoothPath`): lewat tepat di tiap angka dan tidak pernah melewatinya, jadi tidak ada puncak palsu (dijaga tes).
 - Hari tanpa catatan di antara dua hari digambar 0. Kurang dari 2 hari: grafik tidak tampil.
 - Sentuh atau geser mendatar membaca satu hari; geser tegak tetap menggulir halaman. Daftar hari tetap di bawahnya.
+
+## Build #104: jumlah transaksi di Laporan > Bulan > Untung per hari (Nuril 29 Des)
+- Di bawah nama hari, supaya kelihatan harinya sepi atau ramai tapi untungnya tipis. Hitungannya sama dengan tab Penjualan (dijaga tes).
