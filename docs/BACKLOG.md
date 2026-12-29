@@ -939,3 +939,9 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 - Pindah tab dulu menghitung ulang semua layar yang pernah dibuka. Sekarang layar tab memakai `memo`, dan `MainTabs` mengirim data/fungsi yang tetap (`useMemo`, `useCallback`, `useEvent`). Menambah properti baru ke layar tab: jangan kirim fungsi/daftar yang dibuat ulang tiap menggambar, nanti lagnya kembali. Tanggal dikirim sebagai `today`, supaya tetap berganti lewat tengah malam.
 - Blur: tiap lapis hanya setinggi bagian yang terlihat, lapis kedua digambar 1/2 dan ketiga 1/4 ukuran. Tepi bawah dicerminkan supaya tulisan tajam tidak mengintip.
 - Alat uji (HP asli belum diukur): blur 29 → 2,5 ms per gambar; kerja pindah tab sekitar 1.000 → 70 ms (perangkat dilambatkan, data dilebihkan). Isi layar sama persis dengan #99.
+
+## Build #101: layar pembuka tidak polos lagi (Nuril 29 Des, draf video dipilih: "Titik bulat jadi huruf")
+- Splash Android = kerangka logo (`assets/splash-icon.png`); hanya badan logo, karena lingkaran 192 dp memotong tendanya. Animasi mulai dari gambar yang sama persis (`SPLASH_LOGO`), jadi tidak melompat. Mengganti keputusan lama "splash tanpa logo".
+- Animasi: tenda jatuh, mint mengisi, cahaya hijau naik dari tepi bawah, nama KeudeQu di bawah logo muncul huruf demi huruf dari titik bulat. ±1,2 dtk (dulu ±1,7).
+- Halaman masuk juga mulai dari kerangka yang sama.
+- 1,5-1,7 dtk pertama tetap gelap berkerangka: Android hanya mengizinkan satu warna di sana. Jeda cold start sendiri belum dikerjakan.

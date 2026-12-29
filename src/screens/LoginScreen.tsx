@@ -14,7 +14,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { fonts } from '../theme';
-import { BODY, PEN, PEN_LEN, STRIPS } from './login/logoPaths';
+import { BODY, STRIPS } from './login/logoPaths';
 import { C, T, clamp, drawScene, eRise, stepWater, type Box, type LogoPaths } from './login/scene';
 
 /** Hasil login yang ditampilkan di halaman. */
@@ -39,11 +39,6 @@ const NOTES: Record<State, string> = {
 /** Ukuran & posisi yang dibutuhkan gambar, dalam koordinat layar. */
 type Geo = { W: number; H: number; home: Box; tide: number };
 
-const ink = () => {
-  'worklet';
-  return createPicture((c) => c.drawColor(Skia.Color(C.ink)));
-};
-
 /**
  * Halaman masuk = desain Nuril (docs/brand/login-desain-nuril.html).
  * Animasinya digambar Skia di thread UI (lihat login/scene.ts); teks & tombol adalah komponen native,
@@ -57,8 +52,6 @@ export function LoginScreen({ onLogin, buildLabel }: Props) {
   const paths = useMemo<LogoPaths>(
     () => ({
       body: Skia.Path.MakeFromSVGString(BODY)!,
-      pen: Skia.Path.MakeFromSVGString(PEN)!,
-      penLen: PEN_LEN,
       strips: STRIPS.map(([d, color, path]) => [d, color, Skia.Path.MakeFromSVGString(path)!] as const),
     }),
     [],
@@ -67,7 +60,7 @@ export function LoginScreen({ onLogin, buildLabel }: Props) {
   // --- Nilai yang dibaca tiap frame (thread UI) ---
   const geo = useSharedValue<Geo | null>(null);
   const started = useSharedValue(false);
-  const clock = useSharedValue(0);
+  const clock = useSharedValue<number>(T.start);
   const time = useSharedValue(0);
   const level = useSharedValue(1.04);
   const slosh = useSharedValue(0);
@@ -75,7 +68,12 @@ export function LoginScreen({ onLogin, buildLabel }: Props) {
   const still = useSharedValue(false);
   const forced = useSharedValue(false);
   const shownUI = useSharedValue(false);
-  const first = useMemo(ink, []);
+  // Gambar pertama = splash Android (kerangka logo), supaya pergantiannya tidak terlihat.
+  const first = useMemo(() => {
+    const none = { x: 0, y: 0, w: 0 };
+    const scene = { t: T.start, W: win.width, H: win.height, home: none, tide: 0, level: 0, slosh: 0, still: true };
+    return createPicture((c) => drawScene(c, paths, scene));
+  }, [paths, win.width, win.height]);
   const picture = useSharedValue<SkPicture>(first);
 
   const [shown, setShown] = useState(false);
@@ -149,7 +147,7 @@ export function LoginScreen({ onLogin, buildLabel }: Props) {
     setShown(false);
     shownUI.value = false;
     level.value = 1.04;
-    clock.value = 0;
+    clock.value = T.start;
   };
   // Ketuk di mana saja selama babak gelap untuk melewati ke ombak.
   const skip = () => {

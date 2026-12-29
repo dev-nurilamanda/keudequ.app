@@ -1,12 +1,12 @@
 /**
  * Animasi halaman masuk, digambar dengan Skia (GPU) di thread UI.
  * Terjemahan langsung dari canvas di desain Nuril (docs/brand/login-desain-nuril.html):
- * garis Q, tenda jatuh, air mengisi badan, ombak menyapu ke mint, logo pindah ke tempatnya.
+ * kerangka logo (sama dengan splash Android), tenda jatuh, air mengisi badan, ombak menyapu ke mint, logo pindah ke tempatnya.
  *
  * Semua fungsi di sini adalah worklet: berjalan per frame tanpa menunggu thread JavaScript,
  * jadi animasi tetap mulus walau aplikasi sedang sibuk menyala.
  */
-import { ClipOp, PaintStyle, Skia, StrokeCap, type SkCanvas, type SkPath } from '@shopify/react-native-skia';
+import { ClipOp, Skia, TileMode, type SkCanvas, type SkPath } from '@shopify/react-native-skia';
 
 export const C = {
   ink: '#101418',
@@ -18,9 +18,10 @@ export const C = {
   leaf: '#0B6B45',
 } as const;
 
-/** Waktu dalam detik: [mulai, lama]. */
+/** Waktu dalam detik: [mulai, lama]. Mulai dari `start`: kerangka logonya sudah digambar splash Android. */
 export const T = {
-  pen: [0.05, 1.25],
+  start: 0.75,
+  grow: [0.75, 0.9],
   roof: [0.8, 0.7],
   fill: [0.95, 1.2],
   wave: [2.0, 1.15],
@@ -60,10 +61,6 @@ export const bezier = (a: number, b: number, c: number, d: number, x: number) =>
   }
   return 3 * b * t * (1 - t) ** 2 + 3 * d * t * t * (1 - t) + t ** 3;
 };
-export const eDraw = (x: number) => {
-  'worklet';
-  return bezier(0.4, 0.1, 0.4, 1, x);
-};
 const eRoof = (x: number) => {
   'worklet';
   return bezier(0.3, 1.35, 0.5, 1, x);
@@ -86,10 +83,15 @@ export const eRise = (x: number) => {
   return bezier(0.22, 1, 0.36, 1, x);
 };
 
+/**
+ * Lebar logo di splash Android (dp), supaya logo tidak melompat saat animasi mengambil alih. Harus sama dengan
+ * assets/splash-icon.png: gambar 200 dp (imageWidth di app.json) berisi badan logo warna `ghost`, titik (512, 498)
+ * di tengah, skala SPLASH_LOGO / 664. Android memotongnya jadi lingkaran 192 dp: badan logo muat, tendanya tidak.
+ */
+export const SPLASH_LOGO = 180;
+
 export type LogoPaths = {
   body: SkPath;
-  pen: SkPath;
-  penLen: number;
   strips: readonly (readonly [number, string, SkPath])[];
 };
 
@@ -136,7 +138,7 @@ const water = (x0: number, x1: number, y: number, amp: number, len: number, t: n
   return path.detach();
 };
 
-type LogoStyle = { drawn: number; level: number; slosh: number; empty: string; full: string; back: string };
+type LogoStyle = { level: number; slosh: number; empty: string; full: string; back: string };
 
 const logo = (canvas: SkCanvas, paths: LogoPaths, p: Box, t: number, o: LogoStyle) => {
   'worklet';
@@ -153,14 +155,7 @@ const logo = (canvas: SkCanvas, paths: LogoPaths, p: Box, t: number, o: LogoStyl
   canvas.scale(1, s);
   canvas.translate(0, -800);
   canvas.clipPath(paths.body, ClipOp.Intersect, true);
-  if (o.drawn < 1 || o.level < 1) {
-    const pen = fill(o.empty);
-    pen.setStyle(PaintStyle.Stroke);
-    pen.setStrokeWidth(138);
-    pen.setStrokeCap(StrokeCap.Round);
-    pen.setPathEffect(Skia.PathEffect.MakeDash([paths.penLen * o.drawn + 0.01, paths.penLen * 3], 0));
-    canvas.drawPath(paths.pen, pen);
-  }
+  if (o.level < 1) canvas.drawPath(paths.body, fill(o.empty));
   if (o.level >= 1) {
     canvas.drawRect(Skia.XYWHRect(200, 300, 624, 540), fill(o.full));
   } else if (o.level > 0) {
@@ -189,15 +184,15 @@ export const drawScene = (canvas: SkCanvas, paths: LogoPaths, f: Scene) => {
   const { t, W, H, home } = f;
   const big: Box = { x: W / 2, y: H / 2, w: Math.min(W * 0.58, H * 0.36, 290) };
   const m = eMove(at(T.move, t));
-  const p: Box = { x: mix(big.x, home.x, m), y: mix(big.y, home.y, m), w: mix(big.w, home.w, m) };
+  const w0 = mix(SPLASH_LOGO, big.w, eMove(at(T.grow, t)));
+  const p: Box = { x: mix(big.x, home.x, m), y: mix(big.y, home.y, m), w: mix(w0, home.w, m) };
   const w = eWave(at(T.wave, t));
 
   if (w < 1) {
-    // Babak gelap: garis Q, tenda, air mint mengisi.
+    // Babak gelap: kerangka logo, tenda, air mint mengisi.
     canvas.drawRect(Skia.XYWHRect(0, 0, W, H), fill(C.ink));
     const fl = at(T.fill, t);
     logo(canvas, paths, p, t, {
-      drawn: eDraw(at(T.pen, t)),
       level: eFill(fl),
       slosh: 24 * (1 - fl * 0.6),
       empty: C.ghost,
@@ -222,7 +217,6 @@ export const drawScene = (canvas: SkCanvas, paths: LogoPaths, f: Scene) => {
       canvas.drawPath(tw, fill(C.tide));
     }
     logo(canvas, paths, p, t, {
-      drawn: 1,
       level: f.level,
       slosh: f.still ? 0 : f.slosh,
       empty: C.ghostOnMint,
@@ -244,23 +238,84 @@ export const stepWater = (level: number, slosh: number, busy: boolean, t: number
 };
 
 /**
- * Layar pembuka saat sudah login (video 42114): babak gelap halaman masuk saja — garis Q digambar,
- * tenda jatuh, mint mengisi — dipercepat, logo di tengah. Selesai di INTRO_END detik, logo utuh.
+ * Layar pembuka saat sudah login: babak gelap halaman masuk saja, dipercepat. Kerangka logo sudah tampil sejak
+ * splash; tenda jatuh, mint mengisi, cahaya hijau naik dari bawah, nama muncul huruf demi huruf (Nuril 29 Des).
  */
-export const INTRO_SPEED = 1.45;
-export const INTRO_END = (T.fill[0] + T.fill[1]) / INTRO_SPEED;
+const INTRO_SPEED = 1.45;
+/** Detik. Cahaya selesai naik = semuanya selesai. */
+export const INTRO_END = 1.15;
 
-export const drawIntro = (canvas: SkCanvas, paths: LogoPaths, t: number, W: number, H: number) => {
+/** Gradasi cahaya dari tepi bawah: [letak, kuat, warna]. */
+const GLOW: readonly (readonly [number, number, string])[] = [
+  [0, 1, '61,220,151'],
+  [0.12, 0.86, '57,215,147'],
+  [0.28, 0.6, '50,204,139'],
+  [0.45, 0.36, '44,195,132'],
+  [0.62, 0.18, '39,188,126'],
+  [0.8, 0.06, '36,183,123'],
+  [1, 0, '34,181,121'],
+];
+
+const glow = (canvas: SkCanvas, k: number, W: number, H: number) => {
   'worklet';
-  const tt = t * INTRO_SPEED;
+  if (k <= 0) return;
+  const e = bezier(0.3, 0.1, 0.2, 1, k);
+  const strong = 0.62 * Math.min(1, e * 2.2);
+  const paint = Skia.Paint();
+  paint.setDither(true); // tanpa ini gradasi gelap terlihat bertingkat
+  paint.setShader(
+    Skia.Shader.MakeLinearGradient(
+      Skia.Point(0, H),
+      Skia.Point(0, H - Math.max(1, H * 1.18 * e)),
+      GLOW.map(([, a, rgb]) => Skia.Color(`rgba(${rgb},${(a * strong).toFixed(4)})`)),
+      GLOW.map(([pos]) => pos),
+      TileMode.Clamp,
+    ),
+  );
+  canvas.drawRect(Skia.XYWHRect(0, 0, W, H), paint);
+};
+
+/** Nama di bawah logo: tiap huruf mekar dari titik bulat, berurutan seperti diketik. */
+const typeName = (canvas: SkCanvas, name: LogoName, t: number, x: number, y: number) => {
+  'worklet';
+  const mid = 11; // tengah huruf di atas garis dasar
+  name.forEach(([cx, path], i) => {
+    const u = clamp((t - 0.2 - i * 0.085) / 0.26);
+    if (u <= 0) return;
+    const grown = clamp((u - 0.3) / 0.7);
+    if (grown < 1) {
+      const dot = fill(C.mint);
+      dot.setAlphaf(1 - clamp((u - 0.45) / 0.4));
+      canvas.drawCircle(x + cx, y - mid, mix(1, 8, Math.sin((clamp(u / 0.45) * Math.PI) / 2)), dot);
+    }
+    if (grown <= 0) return;
+    const back = grown - 1;
+    const s = 1 + 2.2 * back ** 3 + 1.2 * back ** 2; // sedikit melewati ukurannya, lalu kembali
+    const ink = fill('#FFFFFF');
+    ink.setAlphaf(grown);
+    canvas.save();
+    canvas.translate(x + cx, y - mid);
+    canvas.scale(s, s);
+    canvas.translate(0, mid);
+    canvas.drawPath(path, ink);
+    canvas.restore();
+  });
+};
+
+export type LogoName = readonly (readonly [number, SkPath])[];
+
+export const drawIntro = (canvas: SkCanvas, paths: LogoPaths, name: LogoName, t: number, W: number, H: number) => {
+  'worklet';
+  const tt = T.start + t * INTRO_SPEED;
   canvas.drawRect(Skia.XYWHRect(0, 0, W, H), fill(C.ink));
+  glow(canvas, clamp(t / INTRO_END), W, H);
   const fl = at(T.fill, tt);
-  logo(canvas, paths, { x: W / 2, y: H / 2, w: Math.min(W * 0.46, 210) }, tt, {
-    drawn: eDraw(at(T.pen, tt)),
+  logo(canvas, paths, { x: W / 2, y: H / 2, w: SPLASH_LOGO }, tt, {
     level: eFill(fl),
     slosh: 24 * (1 - fl * 0.6),
     empty: C.ghost,
     full: C.mint,
     back: C.deep,
   });
+  typeName(canvas, name, t, W / 2, H / 2 + 131);
 };
