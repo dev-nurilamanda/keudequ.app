@@ -999,6 +999,7 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 - Batas akses rules: melunasi 8 bon dalam satu batch diterima, 10 ditolak. Pelunasan banyak bon harus dipecah.
 - Belum tercakup purwarupa: bon lama tanpa ringkasan, uang muka saat bon dibuat, pengeluaran, piutang.
 - Pelunasan yang ditolak padahal uangnya diterima: aplikasi memberi tahu dengan jelas ("bon ini sudah lunas, cek laci"), manusia yang memutuskan. Kelebihan bayar dikembalikan ke pelanggan (Nuril 31 Des); yang belum sempat dikembalikan dicatat di Pengingat.
+- Usulan 31 Des (belum dibuat): penerimaan uang dan pelunasan bon adalah dua kejadian. Pelunasan yang ditolak tidak boleh hilang: simpan sebagai "Perlu dicek", lalu pemilik memilih. Uangnya memang diterima = Kas (D) / Titipan pelanggan (K), kemudian dikembalikan atau dipakai ke bon lain. Pembayaran yang sama tercatat dua kali = abaikan. Jangan otomatis menambah kas: server tidak tahu uangnya ada atau tidak. Penyelesaiannya hanya boleh sekali.
 - Rules masih mengizinkan pemilik menghapus satu jurnal, walaupun aplikasi hanya punya hapus massal.
 - Sesudahnya uji di dua Android sungguhan. Untuk tab: periksa tampilan layar lebar; APK hanya arm64.
 
