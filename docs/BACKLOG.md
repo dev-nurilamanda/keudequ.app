@@ -989,4 +989,10 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 ## Aturan server: batal tidak bisa dobel (disetujui Nuril 31 Des)
 - Celah: dua HP membatalkan transaksi yang sama (mis. salah satunya offline) = dua jurnal pembalik, saldo berkurang dua kali.
 - Sekarang server menolak perubahan status yang tidak mengubah apa-apa; satu batch, jadi jurnal dan saldo ikut ditolak. Tanpa APK baru.
-- Belum diperiksa: pembatalan pengeluaran, pelunasan bon, dan piutang dari dua HP. Kerjakan sebelum kasir pertama.
+- Kirim ulang permintaan yang sama selalu ditolak (nomor jurnal dibuat sekali, jurnal tidak bisa ditimpa). HP kedua yang ditolak kembali mengikuti server (diuji di emulator, SDK JavaScript).
+
+### WAJIB sebelum perangkat kedua login (tab, HP lain, atau kasir)
+- Diuji di emulator 31 Des, masih bocor bila pemilik memakai dua perangkat: batal pelunasan bon, batal pengeluaran, dan batal piutang bisa dobel; pelunasan masih diterima untuk bon yang sudah dibatalkan perangkat lain.
+- Keputusan Nuril 31 Des: tetap jalan saat offline, lalu dikoreksi server. Jadi batch + rules, BUKAN runTransaction (gagal saat offline).
+- Arah rancangan (belum dibuat): total pelunasan bersih disimpan di dokumen bon dan diubah dalam batch yang sama dengan jurnalnya; rules memeriksa bon masih aktif, bon batal hanya bila totalnya nol, dan pembatalan tidak melebihi yang diterima. Bon lama belum punya angka ini. Pengeluaran dan piutang juga butuh penanda "sudah dibatalkan" yang bisa diperiksa server.
+- Sesudahnya uji di dua Android sungguhan. Untuk tab: periksa tampilan layar lebar; APK hanya arm64.
