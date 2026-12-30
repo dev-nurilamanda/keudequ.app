@@ -1015,3 +1015,8 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 - Keputusan Nuril: kasir boleh membatalkan penjualan sendiri, asal riwayatnya tidak hilang. Jejaknya sudah ada: transaksi tetap tampil, jurnal batal menyimpan pencatat dan waktunya.
 - Usulan (belum disetujui): pemilik melihat daftar pembatalan oleh kasir saat tutup kios.
 - Celah rules: anggota mana pun bisa membaca semua jurnal (modal, prive, nama peminjam) dan mengubah `balance` dompet tanpa jurnal. Kasir belum bisa mencatat pelunasan bon.
+
+## Hitung laci: temuan 31 Des (belum disetujui, jangan dikerjakan sebelum Nuril bilang)
+- Selisih langsung dijurnal begitu "Ya, sudah benar" ditekan. Hitung ulang di hari yang sama mengoreksi penuh. Sesudah ganti hari tidak bisa: koreksinya muncul sebagai selisih kebalikan di hari berikutnya (30 Des +11.000, 31 Des -11.000), dan bisa melewati bulan.
+- Saldo laci hari ini tersembunyi di Laporan, tetapi masih terlihat di tab Dompet.
+- Usulan: bila hasilnya beda, tanya dulu "Berbeda dari catatan, hitung sekali lagi?" sebelum dijurnal. Persetujuan terpisah baru perlu bila penghitung dan pemilik orang yang berbeda.
