@@ -6,6 +6,8 @@ import type { Wallet, WalletKind } from './wallets.ts';
  */
 export const ACCOUNT_CODE = {
   receivable: 1501,
+  /** Piutang lain: uang usaha yang dipinjamkan, bukan bon. */
+  lent: 1502,
   /** Barang tanpa dompet Persediaan. */
   stock: 1600,
   equity: 3101,

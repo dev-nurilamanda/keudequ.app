@@ -1,6 +1,7 @@
 import type { Sale } from './ledger.ts';
 import { paymentLabel, saleTitle } from './ledger.ts';
 import { settlementsOn } from './bon.ts';
+import { LOAN_ACTS } from './loans.ts';
 import { walletAccount } from './journalSheet.ts';
 import { formatNumber } from './format.ts';
 import { findPlatform } from './platforms.ts';
@@ -58,6 +59,8 @@ export function accountName(acc: string, trx: 'transfer' | 'withdraw' | undefine
       return 'Persediaan';
     case 'receivable':
       return 'Piutang';
+    case 'lent':
+      return 'Piutang Lain-lain';
     case 'equity':
       return 'Modal Pemilik';
     case 'drawing':
@@ -99,6 +102,8 @@ export function historyEvents(input: {
     if (j.day !== day) continue;
     if (j.kind === 'sale' && j.ref) journaled.add(j.ref);
     if (!isOwner && OWNER_KINDS.includes(j.kind)) continue;
+    // Siapa yang meminjam uang usaha hanya urusan pemilik (Nuril 30 Des).
+    if (!isOwner && j.meta?.act && LOAN_ACTS.includes(j.meta.act)) continue;
     const by: [string, string][] = j.by ? [['Dicatat oleh', j.by === ownerUid ? 'Pemilik' : 'Kasir']] : [];
     const note = j.note.trim();
     const base = {
@@ -191,6 +196,20 @@ export function historyEvents(input: {
             tone: direction(amount),
             facts: [['Bon', st?.item || note || '—'], [act === 'settle' ? 'Masuk ke' : 'Keluar dari', w], ...by],
             saleId: j.ref,
+          });
+        } else if (act === 'lend' || act === 'repay' || act === 'unlend') {
+          const amount = -sum(j.lines, 'lent');
+          const w = [...new Set(j.lines.map((l) => walletOf(l.acc)).filter(Boolean))].map(short).join(', ');
+          const who = j.meta?.who ?? 'orang lain';
+          const way = act === 'lend' ? 'Dari' : act === 'repay' ? 'Masuk ke' : 'Kembali ke';
+          add({
+            groups: ['Piutang', 'Dompet'],
+            icon: act === 'lend' ? 'debt' : act === 'repay' ? 'settle' : 'void',
+            title: act === 'lend' ? `Dipinjamkan ke ${who}` : act === 'repay' ? `${who} membayar kembali` : `Batal: Dipinjamkan ke ${who}`,
+            sub: join(`${way.toLowerCase()} ${w}`, note.replace(/\s+/g, ' ')),
+            amount,
+            tone: direction(amount),
+            facts: [['Siapa', who], [way, w], ...(note ? [['Untuk apa', note] as [string, string]] : []), ...by],
           });
         } else if (act === 'count') {
           const diff = walletDeltas(j.lines)[CASH_WALLET] ?? 0;

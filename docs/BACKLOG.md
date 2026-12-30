@@ -966,3 +966,12 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 - Saldo awal = semua jurnal sebelum bulan itu; untung lama masuk Laba Ditahan (3102). Wajib online, karena salinan di HP bisa tidak lengkap.
 - Diberi peringatan sebelum dibagikan: harta minus, harta ≠ modal, saldo dompet ≠ jurnal.
 - Batas: transaksi yang dibatalkan di bulan BERBEDA masuk ke bulan pembatalannya (sama dengan Salin jurnal), sedangkan Laporan > Bulan mengurangi bulan asalnya. Penjualan tanpa jurnal (sebelum ada dompet) tidak ikut. Utang usaha belum dicatat di KeudeQu.
+
+## Build #106: Piutang, uang kios yang dipinjam orang (Nuril 30 Des, docs/design/piutang/draf-pinjaman.png)
+- Lainnya > Piutang (hanya pemilik): Siapa, Jumlah, Uang dari, Janji kembali, Untuk apa. Semua wajib. Dibayar lewat Bayar / cicil. Bon pelanggan tetap di Penjualan > Pelunasan.
+- Bukan layanan pinjaman, hanya tempat mencatat: karena itu di Lainnya, bukan di Penjualan. Pilihan "Sebab" ditolak, cukup ditulis di Untuk apa.
+- Akun baru Piutang Lain-lain (1502). Untung, pendapatan, dan jumlah transaksi tidak berubah. Di Laporan, kotak Bon menjadi Piutang selama ada pinjaman, supaya enam kotak tetap berjumlah total harta.
+- Pengingat dibuat bersama piutangnya, dan selesai sendiri saat lunas atau dibatalkan. Tanggal dan jam dicatat otomatis, tidak bisa dimundurkan.
+- Batalkan catatan = jurnal balik untuk semuanya, termasuk cicilan. Belum ada pembatalan satu cicilan saja.
+- Nama peminjam tidak ikut ke Salin jurnal dan pembukuan, dan disembunyikan dari kasir di Riwayat. Sebelum kasir pertama: sembunyikan juga di mutasi dompet (sama seperti modal dan prive).
+- Rules tidak berubah (jurnal `move` memang hanya pemilik); dijaga tes rules.

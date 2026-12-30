@@ -7,7 +7,7 @@
  * yang ikut di-increment dalam batch yang sama, seperti dailySummary.
  *
  * Akun: w:<walletId> (dompet), revenue (pendapatan), cogs (modal/HPP), stock (persediaan / modal di luar
- * dompet), receivable (piutang/utang pelanggan), equity (modal pemilik: saldo awal & tambah modal),
+ * dompet), receivable (piutang/utang pelanggan), lent (piutang lain: uang dipinjamkan, loans.ts), equity (modal pemilik: saldo awal & tambah modal),
  * drawing (prive: uang usaha diambil pemilik), fee (beban admin bank).
  */
 
@@ -40,9 +40,10 @@ export type Wallet = {
 export type JournalKind = 'opening' | 'sale' | 'void' | 'unvoid' | 'move' | 'capital' | 'drawing' | 'expense' | 'unexpense';
 /**
  * Mutasi khusus di jurnal `move` (hanya pemilik, dijaga rules):
- *   settle/unsettle = pelunasan bon & pembatalannya (ref = penjualan), count = hitung fisik laci.
+ *   settle/unsettle = pelunasan bon & pembatalannya (ref = penjualan), count = hitung fisik laci,
+ *   lend/repay/unlend = piutang lain: dipinjamkan, dibayar kembali, dibatalkan (ref = ID piutang).
  */
-export type MoveAct = 'settle' | 'unsettle' | 'count';
+export type MoveAct = 'settle' | 'unsettle' | 'count' | 'lend' | 'repay' | 'unlend';
 export type Line = { acc: string; amt: number };
 
 export type Journal = {
@@ -55,7 +56,7 @@ export type Journal = {
   lines: Line[];
   wallets: string[];
   /** Nama dompet asal/tujuan saat pindah saldo (nama boleh diganti kemudian, jurnal tidak). */
-  meta?: { from?: string; to?: string; trx?: 'transfer' | 'withdraw'; cat?: string; act?: MoveAct; counted?: number; feeBy?: string; /** Pembagian laba bulan "yyyy-mm" ini. */ share?: string; /** Bagian yang tetap jadi modal saat dibagi. */ kept?: number };
+  meta?: { from?: string; to?: string; trx?: 'transfer' | 'withdraw'; cat?: string; act?: MoveAct; counted?: number; feeBy?: string; /** Piutang lain: siapa, dan janji kembali "yyyy-mm-dd". */ who?: string; due?: string; /** Pembagian laba bulan "yyyy-mm" ini. */ share?: string; /** Bagian yang tetap jadi modal saat dibagi. */ kept?: number };
   /** UID pencatat. */
   by?: string;
   pending?: boolean;
@@ -314,6 +315,9 @@ export function describe(j: Journal, walletId: string, amount: number): { title:
       if (j.meta?.act === 'settle') return { title: 'Pelunasan bon', sub: j.note };
       if (j.meta?.act === 'unsettle') return { title: 'Pelunasan bon dibatalkan', sub: j.note };
       if (j.meta?.act === 'count') return { title: amount < 0 ? 'Laci kurang saat dihitung' : 'Laci lebih saat dihitung', sub: 'Disamakan dengan hitungan fisik' };
+      if (j.meta?.act === 'lend') return { title: `Dipinjamkan ke ${j.meta.who ?? 'orang lain'}`, sub: j.note };
+      if (j.meta?.act === 'repay') return { title: `${j.meta.who ?? 'Piutang'} membayar kembali`, sub: j.note };
+      if (j.meta?.act === 'unlend') return { title: `Piutang ${j.meta.who ?? ''} dibatalkan`.replace('  ', ' '), sub: j.note };
       // Catatan pemilik (Nuril 21 Des) menggantikan "Pindah saldo".
       const what = moveNote(j) || 'Pindah saldo';
       const fee = amount < 0 ? j.lines.reduce((s, l) => s + (l.acc === 'fee' ? l.amt : 0), 0) : 0;

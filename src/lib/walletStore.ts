@@ -396,7 +396,7 @@ export function useSettlements(bizId: string, enabled = true) {
   return { journals: rows, error };
 }
 
-function toJournal(id: string, d: Record<string, unknown>, pending: boolean): Journal {
+export function toJournal(id: string, d: Record<string, unknown>, pending: boolean): Journal {
   return {
     id,
     day: String(d.day ?? ''),

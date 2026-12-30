@@ -514,6 +514,36 @@ describe('Hapus data percobaan', () => {
   });
 });
 
+describe('Piutang lain', () => {
+  const wallet = (balance) => ({ name: 'Laci tunai', kind: 'cash', payable: true, source: false, balance, opened: true, active: true, order: 0, createdAt: serverTimestamp() });
+  const entry = (uid, act, amt) => ({
+    day: '2026-12-30', at: 1798600000000, kind: 'move', note: 'Beli obat', ref: 'p1', wallets: ['cash'], by: uid, createdAt: serverTimestamp(),
+    lines: [{ acc: 'lent', amt }, { acc: 'w:cash', amt: -amt }],
+    meta: { act, who: 'Ayah', due: '2027-01-10', from: 'Laci tunai' },
+  });
+  const lend = (uid) => {
+    const f = db(uid);
+    const b = writeBatch(f);
+    b.set(doc(f, `${BIZ}/journal/1798600000000_a`), entry(uid, 'lend', 100000));
+    b.update(doc(f, `${BIZ}/wallets/cash`), { balance: increment(-100000) });
+    b.set(doc(f, `${BIZ}/reminders/piutang-p1`), { text: 'Janji kembali piutang Ayah: Beli obat', due: '2027-01-10', at: 1798600000000, doneAt: 0 });
+    return b.commit();
+  };
+  beforeEach(() => env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), `${BIZ}/wallets/cash`), wallet(500000))));
+
+  it('pemilik: catat beserta pengingatnya, lalu lunas dan pengingatnya selesai, tiap kali satu batch', async () => {
+    await assertSucceeds(lend(OWNER));
+    const f = db(OWNER);
+    const b = writeBatch(f);
+    b.set(doc(f, `${BIZ}/journal/1798600000001_b`), entry(OWNER, 'repay', -100000));
+    b.update(doc(f, `${BIZ}/wallets/cash`), { balance: increment(100000) });
+    b.update(doc(f, `${BIZ}/reminders/piutang-p1`), { doneAt: 1798600000001 });
+    await assertSucceeds(b.commit());
+    await assertSucceeds(getDocs(query(collection(f, `${BIZ}/journal`), where('meta.act', 'in', ['lend', 'repay', 'unlend']))));
+  });
+  it('kasir TIDAK bisa meminjamkan uang usaha', () => assertFails(lend(CASHIER)));
+});
+
 describe('Pengingat', () => {
   const ref = (uid, id = 'n1') => doc(db(uid), `${BIZ}/reminders/${id}`);
   const n = (extra = {}) => ({ text: 'Kembalian kurang 1.000', at: 1798426800000, due: '2026-12-29', doneAt: 0, ...extra });

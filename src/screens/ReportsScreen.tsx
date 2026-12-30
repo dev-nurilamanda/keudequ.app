@@ -20,6 +20,8 @@ import type { ShareRule } from '../lib/profitShare';
 import { formatShortDay, formatTime } from '../lib/reports';
 import { useDaySales, useDebtSales } from '../lib/sales';
 import type { SyncStatus } from '../lib/sync';
+import { lentAt } from '../lib/loans';
+import { useLoanJournals } from '../lib/loanStore';
 import { useJournalSince, useSettlements } from '../lib/walletStore';
 import { CASH_WALLET, type Wallet, type WalletKind } from '../lib/wallets';
 import { colors, font, pressedBg, pressedScale, type } from '../theme';
@@ -84,13 +86,16 @@ export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, shareR
   const { journals, error: journalError } = useJournalSince(bizId, from);
   const debts = useDebtSales(bizId);
   const settlements = useSettlements(bizId);
-  const bonError = debts.error ?? settlements.error;
+  const loans = useLoanJournals(bizId);
+  const bonError = debts.error ?? settlements.error ?? loans.error;
   const error = (isToday ? null : other.error) ?? journalError;
 
   const ready = sales !== null && journals !== null && wallets !== null;
   const recap = ready ? buildRecap(day, sales, journals, balancesAt(wallets, journals, to)) : null;
   const bons = debts.sales && settlements.journals ? openBons(debts.sales, settlements.journals) : null;
-  const owed = bons && journals ? receivableAt(bons, journals, to) : null;
+  // Bon + uang yang dipinjamkan: enam kotak tetap berjumlah total harta.
+  const lent = loans.journals ? lentAt(loans.journals, to) : null;
+  const owed = bons && journals && lent !== null ? receivableAt(bons, journals, to) + lent : null;
   // Siapa yang berutang pada akhir hari itu, bukan sekarang.
   const bonsThen =
     debts.sales && settlements.journals
@@ -250,9 +255,9 @@ export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, shareR
                   />
                   <Tile
                     icon="people-outline"
-                    label="Bon"
+                    label={lent ? 'Piutang' : 'Bon'}
                     value={owed === null ? bonWait : formatNumber(owed)}
-                    sub={owed === null ? '' : people ? `${people} orang` : 'Tidak ada'}
+                    sub={owed === null ? '' : lent ? `Bon ${formatNumber(owed - lent)}, pinjaman ${formatNumber(lent)}` : people ? `${people} orang` : 'Tidak ada'}
                     onPress={() => owed !== null && setDetail('debt')}
                   />
                 </View>
@@ -284,7 +289,8 @@ export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, shareR
           flow={drawerFlow(journals ?? [], day, recap.drawerBalance)}
           sales={summarize(sales ?? [])}
           bons={bonsThen}
-          owed={owed ?? 0}
+          owed={(owed ?? 0) - (lent ?? 0)}
+          lent={lent ?? 0}
           onClose={() => setDetail(null)}
           onOpenDay={onOpenDay}
           onOpenWallet={onOpenWallet}

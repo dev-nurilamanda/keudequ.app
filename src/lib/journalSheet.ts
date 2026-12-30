@@ -37,12 +37,14 @@ export function journalRows(
   for (const j of journals) {
     if (j.day !== day) continue;
     const settling = j.meta?.act === 'settle' || j.meta?.act === 'unsettle';
+    const repaying = j.meta?.act === 'repay';
     for (const l of j.lines) {
       let key = l.acc;
       // Penjualan dicatat bersih sesudah diskon, sama dengan Laporan.
       if (key === 'revenue' || key === 'discount') key = j.meta?.trx ?? 'sales';
       else if (key === 'cogs' && j.meta?.trx) key = 'fee';
       else if (key === 'receivable' && settling) key = 'settled';
+      else if (key === 'lent' && repaying) key = 'repaid';
       else if (key.startsWith('expense:') && j.meta?.cat) expenseName.set(key, j.meta.cat);
       sum.set(key, (sum.get(key) ?? 0) + l.amt);
     }
@@ -67,6 +69,8 @@ export function journalRows(
   putWallets(PLACES);
   put('receivable', ACCOUNT_CODE.receivable, 'Piutang', (a) => (a < 0 ? 'Bon dibatalkan' : debtors ? `Bon ${debtors}` : 'Bon baru'));
   put('settled', ACCOUNT_CODE.receivable, 'Piutang', (a) => (a < 0 ? 'Pelunasan bon' : 'Pelunasan bon dibatalkan'));
+  put('lent', ACCOUNT_CODE.lent, 'Piutang Lain-lain', (a) => (a < 0 ? 'Pinjaman dibatalkan' : 'Uang dipinjamkan'));
+  put('repaid', ACCOUNT_CODE.lent, 'Piutang Lain-lain', 'Pinjaman dibayar kembali');
   put('sales', ACCOUNT_CODE.sales, 'Penjualan', 'Penjualan');
   put('transfer', ACCOUNT_CODE.transfer, 'Pendapatan Transfer', 'Pendapatan Transfer');
   put('withdraw', ACCOUNT_CODE.withdraw, 'Pendapatan Tarik Tunai', 'Pendapatan Tarik Tunai');

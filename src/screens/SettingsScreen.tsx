@@ -15,6 +15,9 @@ import { SettingsRow } from '../components/SettingsRow';
 import { SyncBadge } from '../components/SyncBadge';
 import type { Business } from '../lib/business';
 import { signOut } from '../lib/firebase';
+import { formatRupiah } from '../lib/format';
+import { lentAt } from '../lib/loans';
+import { useLoanJournals } from '../lib/loanStore';
 import type { Note } from '../lib/notes';
 import { accountTitle } from '../lib/profile';
 import { RESET_OPTIONS, resetPlan, resetSummary, type ResetMode } from '../lib/reset';
@@ -33,6 +36,7 @@ import { DiscountSheet } from './DiscountSheet';
 import { AboutPage } from './AboutPage';
 import { ExportSheet } from './ExportSheet';
 import { HistoryScreen } from './HistoryScreen';
+import { LoansScreen } from './LoansScreen';
 import { NotesScreen } from './NotesScreen';
 import { ReconcileScreen } from './ReconcileScreen';
 import { ReportsScreen } from './ReportsScreen';
@@ -71,13 +75,13 @@ const SYNC_SUB: Record<SyncStatus['state'], string> = {
 };
 
 /**
- * Baris menu bersih, tanpa nilai di kanan (Nuril 25 Des): angkanya terpotong dan sudah ada di halamannya.
+ * Baris menu bersih, tanpa nilai di kanan (Nuril 25 Des), kecuali total Piutang (draf 30 Des).
  * Tab "Lainnya" (dulu Pengaturan): akun paling atas (judul bagian = nama pemilik), lalu Catatan usaha
  * (Laporan), Pengaturan, Data. Akun, Laporan & Data dibuka sebagai halaman sendiri; Pengeluaran jadi tab (Nuril 21 Des).
  */
 export const SettingsScreen = memo(function SettingsScreen({ user, business, sync, todaySales, wallets, products, productExists, onOpenDay, onOpenWallet, onSettle, notes, notesRequest }: Props) {
   const [open, setOpen] = useState<'export' | 'tariff' | 'discount' | 'share' | 'money' | null>(null);
-  const [page, setPage] = useState<'account' | 'reports' | 'recon' | 'history' | 'notes' | 'data' | 'about' | null>(null);
+  const [page, setPage] = useState<'account' | 'reports' | 'recon' | 'history' | 'notes' | 'loans' | 'data' | 'about' | null>(null);
   const [seenRequest, setSeenRequest] = useState<object | null>(null);
   if (notesRequest !== seenRequest) {
     setSeenRequest(notesRequest);
@@ -92,6 +96,8 @@ export const SettingsScreen = memo(function SettingsScreen({ user, business, syn
   };
   const upper = page === 'recon' && fromReports ? 'reports' : null;
   const isOwner = business.members[user.uid] === 'owner';
+  const loans = useLoanJournals(business.id, isOwner);
+  const lent = loans.journals ? lentAt(loans.journals, Infinity) : 0;
   const pending = sync.state === 'pending';
   const title = isOwner ? accountTitle(business.ownerProfile, user.displayName) : (user.displayName ?? 'Akun');
 
@@ -152,6 +158,10 @@ export const SettingsScreen = memo(function SettingsScreen({ user, business, syn
     return <NotesScreen bizId={business.id} open={notes.notes} error={notes.error} onBack={() => setPage(null)} />;
   }
 
+  if (page === 'loans' && isOwner) {
+    return <LoansScreen bizId={business.id} uid={user.uid} wallets={wallets} journals={loans.journals} error={loans.error} onBack={() => setPage(null)} />;
+  }
+
   if (page === 'history') {
     return (
       <HistoryScreen
@@ -202,6 +212,8 @@ export const SettingsScreen = memo(function SettingsScreen({ user, business, syn
                     right={<CountBadge count={notes.notes?.length ?? 0} />}
                     onPress={() => setPage('notes')}
                   />
+                  <Divider />
+                  <SettingsRow icon="people-outline" title="Piutang" value={lent ? formatRupiah(lent) : undefined} onPress={() => setPage('loans')} />
                   <Divider />
                 </>
               ) : null}

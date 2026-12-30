@@ -27,6 +27,8 @@ type Props = {
   /** Bon yang belum lunas pada akhir hari itu. */
   bons: Bon[];
   owed: number;
+  /** Uang usaha yang dipinjamkan (Lainnya → Piutang). Namanya tidak ditampilkan: kasir juga membuka Laporan. */
+  lent: number;
   onClose: () => void;
   onOpenDay: (day: string) => void;
   onOpenWallet: (id: string) => void;
@@ -48,7 +50,7 @@ const signed = (n: number) => (n > 0 ? `+${formatNumber(n)}` : formatNumber(n));
 const minus = (n: number) => (n ? `−${formatNumber(n)}` : '0');
 
 /** Rincian tiap kotak Laporan. Satu lembar berganti isi. */
-export function ReportDetailSheet({ detail, day, isToday, isOwner, recap: r, flow, sales, bons, owed, onClose, onOpenDay, onOpenWallet, onSettle }: Props) {
+export function ReportDetailSheet({ detail, day, isToday, isOwner, recap: r, flow, sales, bons, owed, lent, onClose, onOpenDay, onOpenWallet, onSettle }: Props) {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   const leave = (go: () => void) => () => {
@@ -88,7 +90,8 @@ export function ReportDetailSheet({ detail, day, isToday, isOwner, recap: r, flo
               ['Deposit server', formatNumber(sum((k) => k === 'server')), 'Hanya untuk jualan pulsa'],
               ['Barang', formatNumber(sum((k) => !isMoney(k) && k !== 'server')), 'Harga modal, jadi uang setelah laku'],
               ['Bon', formatNumber(owed), 'Uangmu yang masih di pelanggan'],
-              ['Total harta', formatNumber(totalAssets(r.wallets, owed)), undefined, true],
+              ...(lent ? [['Pinjaman', formatNumber(lent), 'Uang kios yang dipinjam orang'] as LineRow] : []),
+              ['Total harta', formatNumber(totalAssets(r.wallets, owed + lent)), undefined, true],
             ]}
           />
           {isOwner ? (
@@ -125,7 +128,8 @@ export function ReportDetailSheet({ detail, day, isToday, isOwner, recap: r, flo
       const gone = owed - people.reduce((a, p) => a + p.total, 0);
       const rows: LineRow[] = people.map((p) => [p.name, formatNumber(p.total), p.bons.map((b) => b.sale.note).filter(Boolean).join(' · ') || `${p.bons.length} bon`]);
       if (gone) rows.push(['Bon yang kemudian dibatalkan', formatNumber(gone)]);
-      return rows.length ? <Lines rows={[...rows, ['Total', formatNumber(owed), undefined, true]]} /> : <Text style={[type.caption, styles.empty]}>Tidak ada yang berutang.</Text>;
+      if (lent) rows.push(['Pinjaman', formatNumber(lent), 'Rinciannya di Lainnya, Piutang']);
+      return rows.length ? <Lines rows={[...rows, ['Total', formatNumber(owed + lent), undefined, true]]} /> : <Text style={[type.caption, styles.empty]}>Tidak ada yang berutang.</Text>;
     }
     const list = r.wallets.filter((w) => w.kind === d);
     if (!list.length) return <Text style={[type.caption, styles.empty]}>Belum ada dompet jenis ini.</Text>;
@@ -171,7 +175,7 @@ export function ReportDetailSheet({ detail, day, isToday, isOwner, recap: r, flo
   return (
     <SheetModal visible={detail !== null} onClose={onClose}>
       {detail ? (
-        <SheetPanel title={TITLE[detail]} subtitle={isToday ? `Hari ini, ${formatDay(day)}` : `Akhir hari ${formatDay(day)}`} onClose={onClose} footer={footer(detail)}>
+        <SheetPanel title={detail === 'debt' && lent ? 'Piutang' : TITLE[detail]} subtitle={isToday ? `Hari ini, ${formatDay(day)}` : `Akhir hari ${formatDay(day)}`} onClose={onClose} footer={footer(detail)}>
           {body(detail)}
         </SheetPanel>
       ) : null}
