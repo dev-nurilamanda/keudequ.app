@@ -1010,3 +1010,8 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 - Status dibaca dari jurnal batal/pulih (`closing.ts`), jadi data lama tidak perlu diubah. Jurnal batal baru menyimpan hari penjualannya (`meta.of`).
 - Batas: bila pembatalan lintas bulan dilakukan dengan versi sebelum #110, koreksinya muncul di Laporan Bulan tetapi tidak di Laporan Hari.
 - Batas: untung bon yang sudah ditahan saat pembagian laba lalu bonnya dibatalkan bulan berikutnya, tetap mengurangi untung bulan itu. Jatah bulan itu sedikit lebih kecil.
+
+## Sebelum kasir pertama: keputusan dan celah (31 Des)
+- Keputusan Nuril: kasir boleh membatalkan penjualan sendiri, asal riwayatnya tidak hilang. Jejaknya sudah ada: transaksi tetap tampil, jurnal batal menyimpan pencatat dan waktunya.
+- Usulan (belum disetujui): pemilik melihat daftar pembatalan oleh kasir saat tutup kios.
+- Celah rules: anggota mana pun bisa membaca semua jurnal (modal, prive, nama peminjam) dan mengubah `balance` dompet tanpa jurnal. Kasir belum bisa mencatat pelunasan bon.
