@@ -252,7 +252,7 @@ export const SettingsScreen = memo(function SettingsScreen({ user, business, syn
       </BottomEdge>
 
       <MoneyCountSheet visible={open === 'money'} onClose={() => setOpen(null)} />
-      <ExportSheet visible={open === 'export'} business={business} onClose={() => setOpen(null)} />
+      <ExportSheet visible={open === 'export'} business={business} isOwner={isOwner} onClose={() => setOpen(null)} />
       <TariffSheet visible={open === 'tariff'} business={business} onClose={() => setOpen(null)} />
       <ShareRuleSheet visible={open === 'share'} business={business} wallets={wallets} onClose={() => setOpen(null)} />
       <DiscountSheet visible={open === 'discount'} business={business} onClose={() => setOpen(null)} />

@@ -958,3 +958,11 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 
 ## Build #104: jumlah transaksi di Laporan > Bulan > Untung per hari (Nuril 29 Des)
 - Di bawah nama hari, supaya kelihatan harinya sepi atau ramai tapi untungnya tipis. Hitungannya sama dengan tab Penjualan (dijaga tes).
+
+## Build #105: ekspor pembukuan sebulan, Excel (Nuril 30 Des, contoh berkas disetujui)
+- Lainnya > Ekspor data > Pembukuan: pilih bulan → satu berkas .xlsx berisi Laba Rugi, Neraca, Neraca Saldo, Jurnal. Untuk diperlihatkan ke orang luar. Hanya pemilik (memuat modal & prive).
+- Excel, bukan CSV: butuh beberapa lembar + rumus. Penulis berkasnya buatan sendiri (`xlsx.ts`), tanpa pustaka tambahan.
+- Jurnalnya sama dengan Salin jurnal (`journalRows`, ringkas per hari), tapi nama pengutang tidak ikut. Tiga lembar lain = rumus dari lembar Jurnal.
+- Saldo awal = semua jurnal sebelum bulan itu; untung lama masuk Laba Ditahan (3102). Wajib online, karena salinan di HP bisa tidak lengkap.
+- Diberi peringatan sebelum dibagikan: harta minus, harta ≠ modal, saldo dompet ≠ jurnal.
+- Batas: transaksi yang dibatalkan di bulan BERBEDA masuk ke bulan pembatalannya (sama dengan Salin jurnal), sedangkan Laporan > Bulan mengurangi bulan asalnya. Penjualan tanpa jurnal (sebelum ada dompet) tidak ikut. Utang usaha belum dicatat di KeudeQu.

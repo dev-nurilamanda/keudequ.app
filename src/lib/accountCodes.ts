@@ -9,6 +9,8 @@ export const ACCOUNT_CODE = {
   /** Barang tanpa dompet Persediaan. */
   stock: 1600,
   equity: 3101,
+  /** Untung bulan-bulan lalu; hanya muncul di ekspor pembukuan. */
+  retained: 3102,
   drawing: 3201,
   sales: 4101,
   transfer: 4102,

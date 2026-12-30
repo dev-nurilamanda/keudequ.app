@@ -1,4 +1,4 @@
-import { dayKey } from './day';
+import { dayKey, monthRange } from './day';
 import {
   collection,
   deleteDoc,
@@ -66,6 +66,22 @@ function toWallet(id: string, d: Record<string, unknown>, pending: boolean): Wal
     order: Number(d.order ?? 0),
     code: typeof d.code === 'number' ? d.code : undefined,
     pending,
+  };
+}
+
+/** Bahan pembukuan sebulan: semua jurnal sejak awal sampai akhir bulan itu (dibaca sekali), dan dompetnya. */
+export async function loadBook(bizId: string, month: string) {
+  const biz = `businesses/${bizId}`;
+  const db = getFirestore();
+  const [js, ws] = await Promise.all([
+    getDocs(query(collection(db, `${biz}/journal`), where(documentId(), '<', journalId(monthRange(month).to, '')), orderBy(documentId()))),
+    getDocs(collection(db, `${biz}/wallets`)),
+  ]);
+  // Salinan di HP belum tentu memuat semua jurnal lama: bukunya bisa tampak seimbang padahal saldo awalnya salah.
+  if (js.metadata.fromCache || ws.metadata.fromCache) throw new Error('Pembukuan butuh internet, supaya semua jurnal lama ikut terhitung.');
+  return {
+    journals: js.docs.map((d) => toJournal(d.id, d.data(), d.metadata.hasPendingWrites)),
+    wallets: withCodes(ws.docs.map((d) => toWallet(d.id, d.data(), d.metadata.hasPendingWrites)).sort((a, b) => a.order - b.order)),
   };
 }
 
