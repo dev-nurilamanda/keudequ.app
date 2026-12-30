@@ -985,3 +985,8 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 - Sekarang yang ditahan hanya untung bonnya. Cicilan menutup modal dulu. Bon yang dijual rugi dan admin terpisah: tidak ada yang ditahan.
 - Given untung 96.000 termasuk bon 17.000 bermodal 15.000, When dibagi 30%, Then jatah pribadi 28.200 (dulu 23.700).
 - Tetap: untung bon yang ditahan saat bulan dibagi menjadi modal, tidak dibagi lagi walaupun bonnya lunas kemudian.
+
+## Aturan server: batal tidak bisa dobel (disetujui Nuril 31 Des)
+- Celah: dua HP membatalkan transaksi yang sama (mis. salah satunya offline) = dua jurnal pembalik, saldo berkurang dua kali.
+- Sekarang server menolak perubahan status yang tidak mengubah apa-apa; satu batch, jadi jurnal dan saldo ikut ditolak. Tanpa APK baru.
+- Belum diperiksa: pembatalan pengeluaran, pelunasan bon, dan piutang dari dua HP. Kerjakan sebelum kasir pertama.

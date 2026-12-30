@@ -116,6 +116,9 @@ service cloud.firestore {
         allow update: if isMember(bizId)
           && onlyChanges(['voided', 'voidedAt', 'voidedBy'])
           && request.resource.data.voided is bool
+          // Status harus benar-benar berubah: dua HP yang membatalkan transaksi sama = yang kedua ditolak
+          // seluruhnya (satu batch), jadi jurnal pembalik & saldo tidak dobel.
+          && request.resource.data.voided != resource.data.get('voided', false)
           && request.resource.data.voidedBy == request.auth.uid;
         // Hapus data percobaan: hanya pemilik (Lainnya → Semua tersimpan di server → Hapus data).
         allow delete: if isOwner(bizId);

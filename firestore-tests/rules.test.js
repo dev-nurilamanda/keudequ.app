@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   assertFails,
   assertSucceeds,
@@ -246,6 +246,35 @@ describe('Desain baru: akun pembayaran, utang, batal transaksi (ADR-008)', () =>
   it('bisa memulihkan transaksi yang batal', async () => {
     await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), `${BIZ}/sales/s1`), { voided: true }));
     await assertSucceeds(updateDoc(doc(db(CASHIER), `${BIZ}/sales/s1`), { voided: false, voidedAt: serverTimestamp(), voidedBy: CASHIER }));
+  });
+  it('dua HP membatalkan transaksi yang sama: yang kedua ditolak, saldo & jurnal tidak dobel', async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), `${BIZ}/wallets/cash`), { name: 'Laci tunai', kind: 'cash', payable: true, balance: 100000, opened: true, active: true, order: 0 }));
+    const flip = (uid, id, voided) => {
+      const f = db(uid);
+      const n = voided ? -5000 : 5000;
+      const b = writeBatch(f);
+      b.update(doc(f, `${BIZ}/sales/s1`), { voided, voidedAt: serverTimestamp(), voidedBy: uid });
+      b.set(doc(f, `${BIZ}/journal/${id}`), {
+        day: '2026-12-31', at: 1, kind: voided ? 'void' : 'unvoid', note: 'Kopi', ref: 's1', by: uid, createdAt: serverTimestamp(),
+        lines: [{ acc: 'w:cash', amt: n }, { acc: 'revenue', amt: -n }], wallets: ['cash'],
+      });
+      b.update(doc(f, `${BIZ}/wallets/cash`), { balance: increment(n) });
+      return b.commit();
+    };
+    const state = async () => [
+      (await getDoc(doc(db(OWNER), `${BIZ}/wallets/cash`))).data().balance,
+      (await getDocs(collection(db(OWNER), `${BIZ}/journal`))).size,
+    ];
+    await assertSucceeds(flip(OWNER, 'v1', true));
+    await assertFails(flip(OWNER, 'v1', true)); // kiriman yang sama terulang
+    await assertFails(flip(CASHIER, 'v2', true)); // HP kedua
+    expect(await state()).toEqual([95000, 1]);
+    // Pulih lalu batal lagi tetap boleh; pulih dua kali tidak.
+    await assertSucceeds(flip(OWNER, 'v3', false));
+    await assertFails(flip(CASHIER, 'v4', false));
+    await assertSucceeds(flip(CASHIER, 'v5', true));
+    expect(await state()).toEqual([95000, 3]);
   });
   it('TIDAK bisa membatalkan sambil mengubah isi transaksi', () =>
     assertFails(updateDoc(doc(db(OWNER), `${BIZ}/sales/s1`), { voided: true, voidedBy: OWNER, total: 0 })));
