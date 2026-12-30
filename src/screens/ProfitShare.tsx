@@ -24,7 +24,7 @@ type Props = {
   net: number;
   /** Ambil pribadi di bulan itu, di luar pembagian laba. */
   drawn: number;
-  /** Bon bulan itu yang belum dibayar; null = belum dimuat. */
+  /** Untung dari bon bulan itu yang belum dibayar; null = belum dimuat. */
   unpaid: number | null;
   rule: ShareRule;
   wallets: Wallet[] | null;
@@ -77,7 +77,7 @@ export function ProfitShareCard(p: Props) {
       {unpaid ? (
         <>
           <Line label="Untung bersih" value={net} />
-          <Line label={`Bon ${label} belum dibayar`} value={-unpaid} />
+          <Line label="Untung bon belum dibayar" value={-unpaid} />
           <Divider inset={0} />
           <Line label="Yang dibagi" value={plan.base} bold />
         </>

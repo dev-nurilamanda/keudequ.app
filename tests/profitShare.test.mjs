@@ -54,9 +54,20 @@ test('saldo: dua bagian dari dompet yang sama dihitung bersama', () => {
   assert.deepEqual(shareErrors({ personalDue: 0, reserve: 0 }), {});
 });
 
-test('bon: hanya sisa bon yang dibuat bulan itu', () => {
-  const bon = (y, m, d, remaining) => ({ sale: { clientCreatedAt: new Date(y, m - 1, d, 10).getTime() }, settled: 0, remaining });
+test('bon: hanya bon yang dibuat bulan itu', () => {
+  const bon = (y, m, d, profit) => ({ sale: { clientCreatedAt: new Date(y, m - 1, d, 10).getTime(), profit }, settled: 0, remaining: 50_000 });
   assert.equal(unpaidIn('2027-01', [bon(2026, 12, 31, 5_000), bon(2027, 1, 1, 7_000), bon(2027, 1, 31, 7_000), bon(2027, 2, 1, 9_000)]), 14_000);
+});
+
+test('bon: yang ditahan hanya untungnya, cicilan menutup modal dulu', () => {
+  const held = (profit, remaining, trx) => unpaidIn('2026-12', [{ sale: { clientCreatedAt: new Date(2026, 11, 30, 10).getTime(), profit, trx }, settled: 0, remaining }]);
+  assert.equal(held(2_000, 17_000), 2_000); // modal 15.000 tidak ikut
+  assert.equal(plan({ net: 96_000, unpaid: held(2_000, 17_000) }).personal, 28_200);
+  assert.equal(held(2_000, 5_000), 2_000); // sudah dicicil 12.000, modal belum tertutup
+  assert.equal(held(2_000, 1_500), 1_500);
+  assert.equal(held(-500, 10_000), 0); // dijual rugi
+  assert.equal(held(5_000, 105_000, { kind: 'transfer', nominal: 100_000 }), 5_000);
+  assert.equal(held(5_000, 100_000, { kind: 'transfer', nominal: 100_000, adminTo: 'cash' }), 0); // admin sudah diterima
 });
 
 test('sudah dibagi: terbaca dari jurnalnya, dan tidak memotong jatah bulan uangnya diambil', () => {

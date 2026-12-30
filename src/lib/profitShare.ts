@@ -36,12 +36,18 @@ export function readShare(v: unknown): ShareRule {
   };
 }
 
-/** Sisa bon yang dibuat bulan itu: untungnya belum berupa uang. */
+/**
+ * Untung satu bon yang belum berupa uang. Cicilan menutup modalnya dulu, untungnya diterima paling akhir.
+ * Admin terpisah sudah dibayar sendiri saat bon dibuat, jadi tidak ada untung yang ditahan.
+ */
+const heldProfit = ({ sale, remaining }: Bon) => (sale.trx?.adminTo ? 0 : Math.max(0, Math.min(remaining, sale.profit)));
+
+/** Untung dari bon bulan itu yang belum dibayar. Modalnya tidak ikut: tidak pernah dihitung sebagai untung (Nuril 30 Des). */
 export const unpaidIn = (month: string, bons: Bon[]) =>
-  bons.reduce((s, b) => (dayKey(new Date(b.sale.clientCreatedAt)).startsWith(month) ? s + b.remaining : s), 0);
+  bons.reduce((s, b) => (dayKey(new Date(b.sale.clientCreatedAt)).startsWith(month) ? s + heldProfit(b) : s), 0);
 
 export type SharePlan = {
-  /** Yang dibagi = untung bersih − bon belum dibayar, paling sedikit 0. */
+  /** Yang dibagi = untung bersih − untung dari bon belum dibayar, paling sedikit 0. */
   base: number;
   /** Tetap di usaha. Minus = yang diambil pribadi sudah memakan modal. */
   capital: number;

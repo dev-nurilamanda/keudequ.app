@@ -841,7 +841,7 @@ Draf: `docs/design/transfer-utang/draf.png` (nama & angka contoh).
 Draf: docs/design/pembagian-laba/draf.png.
 - Bawaan: Tanam modal 50%, Ambil pribadi 30%, Dana cadangan 20%. Bisa diubah di Lainnya > Pembagian laba (pemilik), jumlah wajib 100%.
 - Laporan > Bulan, kartu "Pembagian laba". Bulan berjalan: perkiraan saja. Bulan selesai: tombol "Bagi laba", periksa, lalu catat sekali.
-- Yang dibagi = untung bersih - bon bulan itu yang belum dibayar. Rugi atau nol: tidak ada tombol bagi.
+- Yang dibagi = untung bersih - untung dari bon bulan itu yang belum dibayar (diubah di #108, dulu seluruh bon). Rugi atau nol: tidak ada tombol bagi.
 - Satu bulan hanya bisa dibagi sekali (juga saat offline atau diketuk dua kali).
 - Ambil pribadi di tengah bulan memotong jatah bulan itu.
 - Jurnal: Ambil pribadi (prive) dan Pindah saldo ke dompet cadangan. Tanam modal tanpa jurnal (laba ditahan), jangan dicatat sebagai Tambah modal.
@@ -979,3 +979,9 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 ## Build #107: baris Piutang seragam (Nuril 30 Des)
 - Total piutang tidak lagi tampil di menu Lainnya. Totalnya dilihat di dalam halaman Piutang dan di Laporan.
 - Simpan slip transfer: DIBATALKAN Nuril 30 Des. Slip aslinya ada di riwayat aplikasi pengirim, dan menyimpan salinannya permanen menambah beban perawatan (jatah Firestore 1 GB).
+
+## Build #108: pembagian laba hanya menahan untung bon (disetujui Nuril 30 Des)
+- Dulu seluruh sisa bon dikurangkan dari untung, padahal modalnya tidak pernah masuk untung. Jatah jadi terlalu kecil, paling parah di bon transfer.
+- Sekarang yang ditahan hanya untung bonnya. Cicilan menutup modal dulu. Bon yang dijual rugi dan admin terpisah: tidak ada yang ditahan.
+- Given untung 96.000 termasuk bon 17.000 bermodal 15.000, When dibagi 30%, Then jatah pribadi 28.200 (dulu 23.700).
+- Tetap: untung bon yang ditahan saat bulan dibagi menjadi modal, tidak dibagi lagi walaupun bonnya lunas kemudian.
