@@ -518,12 +518,13 @@ export function useExpenseJournal(bizId: string, enabled: boolean) {
 
 /**
  * Semua jurnal sejak `fromMs` (ID jurnal = waktu → rentang documentId, indeks bawaan).
- * `toMs` = batas akhir (Riwayat: satu hari saja).
+ * `toMs` = batas akhir (Riwayat: satu hari saja). `fromMs` null = tidak mendengarkan.
  * Untuk rekap Laporan: pengeluaran hari itu + mutasi sesudah tutup buku (saldo akhir hari).
  */
-export function useJournalSince(bizId: string, fromMs: number, toMs?: number) {
+export function useJournalSince(bizId: string, fromMs: number | null, toMs?: number) {
   const [got, setGot] = useState<{ fromMs: number; journals: Journal[] | null; error: string | null } | null>(null);
   useEffect(() => {
+    if (fromMs === null) return;
     return onSnapshot(
       query(
         collection(getFirestore(), `businesses/${bizId}/journal`),

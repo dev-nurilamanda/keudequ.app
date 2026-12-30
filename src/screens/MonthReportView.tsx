@@ -62,6 +62,11 @@ export function MonthReportView({ bizId, uid, month, isOwner, ended, bons, walle
           <Stat label="HPP" value={r.cost} />
           <Stat label="Pengeluaran" value={r.expense} />
         </View>
+        {r.lateNet ? (
+          <Text style={[font(500, 12.5, colors.heroMuted), styles.diff]}>
+            Termasuk batal penjualan bulan lain {r.lateNet > 0 ? '+' : '−'}{formatNumber(Math.abs(r.lateNet))}
+          </Text>
+        ) : null}
         {r.drawerDiff ? (
           <Text style={[font(500, 12.5, colors.heroMuted), styles.diff]}>
             Termasuk selisih laci {r.drawerDiff > 0 ? '+' : '−'}{formatNumber(Math.abs(r.drawerDiff))}

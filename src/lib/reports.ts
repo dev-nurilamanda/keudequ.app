@@ -16,6 +16,10 @@ export function formatShortDay(day: string) {
   return SHORT_FMT.format(new Date(y, m - 1, d));
 }
 
+const MONTH_FMT = new Intl.DateTimeFormat('id-ID', { month: 'long' });
+/** "2026-12-17" → "Desember" */
+export const monthOf = (day: string) => MONTH_FMT.format(new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, 1));
+
 const TIME_FMT = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit' });
 export const formatTime = (ms: number) => TIME_FMT.format(new Date(ms));
 

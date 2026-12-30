@@ -7,6 +7,8 @@ import { TabBar } from '../components/TabBar';
 import type { Business } from '../lib/business';
 import { cartCount, cartReducer } from '../lib/cart';
 import type { PaymentAccount, Sale } from '../lib/ledger';
+import { asBooked, closedBefore } from '../lib/closing';
+import { monthRange } from '../lib/day';
 import { openBons, paidBonIds, settlementsOn } from '../lib/bon';
 import { useNotes } from '../lib/noteStore';
 import { useBonReminder, useNoteReminder } from '../lib/reminder';
@@ -14,7 +16,7 @@ import { useProducts } from '../lib/products';
 import { dayKey, useDaySales, useDebtSales } from '../lib/sales';
 import { useEvent } from '../lib/useEvent';
 import { useSyncStatus } from '../lib/sync';
-import { createDefaultWallets, renameWallets, saveCodes, useExpenseJournal, useSettlements, useWallets } from '../lib/walletStore';
+import { createDefaultWallets, renameWallets, saveCodes, useExpenseJournal, useJournalSince, useSettlements, useWallets } from '../lib/walletStore';
 import { isSource, walletRenames, type Wallet } from '../lib/wallets';
 import { ExpensePage } from '../screens/ExpenseScreens';
 import { PickProductScreen } from '../screens/PickProductScreen';
@@ -94,7 +96,17 @@ export function MainTabs({ user, business, onReady }: { user: User; business: Bu
     if (loaded) onReady?.();
   }, [loaded, onReady]);
   const pastData = useDaySales(business.id, viewingToday ? null : day);
-  const shown = viewingToday ? todayData : pastData;
+  // Bulan yang sudah lewat dihitung menurut status saat bulannya ditutup. Jurnalnya hanya dimuat bila ada yang pernah dibatalkan.
+  const closed = closedBefore(day, today);
+  const month = day.slice(0, 7);
+  const toggled = closed && !!pastData.sales?.some((s) => s.toggledOn);
+  const monthJournals = useJournalSince(business.id, toggled ? monthRange(month).from : null, monthRange(month).to);
+  const pastSales = pastData.sales;
+  const bookedPast = useMemo(
+    () => (toggled && pastSales ? monthJournals.journals && asBooked(month, pastSales, monthJournals.journals) : pastSales),
+    [toggled, pastSales, monthJournals.journals, month],
+  );
+  const shown = viewingToday ? todayData : { sales: bookedPast ? pastSales : null, error: pastData.error ?? (toggled ? monthJournals.error : null) };
   // Bon & pelunasan: daftar Penjualan (kartu pelunasan) dan lembar Pelunasan.
   const debts = useDebtSales(business.id);
   const settlements = useSettlements(business.id);
@@ -195,6 +207,7 @@ export function MainTabs({ user, business, onReady }: { user: User; business: Bu
         today={today}
         onChangeDay={setDay}
         sales={shown.sales}
+        booked={viewingToday ? todayData.sales : bookedPast}
         settled={settled}
         paidBons={paidBons}
         walletName={walletName}

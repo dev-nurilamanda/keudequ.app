@@ -21,6 +21,8 @@ type Props = {
   today: string;
   onChangeDay: (day: string) => void;
   sales: Sale[] | null;
+  /** Status batal menurut bukunya (closing.ts): dihitung untuk kepala, sama dengan Laporan. */
+  booked: Sale[] | null;
   /** Pelunasan hari itu: tampil di daftar, tidak dihitung sebagai penjualan. */
   settled: Settlement[];
   /** Bon yang sudah lunas: kartunya tidak kuning lagi. */
@@ -46,15 +48,15 @@ const STICKY = [1];
  * Judul dan tombol diam; untungnya ikut naik, lalu baris "Transaksi" menempel di bawah judul.
  * ‹ › di kepala membuka hari lain (riwayat); penjualan baru selalu tercatat hari ini.
  */
-export const SalesScreen = memo(function SalesScreen({ day, today, onChangeDay, sales, settled, paidBons, walletName, error, sync, cartCount, toast, onStart, onSettle, onOpenSale }: Props) {
+export const SalesScreen = memo(function SalesScreen({ day, today, onChangeDay, sales, booked, settled, paidBons, walletName, error, sync, cartCount, toast, onStart, onSettle, onOpenSale }: Props) {
   const { sum, rows } = useMemo(() => {
     const list = error ? [] : (sales ?? []);
     const all: Row[] = [
       ...list.map((sale) => ({ id: sale.id, at: sale.clientCreatedAt, sale })),
       ...(error || !sales ? [] : settled).map((pay) => ({ id: pay.id, at: pay.at, pay })),
     ];
-    return { sum: summarize(list), rows: all.sort((a, b) => b.at - a.at) };
-  }, [sales, settled, error]);
+    return { sum: summarize(error ? [] : (booked ?? [])), rows: all.sort((a, b) => b.at - a.at) };
+  }, [sales, booked, settled, error]);
   const isToday = day === today;
   const dayLabel = formatDay(day);
   const [scrolled, setScrolled] = useState(false);

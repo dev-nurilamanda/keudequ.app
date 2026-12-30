@@ -10,6 +10,7 @@ import { PillButton } from '../components/PillButton';
 import { Screen } from '../components/Screen';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { SyncBadge } from '../components/SyncBadge';
+import { asBooked } from '../lib/closing';
 import { openBons, receivableAt } from '../lib/bon';
 import { dayKey, dayRange } from '../lib/day';
 import { formatNumber, formatRupiah } from '../lib/format';
@@ -91,7 +92,8 @@ export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, shareR
   const error = (isToday ? null : other.error) ?? journalError;
 
   const ready = sales !== null && journals !== null && wallets !== null;
-  const recap = ready ? buildRecap(day, sales, journals, balancesAt(wallets, journals, to)) : null;
+  const booked = ready ? asBooked(day.slice(0, 7), sales, journals) : [];
+  const recap = ready ? buildRecap(day, booked, journals, balancesAt(wallets, journals, to)) : null;
   const bons = debts.sales && settlements.journals ? openBons(debts.sales, settlements.journals) : null;
   // Bon + uang yang dipinjamkan: enam kotak tetap berjumlah total harta.
   const lent = loans.journals ? lentAt(loans.journals, to) : null;
@@ -287,7 +289,7 @@ export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, shareR
           isOwner={isOwner}
           recap={recap}
           flow={drawerFlow(journals ?? [], day, recap.drawerBalance)}
-          sales={summarize(sales ?? [])}
+          sales={summarize(booked)}
           bons={bonsThen}
           owed={(owed ?? 0) - (lent ?? 0)}
           lent={lent ?? 0}

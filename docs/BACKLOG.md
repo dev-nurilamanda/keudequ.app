@@ -965,7 +965,7 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 - Jurnalnya sama dengan Salin jurnal (`journalRows`, ringkas per hari), tapi nama pengutang tidak ikut. Tiga lembar lain = rumus dari lembar Jurnal.
 - Saldo awal = semua jurnal sebelum bulan itu; untung lama masuk Laba Ditahan (3102). Wajib online, karena salinan di HP bisa tidak lengkap.
 - Diberi peringatan sebelum dibagikan: harta minus, harta ≠ modal, saldo dompet ≠ jurnal.
-- Batas: transaksi yang dibatalkan di bulan BERBEDA masuk ke bulan pembatalannya (sama dengan Salin jurnal), sedangkan Laporan > Bulan mengurangi bulan asalnya. Penjualan tanpa jurnal (sebelum ada dompet) tidak ikut. Utang usaha belum dicatat di KeudeQu.
+- (Sudah diperbaiki di #110) Batas: transaksi yang dibatalkan di bulan BERBEDA masuk ke bulan pembatalannya (sama dengan Salin jurnal), sedangkan Laporan > Bulan mengurangi bulan asalnya. Penjualan tanpa jurnal (sebelum ada dompet) tidak ikut. Utang usaha belum dicatat di KeudeQu.
 
 ## Build #106: Piutang, uang kios yang dipinjam orang (Nuril 30 Des, docs/design/piutang/draf-pinjaman.png)
 - Lainnya > Piutang (hanya pemilik): Siapa, Jumlah, Uang dari, Janji kembali, Untuk apa. Semua wajib. Dibayar lewat Bayar / cicil. Bon pelanggan tetap di Penjualan > Pelunasan.
@@ -1001,3 +1001,10 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 - Pelunasan yang ditolak padahal uangnya diterima: aplikasi memberi tahu dengan jelas ("bon ini sudah lunas, cek laci"), manusia yang memutuskan. Kelebihan bayar dikembalikan ke pelanggan (Nuril 31 Des); yang belum sempat dikembalikan dicatat di Pengingat.
 - Rules masih mengizinkan pemilik menghapus satu jurnal, walaupun aplikasi hanya punya hapus massal.
 - Sesudahnya uji di dua Android sungguhan. Untuk tab: periksa tampilan layar lebar; APK hanya arm64.
+
+## Build #110: tutup buku, bulan lama tidak berubah (disetujui Nuril 31 Des)
+- Batal di bulan yang sama: penjualannya tidak dihitung, seperti biasa. Batal atau pulih di bulan berikutnya: bulan penjualan tetap, koreksinya masuk hari pembatalan. Laporan, tab Penjualan, dan Excel sekarang sama.
+- Given untung Desember 100.000, When penjualan Desember beruntung 2.000 dibatalkan 5 Januari, Then Desember tetap 100.000 dan Januari -2.000 dengan keterangan "Termasuk batal penjualan bulan lain".
+- Status dibaca dari jurnal batal/pulih (`closing.ts`), jadi data lama tidak perlu diubah. Jurnal batal baru menyimpan hari penjualannya (`meta.of`).
+- Batas: bila pembatalan lintas bulan dilakukan dengan versi sebelum #110, koreksinya muncul di Laporan Bulan tetapi tidak di Laporan Hari.
+- Batas: untung bon yang sudah ditahan saat pembagian laba lalu bonnya dibatalkan bulan berikutnya, tetap mengurangi untung bulan itu. Jatah bulan itu sedikit lebih kecil.

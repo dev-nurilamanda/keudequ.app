@@ -5,7 +5,9 @@ import { BonTrail } from '../components/BonTrail';
 import { PillButton } from '../components/PillButton';
 import { formatRupiah } from '../lib/format';
 import { owedOf, paymentLabel, saleCost, saleTitle, type Sale } from '../lib/ledger';
-import { formatWhen } from '../lib/reports';
+import { formatShortDay, formatWhen, monthOf } from '../lib/reports';
+import { closedBefore } from '../lib/closing';
+import { dayKey } from '../lib/day';
 import { settledFor } from '../lib/bon';
 import { setSaleVoided } from '../lib/sales';
 import { unsettleBon, useSettlements } from '../lib/walletStore';
@@ -113,7 +115,9 @@ export function SaleDetailPanel({ bizId, uid, sale, productExists, onClose, onDo
     }
     Alert.alert(
       'Batalkan transaksi ini?',
-      t ? 'Saldo dompet dan hitungan hari itu dikembalikan. Bisa dipulihkan lagi.' : 'Stok dan hitungan hari itu dikembalikan. Bisa dipulihkan lagi.',
+      closedBefore(sale.day, dayKey())
+        ? `Laporan ${monthOf(sale.day)} tidak berubah. Koreksinya masuk hari ini. Bisa dipulihkan lagi.`
+        : t ? 'Saldo dompet dan hitungan hari itu dikembalikan. Bisa dipulihkan lagi.' : 'Stok dan hitungan hari itu dikembalikan. Bisa dipulihkan lagi.',
       [
       { text: 'Jangan', style: 'cancel' },
       { text: 'Batalkan', style: 'destructive', onPress: run },
@@ -171,7 +175,7 @@ export function SaleDetailPanel({ bizId, uid, sale, productExists, onClose, onDo
 
       {debt && settlements ? <BonTrail sale={sale} journals={settlements} /> : null}
 
-      {sale.voided ? <Text style={[font(500, 12.5, colors.muted), styles.note]}>Dibatalkan, tidak dihitung.</Text> : null}
+      {sale.voided ? <Text style={[font(500, 12.5, colors.muted), styles.note]}>{sale.toggledOn && closedBefore(sale.day, sale.toggledOn) ? `Dibatalkan ${formatShortDay(sale.toggledOn)}. Laporan ${monthOf(sale.day)} tetap, koreksinya masuk ${monthOf(sale.toggledOn)}.` : 'Dibatalkan, tidak dihitung.'}</Text> : null}
     </SheetPanel>
   );
 }

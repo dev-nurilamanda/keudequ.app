@@ -1,3 +1,4 @@
+import { asBooked } from './closing.ts';
 import { dayKey } from './day.ts';
 import { EXPENSE_TYPES, FEE_TYPE, OTHER_TYPE } from './expenses.ts';
 import { saleCost, type Sale } from './ledger.ts';
@@ -14,6 +15,8 @@ export type MonthReport = {
   expense: number;
   drawerDiff: number;
   netProfit: number;
+  /** Batal/pulih penjualan bulan lain, sudah termasuk di `netProfit`. */
+  lateNet: number;
   /** Ambil pribadi. Tidak mengurangi untung, tetapi dibandingkan dengannya. */
   drawn: number;
   /** Diambil bulan ini dari pembagian laba bulan lain; tidak termasuk `drawn`. */
@@ -26,7 +29,7 @@ export type MonthReport = {
   days: { day: string; net: number; count: number }[];
 };
 
-type MonthSale = Pick<Sale, 'items' | 'total' | 'paymentMethod' | 'voided' | 'trx' | 'clientCreatedAt'>;
+type MonthSale = Pick<Sale, 'id' | 'journal' | 'items' | 'total' | 'paymentMethod' | 'voided' | 'trx' | 'clientCreatedAt'>;
 
 const BANK_FEE = { id: 'bank', name: 'Biaya bank transfer' };
 const BUILTIN = [...EXPENSE_TYPES, OTHER_TYPE, FEE_TYPE];
@@ -42,13 +45,21 @@ export function monthReport(month: string, sales: MonthSale[], journals: Journal
     if (!d) byDay.set(day, (d = { sales: [], journals: [] }));
     return d;
   };
-  for (const s of sales) {
+  const ids = new Set<string>();
+  for (const s of asBooked(month, sales, journals)) {
     const day = dayKey(new Date(s.clientCreatedAt));
-    if (!s.voided && day.startsWith(month)) at(day).sales.push(s);
+    if (!day.startsWith(month)) continue;
+    ids.add(s.id);
+    if (!s.voided) at(day).sales.push(s);
   }
-  for (const j of journals) if (j.day.startsWith(month)) at(j.day).journals.push(j);
+  for (const j of journals) {
+    if (!j.day.startsWith(month)) continue;
+    // Pembatalan dari versi lama tidak menulis `of`: penjualannya tidak ada di bulan ini = penjualan bulan lain.
+    const other = (j.kind === 'void' || j.kind === 'unvoid') && !j.meta?.of && j.ref && !ids.has(j.ref);
+    at(j.day).journals.push(other ? { ...j, meta: { ...j.meta, of: '?' } } : j);
+  }
 
-  const r: MonthReport = { revenue: 0, cost: 0, expense: 0, drawerDiff: 0, netProfit: 0, drawn: 0, drawnShare: 0, sources: [], expenses: [], days: [] };
+  const r: MonthReport = { revenue: 0, cost: 0, expense: 0, drawerDiff: 0, netProfit: 0, lateNet: 0, drawn: 0, drawnShare: 0, sources: [], expenses: [], days: [] };
   const src: Record<'product' | 'transfer' | 'withdraw', number> = { product: 0, transfer: 0, withdraw: 0 };
   const exp = new Map<string, Part>();
   const spend = (id: string, name: string, amount: number) => {
@@ -64,9 +75,11 @@ export function monthReport(month: string, sales: MonthSale[], journals: Journal
     r.expense += c.expense;
     r.drawerDiff += c.drawerDiff;
     r.netProfit += c.netProfit;
+    r.lateNet += c.lateNet;
     r.drawn += c.drawn;
-    if (c.count || c.expense || c.drawerDiff) r.days.push({ day, net: c.netProfit, count: c.count });
+    if (c.count || c.expense || c.drawerDiff || c.late.length) r.days.push({ day, net: c.netProfit, count: c.count });
     for (const s of d.sales) src[s.trx?.kind ?? 'product'] += s.trx ? s.total : s.total - saleCost(s);
+    for (const l of c.late) src[l.kind] += l.kind === 'product' ? l.revenue - l.cost : l.revenue;
     if (c.bankFee) spend(BANK_FEE.id, BANK_FEE.name, c.bankFee);
     for (const j of d.journals) {
       const shared = sharedDrawn(j);

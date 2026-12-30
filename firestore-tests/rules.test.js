@@ -256,7 +256,7 @@ describe('Desain baru: akun pembayaran, utang, batal transaksi (ADR-008)', () =>
       const b = writeBatch(f);
       b.update(doc(f, `${BIZ}/sales/s1`), { voided, voidedAt: serverTimestamp(), voidedBy: uid });
       b.set(doc(f, `${BIZ}/journal/${id}`), {
-        day: '2026-12-31', at: 1, kind: voided ? 'void' : 'unvoid', note: 'Kopi', ref: 's1', by: uid, createdAt: serverTimestamp(),
+        day: '2026-12-31', at: 1, kind: voided ? 'void' : 'unvoid', note: 'Kopi', ref: 's1', by: uid, createdAt: serverTimestamp(), meta: { of: '2026-12-17' },
         lines: [{ acc: 'w:cash', amt: n }, { acc: 'revenue', amt: -n }], wallets: ['cash'],
       });
       b.update(doc(f, `${BIZ}/wallets/cash`), { balance: increment(n) });

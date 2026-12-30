@@ -281,6 +281,7 @@ export async function lastPairFee(bizId: string, pair: string): Promise<number |
 /**
  * Batalkan / pulihkan transaksi (ADR-008). Semua efeknya dibalik dalam satu batch:
  * stok kembali, jumlah terjual & ringkasan harian dikurangi. Data penjualan tetap ada.
+ * `of` = hari penjualannya: pembatalan di bulan lain dikoreksi di bulan pembatalan (closing.ts).
  */
 export function setSaleVoided(
   businessId: string,
@@ -319,7 +320,7 @@ export function setSaleVoided(
       note: saleTitle(sale.items),
       lines: voided ? reverseLines(sale.journal) : sale.journal,
       ref: sale.id,
-      ...(sale.trx ? { meta: { trx: sale.trx.kind } } : {}),
+      meta: { of: sale.day, ...(sale.trx ? { trx: sale.trx.kind } : {}) },
     });
   }
   return batch.commit();
@@ -348,6 +349,8 @@ export function toSale(id: string, d: Record<string, unknown>, pending: boolean)
     day: (d.day as string) ?? dayKey(new Date(created)),
     negativeStock: (d.negativeStock as string[]) ?? [],
     voided: d.voided === true,
+    // Belum dijawab server = waktunya masih kosong: baru saja ditekan.
+    ...('voidedAt' in d ? { toggledOn: dayKey((d.voidedAt as { toDate?: () => Date } | null)?.toDate?.() ?? new Date()) } : {}),
     journal: Array.isArray(d.journal) ? (d.journal as Sale['journal']) : undefined,
     trx: d.trx && typeof d.trx === 'object' ? { ...(d.trx as SaleTrx), walletName: official((d.trx as SaleTrx).walletName) ?? '' } : undefined,
     pending,

@@ -56,7 +56,7 @@ export type Journal = {
   lines: Line[];
   wallets: string[];
   /** Nama dompet asal/tujuan saat pindah saldo (nama boleh diganti kemudian, jurnal tidak). */
-  meta?: { from?: string; to?: string; trx?: 'transfer' | 'withdraw'; cat?: string; act?: MoveAct; counted?: number; feeBy?: string; /** Piutang lain: siapa, dan janji kembali "yyyy-mm-dd". */ who?: string; due?: string; /** Pembagian laba bulan "yyyy-mm" ini. */ share?: string; /** Bagian yang tetap jadi modal saat dibagi. */ kept?: number };
+  meta?: { from?: string; to?: string; trx?: 'transfer' | 'withdraw'; cat?: string; act?: MoveAct; counted?: number; feeBy?: string; /** Piutang lain: siapa, dan janji kembali "yyyy-mm-dd". */ who?: string; due?: string; /** Pembagian laba bulan "yyyy-mm" ini. */ share?: string; /** Bagian yang tetap jadi modal saat dibagi. */ kept?: number; /** Batal/pulih: hari penjualannya, supaya koreksi bulan lain dikenali (closing.ts). */ of?: string };
   /** UID pencatat. */
   by?: string;
   pending?: boolean;

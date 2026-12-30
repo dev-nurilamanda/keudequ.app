@@ -1,3 +1,4 @@
+import { lateOn, type Late } from './closing.ts';
 import { owedOf, saleCost, type Sale } from './ledger.ts';
 import type { Journal, Wallet, WalletKind } from './wallets.ts';
 import { CASH_WALLET, walletDeltas } from './wallets.ts';
@@ -125,6 +126,9 @@ export type Recap = {
   drawerBalance: number;
   drawerDiff: number;
   netProfit: number;
+  /** Batal/pulih penjualan bulan lain hari itu; sudah termasuk di pendapatan, HPP, dan biaya bank. */
+  late: Late[];
+  lateNet: number;
   /** Uang pribadi pemilik yang masuk hari itu (saldo awal + tambah modal). Tidak mengubah untung. */
   capital: number;
   /** Ambil pribadi (prive) hari itu. Tidak mengubah untung. */
@@ -149,12 +153,15 @@ export function buildRecap(day: string, sales: RecapSale[], journals: Journal[],
   const sum = <T,>(list: T[], f: (x: T) => number) => list.reduce((a, x) => a + f(x), 0);
 
   const saleDebt = sum(ok, (s) => (s.paymentMethod === 'debt' ? owedOf(s) : 0));
-  const productRevenue = sum(products, (s) => s.total);
-  const serviceRevenue = sum(services, (s) => s.total);
+  const late = lateOn(journals, day);
+  const lateProducts = late.filter((l) => l.kind === 'product');
+  const lateServices = late.filter((l) => l.kind !== 'product');
+  const productRevenue = sum(products, (s) => s.total) + sum(lateProducts, (l) => l.revenue);
+  const serviceRevenue = sum(services, (s) => s.total) + sum(lateServices, (l) => l.revenue);
 
-  const cost = sum(products, saleCost);
+  const cost = sum(products, saleCost) + sum(lateProducts, (l) => l.cost);
 
-  const bankFee = sum(services, (s) => s.trx?.fee ?? 0);
+  const bankFee = sum(services, (s) => s.trx?.fee ?? 0) + sum(lateServices, (l) => l.cost);
   const expense = expenseOn(journals, day) + bankFee;
 
   const count = cashCountOn(journals, day);
@@ -183,6 +190,8 @@ export function buildRecap(day: string, sales: RecapSale[], journals: Journal[],
     drawerBalance,
     drawerDiff,
     netProfit: productRevenue + serviceRevenue - cost - expense + drawerDiff,
+    late,
+    lateNet: sum(late, (l) => l.revenue - l.cost),
     ...ownerOn(journals, day),
     wallets,
     totalMoney: bal((w) => isMoney(w.kind)),

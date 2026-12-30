@@ -4,7 +4,8 @@ import { Pressable } from './Pressable';
 import type { Settlement } from '../lib/bon';
 import { formatNumber } from '../lib/format';
 import { paymentLabel, saleCost, saleTitle, type Sale } from '../lib/ledger';
-import { formatTime } from '../lib/reports';
+import { closedBefore } from '../lib/closing';
+import { formatShortDay, formatTime } from '../lib/reports';
 import { CASH_WALLET } from '../lib/wallets';
 import { colors, font } from '../theme';
 
@@ -31,7 +32,7 @@ export const SaleCard = memo(function SaleCard({ sale, paid, onOpen }: { sale: S
   const profitColor = off ? colors.faint : loss ? colors.loss : colors.profit;
   // Transfer / Tarik tunai: dompet yang dipakai, dan kolom Biaya bank / Admin (bukan Modal / Jual).
   const trx = sale.trx;
-  const method = off ? 'Dibatalkan' : bon ? 'Lunas' : trx ? trx.walletName : paymentLabel({ ...sale, debtor: undefined });
+  const method = off ? (sale.toggledOn && closedBefore(sale.day, sale.toggledOn) ? `Batal ${formatShortDay(sale.toggledOn)}` : 'Dibatalkan') : bon ? 'Lunas' : trx ? trx.walletName : paymentLabel({ ...sale, debtor: undefined });
 
   return (
     <View style={styles.item}>
