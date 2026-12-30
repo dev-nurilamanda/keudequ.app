@@ -1,0 +1,31 @@
+import { readFileSync, appendFileSync } from 'node:fs';
+import { it, beforeAll, afterAll } from 'vitest';
+import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
+import { doc, collection, getDoc, getDocs, increment, serverTimestamp, setDoc, writeBatch, disableNetwork, enableNetwork } from 'firebase/firestore';
+const B='businesses/k', log=(...a)=>appendFileSync('hasil.txt',JSON.stringify(a)+'\n'); let env,h1,h2;
+beforeAll(async()=>{env=await initializeTestEnvironment({projectId:'demo-proto',firestore:{rules:readFileSync('../proto.rules','utf8')}});h1=env.authenticatedContext('o').firestore();h2=env.authenticatedContext('o').firestore();});
+afterAll(()=>env.cleanup());
+const seed=async(n=1)=>{await env.clearFirestore();await env.withSecurityRulesDisabled(async c=>{const f=c.firestore();
+ await setDoc(doc(f,B),{name:'K',ownerUid:'o',members:{o:'owner'}});
+ for(let i=0;i<n;i++)await setDoc(doc(f,`${B}/sales/s${i}`),{items:[{}],total:500,cashierUid:'o',paymentMethod:'debt',debtor:'X'});
+ await setDoc(doc(f,`${B}/wallets/cash`),{name:'Laci tunai',kind:'cash',payable:true,balance:1000,opened:true,active:true,order:0});});};
+let n=0;
+const add=(f,b,s,amt,o={})=>{const id='j'+(++n);
+ if(!o.noSale)b.update(doc(f,`${B}/sales/${s}`),{settled:increment(o.claim??amt),settledRef:id});
+ if(!o.noJournal){b.set(doc(f,`${B}/journal/${id}`),{day:'2026-12-31',at:1,kind:'move',note:'x',lines:[{acc:'w:cash',amt},{acc:'receivable',amt:-amt}],wallets:['cash'],by:'o',createdAt:serverTimestamp(),ref:s,meta:{act:amt>0?'settle':'unsettle'}});
+ b.update(doc(f,`${B}/wallets/cash`),{balance:increment(amt)});}};
+const go=b=>b.commit().then(()=>'ok',e=>'TOLAK');
+const pay=(f,amt,o)=>{const b=writeBatch(f);add(f,b,'s0',amt,o);return go(b)};
+const flip=(f,v)=>{const b=writeBatch(f);b.update(doc(f,`${B}/sales/s0`),{voided:v,voidedAt:serverTimestamp(),voidedBy:'o'});b.set(doc(f,`${B}/journal/v${++n}`),{day:'2026-12-31',at:1,kind:v?'void':'unvoid',note:'x',lines:[{acc:'receivable',amt:v?-500:500},{acc:'revenue',amt:v?500:-500}],wallets:[],by:'o',createdAt:serverTimestamp(),ref:'s0'});return go(b)};
+const st=async()=>{let r;await env.withSecurityRulesDisabled(async c=>{const f=c.firestore();let h=0;(await getDocs(collection(f,`${B}/journal`))).forEach(d=>{if(d.data().meta)h+=d.data().lines[0].amt});const s=(await getDoc(doc(f,`${B}/sales/s0`))).data();r={ringkasan:s.settled??0,histori:h,batal:s.voided??false,laci:(await getDoc(doc(f,`${B}/wallets/cash`))).data().balance}});return r};
+const both=async(a,b)=>{await disableNetwork(h1);await disableNetwork(h2);const p=a(h1),q=b(h2);await enableNetwork(h1);const x=await p;await enableNetwork(h2);return [x,await q,await st()]};
+it('uji',async()=>{
+ await seed();log('1a offline 200+200',...await both(f=>pay(f,200),f=>pay(f,200)));
+ await seed();log('1b offline 500+500',...await both(f=>pay(f,500),f=>pay(f,500)));
+ await seed();log('2a batal dulu, lunas belakangan',...await both(f=>flip(f,true),f=>pay(f,200)));
+ await seed();log('2b lunas dulu, batal belakangan',...await both(f=>pay(f,200),f=>flip(f,true)));
+ await seed();log('siap3',await pay(h1,300));log('3 batal pelunasan x2',...await both(f=>pay(f,-300),f=>pay(f,-300)));
+ log('sesudahnya bon boleh batal, pulih',await flip(h1,true),await flip(h1,false),await st());
+ await seed();log('4 curang: ringkasan tanpa jurnal',await pay(h1,200,{noJournal:true}),'jurnal tanpa ringkasan',await pay(h1,200,{noSale:true}),'angka beda',await pay(h1,200,{claim:300}),await st());
+ for(const k of [1,2,3,5,8,10,15,20,30]){await seed(k);const b=writeBatch(h1);for(let i=0;i<k;i++)add(h1,b,'s'+i,100);log('5 lunasi sekaligus',k,'bon',await go(b));}
+},50000);

@@ -1,0 +1,43 @@
+--- firestore.rules
++++ purwarupa.rules
+@@ -114,12 +114,22 @@
+         // ADR-008: isi transaksi tidak boleh diubah. Salah catat = tandai BATAL (dan boleh dipulihkan);
+         // transaksi yang batal tetap terlihat sebagai jejak. Menghapus hanya untuk data percobaan, oleh pemilik.
+         allow update: if isMember(bizId)
+-          && onlyChanges(['voided', 'voidedAt', 'voidedBy'])
++          && (paidChange() || (onlyChanges(['voided', 'voidedAt', 'voidedBy'])
++          && resource.data.get('settled', 0) == 0
+           && request.resource.data.voided is bool
+           // Status harus benar-benar berubah: dua HP yang membatalkan transaksi sama = yang kedua ditolak
+           // seluruhnya (satu batch), jadi jurnal pembalik & saldo tidak dobel.
+           && request.resource.data.voided != resource.data.get('voided', false)
+-          && request.resource.data.voidedBy == request.auth.uid;
++          && request.resource.data.voidedBy == request.auth.uid));
++        function paidChange() {
++          let ref = request.resource.data.settledRef;
++          let j = /databases/$(database)/documents/businesses/$(bizId)/journal/$(ref);
++          return onlyChanges(['settled', 'settledRef'])
++            && resource.data.get('voided', false) == false
++            && request.resource.data.settled >= 0
++            && request.resource.data.settled <= resource.data.total
++            && !exists(j) && getAfter(j).data.ref == saleId;
++        }
+         // Hapus data percobaan: hanya pemilik (Lainnya → Semua tersimpan di server → Hapus data).
+         allow delete: if isOwner(bizId);
+ 
+@@ -200,7 +210,14 @@
+           // Pengeluaran boleh dicatat kasir, tapi hanya berbentuk Beban (D) / satu Dompet (K).
+           && (request.resource.data.kind in ['sale', 'void', 'unvoid', 'expense'] || isOwner(bizId))
+           && (request.resource.data.kind != 'expense' || expenseLines(request.resource.data.lines))
+-          && balanced(request.resource.data.lines);
++          && balanced(request.resource.data.lines)
++          && (!(request.resource.data.get('meta', {}).get('act', '') in ['settle', 'unsettle']) || settlesBon(request.resource.data));
++        function rec(l, i) { return l.size() > i && l[i].acc == 'receivable' ? l[i].amt : 0; }
++        function settlesBon(d) {
++          let b = /databases/$(database)/documents/businesses/$(bizId)/sales/$(d.ref);
++          return getAfter(b).data.settledRef == entryId
++            && getAfter(b).data.settled - get(b).data.get('settled', 0) == -(rec(d.lines, 0) + rec(d.lines, 1) + rec(d.lines, 2) + rec(d.lines, 3));
++        }
+         allow update: if false;
+         // Hapus data percobaan: hanya pemilik. Kasir tidak pernah bisa menghapus jurnal.
+         allow delete: if isOwner(bizId);

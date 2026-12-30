@@ -995,4 +995,9 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 - Diuji di emulator 31 Des, masih bocor bila pemilik memakai dua perangkat: batal pelunasan bon, batal pengeluaran, dan batal piutang bisa dobel; pelunasan masih diterima untuk bon yang sudah dibatalkan perangkat lain.
 - Keputusan Nuril 31 Des: tetap jalan saat offline, lalu dikoreksi server. Jadi batch + rules, BUKAN runTransaction (gagal saat offline).
 - Arah rancangan (belum dibuat): total pelunasan bersih disimpan di dokumen bon dan diubah dalam batch yang sama dengan jurnalnya; rules memeriksa bon masih aktif, bon batal hanya bila totalnya nol, dan pembatalan tidak melebihi yang diterima. Bon lama belum punya angka ini. Pengeluaran dan piutang juga butuh penanda "sudah dibatalkan" yang bisa diperiksa server.
+- Purwarupa pelunasan sudah dicoba di emulator 31 Des (`docs/design/dua-perangkat/`), BELUM dipasang: dua perangkat offline melunasi, membatalkan bon, dan membatalkan pelunasan selalu berakhir ringkasan = histori; ringkasan tanpa jurnal atau angka berbeda ditolak.
+- Batas akses rules: melunasi 8 bon dalam satu batch diterima, 10 ditolak. Pelunasan banyak bon harus dipecah.
+- Belum tercakup purwarupa: bon lama tanpa ringkasan, uang muka saat bon dibuat, pengeluaran, piutang.
+- Pelunasan yang ditolak padahal uangnya diterima: aplikasi memberi tahu dengan jelas ("bon ini sudah lunas, cek laci"), manusia yang memutuskan. Kelebihan bayar dikembalikan ke pelanggan (Nuril 31 Des); yang belum sempat dikembalikan dicatat di Pengingat.
+- Rules masih mengizinkan pemilik menghapus satu jurnal, walaupun aplikasi hanya punya hapus massal.
 - Sesudahnya uji di dua Android sungguhan. Untuk tab: periksa tampilan layar lebar; APK hanya arm64.
