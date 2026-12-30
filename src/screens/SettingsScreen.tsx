@@ -15,8 +15,6 @@ import { SettingsRow } from '../components/SettingsRow';
 import { SyncBadge } from '../components/SyncBadge';
 import type { Business } from '../lib/business';
 import { signOut } from '../lib/firebase';
-import { formatRupiah } from '../lib/format';
-import { lentAt } from '../lib/loans';
 import { useLoanJournals } from '../lib/loanStore';
 import type { Note } from '../lib/notes';
 import { accountTitle } from '../lib/profile';
@@ -75,7 +73,7 @@ const SYNC_SUB: Record<SyncStatus['state'], string> = {
 };
 
 /**
- * Baris menu bersih, tanpa nilai di kanan (Nuril 25 Des), kecuali total Piutang (draf 30 Des).
+ * Baris menu bersih, tanpa nilai di kanan (Nuril 25 Des).
  * Tab "Lainnya" (dulu Pengaturan): akun paling atas (judul bagian = nama pemilik), lalu Catatan usaha
  * (Laporan), Pengaturan, Data. Akun, Laporan & Data dibuka sebagai halaman sendiri; Pengeluaran jadi tab (Nuril 21 Des).
  */
@@ -97,7 +95,6 @@ export const SettingsScreen = memo(function SettingsScreen({ user, business, syn
   const upper = page === 'recon' && fromReports ? 'reports' : null;
   const isOwner = business.members[user.uid] === 'owner';
   const loans = useLoanJournals(business.id, isOwner);
-  const lent = loans.journals ? lentAt(loans.journals, Infinity) : 0;
   const pending = sync.state === 'pending';
   const title = isOwner ? accountTitle(business.ownerProfile, user.displayName) : (user.displayName ?? 'Akun');
 
@@ -213,7 +210,7 @@ export const SettingsScreen = memo(function SettingsScreen({ user, business, syn
                     onPress={() => setPage('notes')}
                   />
                   <Divider />
-                  <SettingsRow icon="people-outline" title="Piutang" value={lent ? formatRupiah(lent) : undefined} onPress={() => setPage('loans')} />
+                  <SettingsRow icon="people-outline" title="Piutang" onPress={() => setPage('loans')} />
                   <Divider />
                 </>
               ) : null}

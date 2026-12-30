@@ -890,7 +890,7 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 - Belum pasti, perlu dicek dari riwayat asli: dibayar tanggal 28 dan memakai saldo akhir hari (dari FAQ Saku, umur dokumen tidak diketahui); aturan pembulatan.
 - Given saldo 100.000 mengendap 30 hari dan bunga 5%, When tanggal masuk tiba, Then perkiraan 411 ditawarkan; When pemilik mengubahnya menjadi angka di aplikasi, Then angka itu yang dicatat.
 
-## Usul, belum disetujui: Bukti transfer (Nuril 28 Des)
+## DIBATALKAN 30 Des: Bukti transfer (usul Nuril 28 Des)
 - Detail transaksi Transfer: Tambah bukti dari galeri (utama), file (Byond tidak bisa screenshot, hanya unduh), kamera (cadangan). Tidak wajib.
 - Firebase Storage perlu paket Blaze. Usul: gambar dikecilkan sekitar 100 KB, disimpan di Firestore (batas 1 MiB per dokumen, gratis 1 GiB), terpisah dari transaksi supaya daftar tetap ringan.
 - Slip memuat nama dan nomor rekening: hanya anggota usaha, ada batas simpan.
@@ -975,3 +975,7 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 - Batalkan catatan = jurnal balik untuk semuanya, termasuk cicilan. Belum ada pembatalan satu cicilan saja.
 - Nama peminjam tidak ikut ke Salin jurnal dan pembukuan, dan disembunyikan dari kasir di Riwayat. Sebelum kasir pertama: sembunyikan juga di mutasi dompet (sama seperti modal dan prive).
 - Rules tidak berubah (jurnal `move` memang hanya pemilik); dijaga tes rules.
+
+## Build #107: baris Piutang seragam (Nuril 30 Des)
+- Total piutang tidak lagi tampil di menu Lainnya. Totalnya dilihat di dalam halaman Piutang dan di Laporan.
+- Simpan slip transfer: DIBATALKAN Nuril 30 Des. Slip aslinya ada di riwayat aplikasi pengirim, dan menyimpan salinannya permanen menambah beban perawatan (jatah Firestore 1 GB).
