@@ -56,6 +56,25 @@ export function fixFilter(items: Searchable[], f: ProductFilter): ProductFilter 
   return { category, provider, source };
 }
 
+/**
+ * Pecah per sumber modal (Nuril 31 Des: dua sumber tercampur di satu kategori), urutannya mengikuti `items`.
+ * Tanpa sumber paling bawah. null = sumbernya cuma satu, tidak perlu dipisah.
+ */
+export function bySource<T extends Searchable>(items: T[]): { title: string; data: T[]; bySource: true }[] | null {
+  const m = new Map<string, { name: string; data: T[] }>();
+  for (const p of items) {
+    const raw = p.source?.trim() ?? '';
+    const key = raw && platformKey(raw);
+    const g = m.get(key) ?? { name: raw ? (findPlatform(raw)?.name ?? raw) : 'Tanpa sumber', data: [] };
+    g.data.push(p);
+    m.set(key, g);
+  }
+  if (m.size < 2) return null;
+  return [...m]
+    .sort(([a], [b]) => Number(!a) - Number(!b))
+    .map(([, g]) => ({ title: `${g.name} · ${g.data.length} produk`, data: g.data, bySource: true }));
+}
+
 /** Kategori yang benar-benar dipakai, urut sesuai daftar acuan lalu abjad. */
 export function usedCategories(items: Searchable[], order: readonly string[]) {
   const used = [...new Set(items.map((p) => p.category))];
@@ -70,14 +89,16 @@ export function usedCategories(items: Searchable[], order: readonly string[]) {
 /**
  * Bagian daftar di Catat transaksi.
  * Tanpa cari & filter: "Paling sering laku" (maks 5) lalu sisanya. Dengan filter:
- * satu bagian "<Kategori> · N produk", terlaris dulu. Dengan cari saja: "Hasil pencarian".
+ * satu bagian "<Kategori> · N produk", terlaris dulu; kategori bersumber lebih dari satu dipisah per sumber. Dengan cari saja: "Hasil pencarian".
  */
-export function pickSections<T extends Searchable & { id: string; sold?: number }>(list: T[], q: string, filter: ProductFilter) {
+export function pickSections<T extends Searchable & { id: string; sold?: number }>(list: T[], q: string, filter: ProductFilter): { title: string; data: T[]; bySource?: boolean }[] {
   const filtered = !!(filter.category || filter.provider || filter.source);
   if (q.trim() || filtered) {
     const found = filterProducts(list, q, null).filter((p) => matchFilter(p, filter));
     if (filtered) found.sort((a, b) => (b.sold ?? 0) - (a.sold ?? 0) || a.name.localeCompare(b.name, 'id', { numeric: true }));
     if (!found.length) return [];
+    const split = filter.category ? bySource(found) : null;
+    if (split) return split;
     return [{ title: filtered ? `${filter.category ? `${filter.category} · ` : ''}${found.length} produk` : 'Hasil pencarian', data: found }];
   }
   const top = topSellers(list, 5);

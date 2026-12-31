@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { filterOptions, fixFilter, matchFilter, NO_FILTER, pickSections } from '../src/lib/search.ts';
+import { bySource, filterOptions, fixFilter, matchFilter, NO_FILTER, pickSections } from '../src/lib/search.ts';
 
 const P = (id, name, category, sold = 0) => ({ id, name, category, sold });
 const list = [
@@ -58,4 +58,14 @@ test('filter: ganti kategori melepas pilihan yang tidak lagi cocok', () => {
   assert.deepEqual(fixFilter(shop, { ...f, category: null }), { category: null, provider: null, source: 'Server A' });
   assert.deepEqual(fixFilter(shop, { ...f, provider: 'Telkomsel' }), { category: 'Paket Data', provider: 'Telkomsel', source: null });
   assert.deepEqual(fixFilter(shop, cat('Sudah tidak ada')), NO_FILTER);
+});
+
+test('kategori dengan beberapa sumber dipisah per sumber; satu sumber tetap satu bagian', () => {
+  const s = pickSections(shop.map((p) => (p.id === 'd2' ? { ...p, sold: 9 } : p)), '', cat('Paket Data'));
+  assert.deepEqual(shape(s), [['Server A · 1 produk', ['d2']], ['DANA · 2 produk', ['d1', 'd3']]]);
+  assert.ok(s.every((g) => g.bySource));
+  assert.equal(bySource(shop.filter((p) => p.category === 'Token Listrik')), null);
+  assert.equal(bySource([]), null);
+  // Tanpa sumber selalu paling bawah, tidak hilang.
+  assert.deepEqual(shape(bySource([shop[4], shop[0], { ...shop[4], id: 'x2', source: ' ' }])), [['DANA · 1 produk', ['d1']], ['Tanpa sumber · 2 produk', ['x1', 'x2']]]);
 });

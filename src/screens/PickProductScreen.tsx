@@ -220,6 +220,7 @@ export function PickProductScreen(props: Props) {
                 product={item}
                 first={index === 0}
                 inCart={qtyOf(item.id)}
+                bySource={section.bySource}
                 onPress={() => setSheet({ kind: 'item', productId: item.id })}
               />
             </View>

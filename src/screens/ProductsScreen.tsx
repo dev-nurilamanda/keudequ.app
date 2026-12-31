@@ -10,7 +10,7 @@ import { SearchField } from '../components/SearchField';
 import { useTabBarHeight } from '../components/TabBar';
 import { DEFAULT_CATEGORIES, groupProducts } from '../lib/categories';
 import type { Product } from '../lib/products';
-import { filterProducts, usedCategories } from '../lib/search';
+import { bySource, filterProducts, usedCategories } from '../lib/search';
 import { colors, font, radius, type } from '../theme';
 import { ProductFormModal } from './ProductFormModal';
 
@@ -30,7 +30,12 @@ export const ProductsScreen = memo(function ProductsScreen({ bizId, products, er
   const list = products ?? NO_PRODUCTS;
   const selling = list.filter((p) => p.active !== false).length;
   const cats = useMemo(() => usedCategories(list, DEFAULT_CATEGORIES), [list]);
-  const sections = useMemo(() => groupProducts(filterProducts(list, q, category)), [list, q, category]);
+  // Kategori dipilih dan sumbernya lebih dari satu: dipisah per sumber, bukan satu kelompok campur.
+  const sections = useMemo<{ title: string; data: Product[]; inactive: boolean; bySource?: boolean }[]>(() => {
+    const groups = groupProducts(filterProducts(list, q, category));
+    if (!category) return groups;
+    return groups.flatMap((g) => (g.inactive ? null : bySource(g.data)?.map((s) => ({ ...s, inactive: false }))) ?? [g]);
+  }, [list, q, category]);
 
   const open = (p: Product | null) => {
     setEditing(p);
@@ -90,7 +95,7 @@ export const ProductsScreen = memo(function ProductsScreen({ bizId, products, er
                       index === section.data.length - 1 && styles.bottom,
                     ]}
                   >
-                    <ProductCard product={item} first={index === 0} dim={section.inactive} onPress={() => open(item)} />
+                    <ProductCard product={item} first={index === 0} dim={section.inactive} hideSource={section.bySource} onPress={() => open(item)} />
                   </View>
                 )}
               />

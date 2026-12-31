@@ -13,16 +13,19 @@ export function ProductRow({
   first,
   onPress,
   inCart,
+  bySource,
 }: {
   product: Product;
   first: boolean;
   onPress: () => void;
   inCart?: number;
+  /** Sumber dan kategorinya sudah terlihat di judul dan chip. */
+  bySource?: boolean;
 }) {
   const stock = product.stock ?? 0;
   const goods = tracksStock(product);
   const stockText = goods ? (stock <= 0 ? 'Stok habis' : `Stok ${stock}${product.unit ? ` ${product.unit}` : ''}`) : null;
-  const meta = [product.source, product.category, stockText].filter(Boolean).join(' · ');
+  const meta = [...(bySource ? [] : [product.source, product.category]), stockText].filter(Boolean).join(' · ');
   const warn = goods && stock <= 0;
 
   return (
@@ -34,7 +37,7 @@ export function ProductRow({
       <View style={styles.flex}>
         {/* Nama panjang ("Paket data Telkomsel Combo Sakti 14GB 30 hari") boleh 2 baris, tidak terpotong. */}
         <Text style={[font(600, 15), styles.name]} numberOfLines={2}>{product.name}</Text>
-        <Text style={font(500, 12.5, warn ? colors.loss : colors.muted)} numberOfLines={1}>{meta}</Text>
+        {meta ? <Text style={font(500, 12.5, warn ? colors.loss : colors.muted)} numberOfLines={1}>{meta}</Text> : null}
       </View>
       <View style={styles.right}>
         <Text style={font(700, 15)}>{formatRupiah(product.price)}</Text>

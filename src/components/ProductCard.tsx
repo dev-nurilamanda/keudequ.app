@@ -10,13 +10,16 @@ import { colors, font } from '../theme';
  * di bawahnya pill sumber modal + stok (kiri) dan pill harga jual hitam (kanan).
  * Modal & untung tidak ditampilkan di daftar — ada di form Ubah produk. Rugi tetap diberi tanda.
  */
-export function ProductCard({ product, first, dim, onPress }: { product: Product; first: boolean; dim?: boolean; onPress: () => void }) {
+export function ProductCard({ product, first, dim, hideSource, onPress }: { product: Product; first: boolean; dim?: boolean; /** Sumbernya sudah jadi judul kelompok. */ hideSource?: boolean; onPress: () => void }) {
   const margin = marginOf(product);
   const loss = margin !== null && margin < 0;
   const goods = tracksStock(product);
   const stock = product.stock ?? 0;
   const empty = goods && stock <= 0;
   const stockText = goods ? (empty ? 'Stok habis' : `Stok ${formatNumber(stock)}${product.unit ? ` ${product.unit}` : ''}`) : null;
+
+  // Tidak ada keterangan di bawah nama: harganya sebaris dengan nama, tanpa ruang kosong.
+  const oneLine = hideSource && !stockText && !loss;
 
   const spoken = [
     product.name,
@@ -36,11 +39,11 @@ export function ProductCard({ product, first, dim, onPress }: { product: Product
       accessibilityLabel={spoken}
       style={({ pressed }) => [styles.card, !first && styles.border, pressed && { backgroundColor: colors.pressed }]}
     >
-      <View style={[styles.inner, dim && styles.dim]}>
-        <Text style={font(600, 15)}>{product.name}</Text>
+      <View style={[styles.inner, oneLine && styles.oneLine, dim && styles.dim]}>
+        <Text style={[font(600, 15), oneLine && styles.name]}>{product.name}</Text>
         <View style={styles.bottom}>
-          <View style={styles.left}>
-            {product.source ? (
+          <View style={oneLine ? null : styles.left}>
+            {product.source && !hideSource ? (
               <View style={styles.tag}>
                 <Text style={font(500, 12.5, colors.muted)} numberOfLines={1}>{product.source}</Text>
               </View>
@@ -71,6 +74,8 @@ const styles = StyleSheet.create({
   card: { backgroundColor: colors.card },
   border: { borderTopWidth: 1, borderTopColor: colors.line },
   inner: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 12, gap: 10 },
+  oneLine: { flexDirection: 'row', alignItems: 'center', minHeight: 60, paddingTop: 12 },
+  name: { flex: 1 },
   bottom: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   left: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   tag: { height: 26, justifyContent: 'center', paddingHorizontal: 11, borderRadius: 13, backgroundColor: colors.field, maxWidth: '100%' },

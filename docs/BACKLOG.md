@@ -1027,3 +1027,7 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 - Persen baru mulai berlaku bulan depan (`profitShare.steps`). Bulan ini dan bulan lalu yang belum dibagi memakai persen lamanya.
 - Laporan → Hari: baris "Ambil pribadi" sekartu dengan Total harta (pilihan A), hanya pemilik dan hanya bila ada. Diketuk: jam, jumlah, catatan.
 - Batasnya: jatah bulan lalu tetap diambil lewat Bagi laba. Batas ini dijaga aplikasi, bukan server. Salah catat Ambil pribadi belum bisa dibatalkan, jadi jatahnya ikut terpakai. Darurat yang melebihi seluruh jatah bulan depan tidak diteruskan ke bulan sesudahnya, sisanya mengurangi modal.
+
+## Build #112: produk dipisah per sumber (permintaan Nuril 31 Des, dikerjakan)
+- Kategori dipilih dan sumbernya lebih dari satu: daftar dipisah "<Sumber> · N produk", di tab Produk dan Catat transaksi. Satu sumber = tetap satu bagian. "Semua" tidak berubah.
+- Catat transaksi: terlaris dulu, di dalam sumber dan antar sumber. Tab Produk: urut nama. "Tanpa sumber" dan "Tidak dijual" di bawah.
