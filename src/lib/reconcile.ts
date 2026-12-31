@@ -1,4 +1,5 @@
 import { dayKey } from './day.ts';
+import { formatRupiah } from './format.ts';
 
 /**
  * Rekonsiliasi (Nuril 27 Des): membandingkan saldo atau stok asli dengan catatan. HANYA mencatat hasil cek;
@@ -59,5 +60,25 @@ export function groupStatus(ids: string[], checks: Checks, period: string): Grou
     diffs,
     last: mine.length ? Math.max(...mine.map((c) => c.at)) : null,
     state: !ids.length ? 'none' : diffs.length ? 'diff' : checked === ids.length ? 'ok' : 'todo',
+  };
+}
+
+const gap = (n: number) => `${n < 0 ? 'kurang' : 'lebih'} ${formatRupiah(Math.abs(n))}`;
+
+/**
+ * Pesan setelah menghitung laci. `now` = selisih hitungan ini, `day` = total selisih hari itu.
+ * Dulu hanya totalnya yang disebut (Nuril 31 Des): hitungan yang pas tetap berbunyi "kurang",
+ * dan selisih baru yang menutup selisih lama tidak diberitahukan sama sekali.
+ */
+export function countMessage(now: number, day: number): { title: string; text: string } {
+  if (!now)
+    return {
+      title: 'Hitungan ini pas',
+      text: `Uang di laci sama dengan catatan.${day ? ` Total selisih hari ini masih ${gap(day)}, dari hitungan sebelumnya.` : ''}`,
+    };
+  const total = day === now ? '' : day ? ` Total selisih hari ini jadi ${gap(day)}.` : ' Total selisih hari ini jadi nol, karena berlawanan dengan hitungan sebelumnya.';
+  return {
+    title: `Hitungan ini ${gap(now)}`,
+    text: `Selisihnya sudah masuk untung bersih.${total} Cek transaksi, pengeluaran (termasuk dompet yang dipilih), atau uang pribadi yang belum dicatat, lalu hitung ulang bila perlu.`,
   };
 }

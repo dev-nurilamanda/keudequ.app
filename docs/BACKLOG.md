@@ -1041,3 +1041,8 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 - Given hitungan 22.000 dibayar 50.000, When dicatat sebagai 17.000, Then ada peringatan sebelum disimpan (kembaliannya sudah telanjur diberikan).
 - Yang dicatat hilang besoknya; yang belum tetap ada. Penanda "Dicatat" otomatis setelah disimpan.
 - Batas: daftar hanya di HP ini (berkas `belum-dicatat-<usaha>.json`), hilang bila aplikasi dihapus; tidak masuk laporan. Tanggal penjualan = hari mencatat, bukan hari menghitung. Hitungan yang belum di-"Hitung baru" hilang bila aplikasi dimatikan paksa.
+
+## Build #114: pesan hitung laci menyebut hitungan ini dulu (temuan Nuril 31 Des, dikerjakan)
+- Dulu pop-up menyebut total selisih hari itu: hitungan yang pas tetap tertulis "kurang", dan selisih baru yang menutup selisih lama tidak diberitahukan.
+- Given total hari ini kurang 11.000, When laci dihitung lagi dan pas, Then "Hitungan ini pas" dan total hari ini disebut di bawahnya.
+- Jurnal dan untung tidak berubah. Label di baris Kas Tunai tetap total hari ini.

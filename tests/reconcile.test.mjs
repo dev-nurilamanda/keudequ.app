@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { groupStatus, makeCheck, readRecon } from '../src/lib/reconcile.ts';
+import { countMessage, groupStatus, makeCheck, readRecon } from '../src/lib/reconcile.ts';
 
 const at = (d, h = 10) => new Date(2027, 0, d, h).getTime();
 
@@ -34,4 +34,23 @@ test('persediaan dicicil dalam satu bulan', () => {
 test('data lama atau rusak dibaca kosong', () => {
   assert.deepEqual(readRecon(undefined), { w: {}, p: {} });
   assert.deepEqual(readRecon({ w: { a: { at: 1, real: 'x', diff: 0 }, b: null, c: { at: 1, real: 2, diff: 0 } }, p: 3 }), { w: { c: { at: 1, real: 2, diff: 0 } }, p: {} });
+});
+
+test('pesan hitung laci: hitungan ini dulu, total hari ini hanya bila berbeda', () => {
+  const pas = countMessage(0, 0);
+  assert.equal(pas.title, 'Hitungan ini pas');
+  assert.doesNotMatch(pas.text, /Total/);
+  const sisa = countMessage(0, -11000);
+  assert.equal(sisa.title, 'Hitungan ini pas');
+  assert.match(sisa.text, /masih kurang Rp11\.000, dari hitungan sebelumnya/);
+  const satu = countMessage(-5000, -5000);
+  assert.equal(satu.title, 'Hitungan ini kurang Rp5.000');
+  assert.doesNotMatch(satu.text, /Total/);
+  const dua = countMessage(-5000, -16000);
+  assert.equal(dua.title, 'Hitungan ini kurang Rp5.000');
+  assert.match(dua.text, /jadi kurang Rp16\.000/);
+  // Dulu diam: selisih baru menutup selisih lama.
+  const tutup = countMessage(11000, 0);
+  assert.equal(tutup.title, 'Hitungan ini lebih Rp11.000');
+  assert.match(tutup.text, /jadi nol/);
 });

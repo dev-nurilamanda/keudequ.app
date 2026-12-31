@@ -8,6 +8,7 @@ import { PillButton } from '../components/PillButton';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { cashLines, cashTotal, type Pieces } from '../lib/denominations';
 import { formatRupiah } from '../lib/format';
+import { countMessage } from '../lib/reconcile';
 import { countDrawer } from '../lib/walletStore';
 import { font, type } from '../theme';
 
@@ -53,14 +54,10 @@ function CountForm({ bizId, uid, book, current, onClose, asking, setAsking }: Pr
   const save = () => {
     if (saved.current) return; // ketuk dua kali = selisih tercatat dua kali
     saved.current = true;
-    const diff = n - book;
+    const said = countMessage(n - current, n - book);
     countDrawer(bizId, uid, n, n - current).catch(warn('Gagal menyimpan hitungan'));
     onClose();
-    if (diff)
-      Alert.alert(
-        `Laci hari ini ${diff < 0 ? 'kurang' : 'lebih'} ${formatRupiah(Math.abs(diff))}`,
-        'Selisihnya sudah masuk untung bersih. Cek transaksi, pengeluaran (termasuk dompet yang dipilih), atau uang pribadi yang belum dicatat, lalu hitung ulang bila perlu.',
-      );
+    Alert.alert(said.title, said.text);
   };
 
   if (asking) {
