@@ -7,7 +7,7 @@ import { SHARE_PARTS, ShareBar, ShareRow } from '../components/ShareBar';
 import { WalletSelect } from '../components/WalletSelect';
 import { calendarKey } from '../lib/day';
 import { formatNumber } from '../lib/format';
-import { shareDone, shareErrors, sharePlan, type ShareRule } from '../lib/profitShare';
+import { CASH_STEP, roundCash, shareDone, shareErrors, sharePlan, type ShareRule } from '../lib/profitShare';
 import { formatDay } from '../lib/reports';
 import { recordShare, type useShareJournals } from '../lib/walletStore';
 import { CASH_WALLET, isReserve, type Wallet } from '../lib/wallets';
@@ -119,11 +119,14 @@ function SharePanel({ bizId, uid, month, label, net, drawn, unpaid, rule, wallet
   const from = money.find((w) => w.id === fromId);
   const reserveFrom = money.find((w) => w.id === reserveFromId);
   const reserveTo = places.find((w) => w.id === reserveToId);
-  const plan = sharePlan(rule, { net, unpaid, drawn, reserveBalance: reserveTo?.balance ?? null });
+  const exact = sharePlan(rule, { net, unpaid, drawn, reserveBalance: reserveTo?.balance ?? null });
+  const plan = roundCash(exact, { personal: fromId === CASH_WALLET, reserve: reserveFromId === CASH_WALLET });
+  const rounded = plan.capital - exact.capital;
   const errors = shareErrors(plan, from, reserveFrom, reserveTo);
 
   const save = () => {
     setTried(true);
+    if (!plan.personalDue && !plan.reserve) return Alert.alert('Terlalu kecil untuk uang laci', `Jumlahnya di bawah ${formatNumber(CASH_STEP)}. Ambil dari rekening atau e-wallet.`);
     if (errors.personal || errors.reserve || saving.current) return;
     saving.current = true; // dua ketukan cepat = tetap satu pembagian
     recordShare(bizId, uid, { month, title: `Bagi laba ${label} ${month.slice(0, 4)}`, kept: plan.capital, personal: plan.personalDue, from, reserve: plan.reserve, reserveFrom, reserveTo }).catch(
@@ -134,14 +137,14 @@ function SharePanel({ bizId, uid, month, label, net, drawn, unpaid, rule, wallet
 
   return (
     <SheetPanel title={`Bagi laba ${label}`} onClose={onClose} footer={<PillButton title="Catat pembagian" onPress={save} />}>
-      {plan.personalDue ? (
+      {exact.personalDue ? (
         <Card>
           <Head title="Ambil pribadi" value={plan.personalDue} />
           <WalletSelect label="Diambil dari" wallets={money} value={fromId} onChange={setFrom} />
           <Problem text={tried ? errors.personal : undefined} />
         </Card>
       ) : null}
-      {plan.reserve ? (
+      {exact.reserve ? (
         <Card>
           <Head title="Dana cadangan" value={plan.reserve} />
           <WalletSelect label="Dipindah dari" wallets={money} value={reserveFromId} onChange={setReserveFrom} />
@@ -156,7 +159,7 @@ function SharePanel({ bizId, uid, month, label, net, drawn, unpaid, rule, wallet
       ) : null}
       <Card>
         <Head title="Tanam modal" value={plan.capital} />
-        <Text style={[type.caption, styles.pad]}>Tetap di usaha, tidak ada uang yang dipindah.</Text>
+        <Text style={[type.caption, styles.pad]}>Tetap di usaha, tidak ada uang yang dipindah.{rounded ? ` Termasuk ${formatNumber(rounded)} dari pembulatan uang laci.` : ''}</Text>
       </Card>
       <Text style={[type.caption, styles.note]}>Satu bulan hanya bisa dibagi sekali. Periksa dulu.</Text>
     </SheetPanel>

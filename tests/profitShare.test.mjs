@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { monthReport } from '../src/lib/monthReport.ts';
-import { DEFAULT_SHARE, borrowed, changePercents, percentsFor, personalQuota, readShare, shareDone, shareErrors, sharePlan, unpaidIn } from '../src/lib/profitShare.ts';
+import { DEFAULT_SHARE, borrowed, changePercents, percentsFor, personalQuota, readShare, roundCash, shareDone, shareErrors, sharePlan, unpaidIn } from '../src/lib/profitShare.ts';
 import { moveLines, ownerLines } from '../src/lib/wallets.ts';
 
 const plan = (x, rule = {}) => sharePlan({ ...DEFAULT_SHARE, ...rule }, { net: 0, unpaid: 0, drawn: 0, reserveBalance: null, ...x });
@@ -29,6 +29,21 @@ test('jumlah bagian selalu pas; sisa pembulatan masuk modal', () => {
   assert.deepEqual(parts(plan({ net: 34_644 })), [17_323, 10_393, 6_928]);
   for (let net = 1; net < 300; net++)
     for (const drawn of [0, 7, 500]) assert.equal(parts(plan({ net, drawn })).reduce((a, b) => a + b, 0), net);
+});
+
+test('dari laci dibulatkan ke bawah ke 1.000, sisanya jadi modal; dari rekening tetap pas', () => {
+  const p = plan({ net: 134_321, drawn: 33_000 }); // jatah 40.296, cadangan 26.864
+  assert.deepEqual([p.personalDue, p.reserve, p.capital], [7_296, 26_864, 67_161]);
+  const show = (c) => { const r = roundCash(p, c); return [r.personalDue, r.reserve, r.capital]; };
+  assert.deepEqual(show({ personal: true, reserve: true }), [7_000, 26_000, 68_321]);
+  assert.deepEqual(show({ personal: true, reserve: false }), [7_000, 26_864, 67_457]);
+  assert.deepEqual(roundCash(p, { personal: false, reserve: false }), p);
+  for (let net = 1; net < 9_000; net += 37)
+    for (const drawn of [0, 700]) {
+      const r = roundCash(plan({ net, drawn }), { personal: true, reserve: true });
+      assert.equal(parts(r).reduce((a, b) => a + b, 0), net);
+      assert.ok(r.personalDue % 1000 === 0 && r.reserve % 1000 === 0 && r.personal - r.personalDue === drawn);
+    }
 });
 
 test('batas cadangan: kelebihannya jadi modal', () => {

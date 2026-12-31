@@ -1072,3 +1072,7 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 
 ## Build #118: jarak daftar dari pill kategori (temuan Nuril 1 Jan, dikerjakan)
 - Catat transaksi dan Pilih produk di kalkulator: daftar yang digulir berhenti 10 di bawah pill, tidak lagi terpotong menempel.
+
+## Build #119: pembagian laba dari laci dibulatkan (keputusan Nuril 1 Jan, dikerjakan)
+- Ambil pribadi dan Dana cadangan yang diambil dari Laci tunai dibulatkan ke bawah ke 1.000; sisanya masuk Tanam modal. Dari rekening atau e-wallet tetap pas.
+- Dua-duanya di bawah 1.000 dan dari laci: tidak dicatat, diminta memakai rekening.

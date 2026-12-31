@@ -100,6 +100,17 @@ export function sharePlan(rule: ShareRule, x: { net: number; unpaid: number; dra
   return { base, capital: base - personal - reserve, personal, personalDue: personal - x.drawn, over: Math.max(0, x.drawn - quota), reserve };
 }
 
+/** Pecahan terkecil yang mudah didapat dari laci (Nuril 1 Jan: uang 500 pun susah dicari). */
+export const CASH_STEP = 1000;
+
+/** Bagian yang diambil dari laci dibulatkan ke bawah supaya bisa dibayar tunai; sisanya masuk modal. Dari rekening tetap pas. */
+export function roundCash(p: SharePlan, cash: { personal: boolean; reserve: boolean }): SharePlan {
+  const cut = (n: number, on: boolean) => (on ? n % CASH_STEP : 0);
+  const a = cut(p.personalDue, cash.personal);
+  const b = cut(p.reserve, cash.reserve);
+  return { ...p, personalDue: p.personalDue - a, personal: p.personal - a, reserve: p.reserve - b, capital: p.capital + a + b };
+}
+
 /** Ambil pribadi di jurnal pembagian laba; dihitung untuk bulan yang dibagi, bukan bulan uangnya diambil. */
 export const sharedDrawn = (j: Pick<Journal, 'meta' | 'lines'>) =>
   j.meta?.share ? j.lines.reduce((s, l) => (l.acc === 'drawing' ? s + l.amt : s), 0) : 0;
