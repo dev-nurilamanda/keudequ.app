@@ -1,8 +1,8 @@
 import { asBooked } from './closing.ts';
-import { dayKey } from './day.ts';
+import { dayKey, shiftMonth } from './day.ts';
 import { EXPENSE_TYPES, FEE_TYPE, OTHER_TYPE } from './expenses.ts';
 import { saleCost, type Sale } from './ledger.ts';
-import { sharedDrawn } from './profitShare.ts';
+import { borrowed, sharedDrawn } from './profitShare.ts';
 import { buildRecap } from './recap.ts';
 import type { Journal } from './wallets.ts';
 
@@ -21,6 +21,8 @@ export type MonthReport = {
   drawn: number;
   /** Diambil bulan ini dari pembagian laba bulan lain; tidak termasuk `drawn`. */
   drawnShare: number;
+  /** Bagian `drawn` yang diambil darurat dan memotong jatah bulan depan. */
+  drawnNext: number;
   /** Pendapatan − HPP per sumber; jumlahnya selalu revenue − cost. */
   sources: Part[];
   /** Jumlahnya selalu `expense`. */
@@ -59,7 +61,7 @@ export function monthReport(month: string, sales: MonthSale[], journals: Journal
     at(j.day).journals.push(other ? { ...j, meta: { ...j.meta, of: '?' } } : j);
   }
 
-  const r: MonthReport = { revenue: 0, cost: 0, expense: 0, drawerDiff: 0, netProfit: 0, lateNet: 0, drawn: 0, drawnShare: 0, sources: [], expenses: [], days: [] };
+  const r: MonthReport = { revenue: 0, cost: 0, expense: 0, drawerDiff: 0, netProfit: 0, lateNet: 0, drawn: 0, drawnShare: 0, drawnNext: borrowed(shiftMonth(month, 1), journals.filter((j) => j.day.startsWith(month))), sources: [], expenses: [], days: [] };
   const src: Record<'product' | 'transfer' | 'withdraw', number> = { product: 0, transfer: 0, withdraw: 0 };
   const exp = new Map<string, Part>();
   const spend = (id: string, name: string, amount: number) => {

@@ -1,5 +1,5 @@
 import type { Bon } from './bon.ts';
-import { dayKey } from './day.ts';
+import { dayKey, shiftMonth } from './day.ts';
 import type { Journal } from './wallets.ts';
 
 /**
@@ -8,32 +8,62 @@ import type { Journal } from './wallets.ts';
  * Tanam modal tidak dijurnal: untung yang tidak diambil sudah menjadi modal (laba ditahan).
  * Ambil pribadi = prive. Dana cadangan = pindah saldo: tetap harta usaha, bukan pengeluaran.
  */
-export type ShareRule = {
-  capital: number;
-  personal: number;
-  reserve: number;
+export type Percents = { capital: number; personal: number; reserve: number };
+
+export type ShareRule = Percents & {
   /** Dompet tempat dana cadangan. */
   reserveTo?: string;
   /** Batas saldo cadangan; 0 = tanpa batas. */
   cap: number;
+  /** Persen baru dan bulan mulainya, terlama dulu. Persen di atas berlaku sebelum yang pertama. */
+  steps?: (Percents & { from: string })[];
 };
 
 export const DEFAULT_SHARE: ShareRule = { capital: 50, personal: 30, reserve: 20, cap: 0 };
 
-export const shareTotal = (r: Pick<ShareRule, 'capital' | 'personal' | 'reserve'>) => r.capital + r.personal + r.reserve;
+export const shareTotal = (r: Percents) => r.capital + r.personal + r.reserve;
 
 const whole = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
+
+const percents = ({ capital, personal, reserve }: Record<string, unknown>): Percents | null =>
+  whole(capital) && whole(personal) && whole(reserve) && capital + personal + reserve === 100 ? { capital, personal, reserve } : null;
 
 /** Rusak, hilang, atau tidak berjumlah 100% → bawaan. */
 export function readShare(v: unknown): ShareRule {
   const d = (v ?? {}) as Record<string, unknown>;
-  const { capital, personal, reserve } = d;
-  const pct = whole(capital) && whole(personal) && whole(reserve) ? { capital, personal, reserve } : null;
+  const steps = (Array.isArray(d.steps) ? d.steps : [])
+    .flatMap((x: Record<string, unknown> | null) => {
+      const p = percents(x ?? {});
+      return p && typeof x?.from === 'string' && /^\d{4}-\d{2}$/.test(x.from) ? [{ from: x.from, ...p }] : [];
+    })
+    .sort((a, b) => (a.from < b.from ? -1 : 1));
   return {
-    ...(pct && shareTotal(pct) === 100 ? pct : { capital: DEFAULT_SHARE.capital, personal: DEFAULT_SHARE.personal, reserve: DEFAULT_SHARE.reserve }),
+    ...(percents(d) ?? percents(DEFAULT_SHARE)!),
     ...(typeof d.reserveTo === 'string' && d.reserveTo ? { reserveTo: d.reserveTo } : {}),
     cap: whole(d.cap) ? d.cap : 0,
+    ...(steps.length ? { steps } : {}),
   };
+}
+
+/** Persen yang berlaku untuk satu bulan "yyyy-mm". */
+export function percentsFor(rule: ShareRule, month: string): Percents {
+  const { capital, personal, reserve } = (rule.steps ?? []).filter((s) => s.from <= month).at(-1) ?? rule;
+  return { capital, personal, reserve };
+}
+
+export const samePercents = (a: Percents, b: Percents) => a.capital === b.capital && a.personal === b.personal && a.reserve === b.reserve;
+
+/**
+ * Ganti persen pada bulan `month`: mulai berlaku bulan depan (Nuril 31 Des: jatah kurang, persennya langsung
+ * digeser). Bulan ini dan bulan lalu yang belum dibagi tetap memakai persen lamanya.
+ */
+export function changePercents(rule: ShareRule, p: Percents, month: string): ShareRule {
+  const from = shiftMonth(month, 1);
+  const { steps: old = [], ...base } = rule;
+  const steps = old.filter((s) => s.from < from);
+  const { capital, personal, reserve } = p;
+  if (!samePercents(p, percentsFor(rule, month))) steps.push({ from, capital, personal, reserve });
+  return steps.length ? { ...base, steps } : base;
 }
 
 /**
@@ -73,6 +103,16 @@ export function sharePlan(rule: ShareRule, x: { net: number; unpaid: number; dra
 /** Ambil pribadi di jurnal pembagian laba; dihitung untuk bulan yang dibagi, bukan bulan uangnya diambil. */
 export const sharedDrawn = (j: Pick<Journal, 'meta' | 'lines'>) =>
   j.meta?.share ? j.lines.reduce((s, l) => (l.acc === 'drawing' ? s + l.amt : s), 0) : 0;
+
+/** Bagian ambil darurat yang memotong jatah bulan `month`, bukan bulan uangnya diambil. */
+export const borrowed = (month: string, journals: Pick<Journal, 'meta'>[]) =>
+  journals.reduce((s, j) => (j.meta?.next === month ? s + (j.meta.nextAmt ?? 0) : s), 0);
+
+/** Jatah Ambil pribadi satu bulan dan sisanya. `drawn` sudah memuat darurat bulan lalu, tanpa darurat bulan ini. */
+export function personalQuota(p: Percents, x: { net: number; unpaid: number; drawn: number }) {
+  const { personal, personalDue, over } = sharePlan({ ...p, cap: 0 }, { ...x, reserveBalance: null });
+  return { quota: over ? x.drawn - over : personal, drawn: x.drawn, left: personalDue };
+}
 
 export type ShareDone = { at: number; personal: number; reserve: number; capital: number };
 

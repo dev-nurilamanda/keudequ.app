@@ -1020,3 +1020,10 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 - Selisih langsung dijurnal begitu "Ya, sudah benar" ditekan. Hitung ulang di hari yang sama mengoreksi penuh. Sesudah ganti hari tidak bisa: koreksinya muncul sebagai selisih kebalikan di hari berikutnya (30 Des +11.000, 31 Des -11.000), dan bisa melewati bulan.
 - Saldo laci hari ini tersembunyi di Laporan, tetapi masih terlihat di tab Dompet.
 - Usulan: bila hasilnya beda, tanya dulu "Berbeda dari catatan, hitung sekali lagi?" sebelum dijurnal. Persetujuan terpisah baru perlu bila penghitung dan pemilik orang yang berbeda.
+
+## Build #111: pagar Ambil pribadi (permintaan Nuril 31 Des, dikerjakan)
+- Form Ambil pribadi menampilkan sisa jatah bulan ini, angkanya dari hitungan yang sama dengan kartu Pembagian laba. Lewat jatah = Simpan terkunci.
+- "Ini darurat": alasan wajib, tersimpan sebagai catatan "Darurat: …". Kelebihannya ditulis di jurnal (`meta.next`, `meta.nextAmt`) dan memotong jatah bulan depan, tidak dihitung dua kali.
+- Persen baru mulai berlaku bulan depan (`profitShare.steps`). Bulan ini dan bulan lalu yang belum dibagi memakai persen lamanya.
+- Laporan → Hari: baris "Ambil pribadi" sekartu dengan Total harta (pilihan A), hanya pemilik dan hanya bila ada. Diketuk: jam, jumlah, catatan.
+- Batasnya: jatah bulan lalu tetap diambil lewat Bagi laba. Batas ini dijaga aplikasi, bukan server. Salah catat Ambil pribadi belum bisa dibatalkan, jadi jatahnya ikut terpakai. Darurat yang melebihi seluruh jatah bulan depan tidak diteruskan ke bulan sesudahnya, sisanya mengurangi modal.

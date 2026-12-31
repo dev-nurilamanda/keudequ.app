@@ -13,6 +13,7 @@ import { SyncBadge } from '../components/SyncBadge';
 import { formatNumber, formatRupiah } from '../lib/format';
 import { formatDay } from '../lib/reports';
 import { calendarKey, dayKey } from '../lib/day';
+import type { ShareRule } from '../lib/profitShare';
 import type { SyncStatus } from '../lib/sync';
 import { useOwnerJournal, useWalletJournal } from '../lib/walletStore';
 import {
@@ -29,7 +30,8 @@ import {
 } from '../lib/wallets';
 import { useTabActive } from '../navigation/tabActive';
 import { colors, font, pressedBg, pressedScale, radius, type } from '../theme';
-import { KIND_ICON, MoveSheet, OpeningSheet, OwnerMoneySheet, WalletFormSheet } from './WalletSheets';
+import { OwnerMoneySheet } from './OwnerMoneySheet';
+import { KIND_ICON, MoveSheet, OpeningSheet, WalletFormSheet } from './WalletSheets';
 
 type Props = {
   bizId: string;
@@ -42,6 +44,8 @@ type Props = {
   request: { id: string } | null;
   /** Diteruskan (bukan dihitung di sini), supaya layar ini ikut berganti hari dan bulan lewat tengah malam. */
   today: string;
+  /** Batas Ambil pribadi (Lainnya → Pembagian laba). */
+  shareRule: ShareRule;
 };
 
 type SheetState =
@@ -53,7 +57,7 @@ type SheetState =
   | null;
 
 /** Tab Dompet (docs/design/dompet): total uang, daftar dompet, mutasi per dompet, pindah saldo. */
-export const WalletsScreen = memo(function WalletsScreen({ bizId, uid, isOwner, wallets, error, sync, request, today }: Props) {
+export const WalletsScreen = memo(function WalletsScreen({ bizId, uid, isOwner, wallets, error, sync, request, today, shareRule }: Props) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [ownerOpen, setOwnerOpen] = useState(false);
   // Uang pemilik hanya untuk pemilik: berapa yang diambil pemilik bukan urusan kasir.
@@ -127,6 +131,8 @@ export const WalletsScreen = memo(function WalletsScreen({ bizId, uid, isOwner, 
         bizId={bizId}
         uid={uid}
         wallets={list}
+        rule={shareRule}
+        month={thisMonth}
         initialWallet={sheet?.kind === 'owner' ? sheet.walletId : undefined}
         onClose={() => setSheet(null)}
         onDone={done}

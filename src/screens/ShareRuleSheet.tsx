@@ -8,22 +8,29 @@ import { Sheet } from '../components/Sheet';
 import { Stepper } from '../components/Stepper';
 import { WalletSelect } from '../components/WalletSelect';
 import { setProfitShare, type Business } from '../lib/business';
-import { shareTotal } from '../lib/profitShare';
+import { dayKey, shiftMonth } from '../lib/day';
+import { changePercents, percentsFor, samePercents, shareTotal } from '../lib/profitShare';
+import { monthOf } from '../lib/reports';
 import { isReserve, type Wallet } from '../lib/wallets';
 import { colors, font } from '../theme';
 
 /** Lainnya → Pembagian laba (pemilik). Hanya aturannya; mencatatnya di Laporan → Bulan. */
 export function ShareRuleSheet({ visible, business, wallets, onClose }: { visible: boolean; business: Business; wallets: Wallet[] | null; onClose: () => void }) {
-  const [rule, setRule] = useState(business.profitShare);
+  const month = dayKey().slice(0, 7);
+  const next = shiftMonth(month, 1);
+  const saved = business.profitShare;
+  // Yang diatur di sini selalu persen bulan depan; bulan ini tetap (lihat changePercents).
+  const [rule, setRule] = useState({ ...saved, ...percentsFor(saved, next) });
   useEffect(() => {
-    if (visible) setRule(business.profitShare);
-  }, [visible, business.profitShare]);
+    if (visible) setRule({ ...saved, ...percentsFor(saved, next) });
+  }, [visible, saved, next]);
+  const now = percentsFor(saved, month);
 
   const total = shareTotal(rule);
   const places = (wallets ?? []).filter(isReserve);
   const save = () => {
     if (total !== 100) return Alert.alert('Belum 100%', `Jumlahnya sekarang ${total}%. Atur sampai pas 100%.`);
-    setProfitShare(business.id, rule).catch((e: Error) => Alert.alert('Gagal menyimpan pembagian laba', e.message));
+    setProfitShare(business.id, { ...changePercents(saved, rule, month), reserveTo: rule.reserveTo, cap: rule.cap }).catch((e: Error) => Alert.alert('Gagal menyimpan pembagian laba', e.message));
     onClose();
   };
 
@@ -33,7 +40,7 @@ export function ShareRuleSheet({ visible, business, wallets, onClose }: { visibl
         <Card style={styles.card}>
           <ShareBar value={rule} />
           {SHARE_PARTS.map((p) => (
-            <ShareRow key={p.key} part={p} sub={p.hint}>
+            <ShareRow key={p.key} part={p} sub={rule[p.key] === now[p.key] ? p.hint : `${monthOf(month)} ${now[p.key]}%`}>
               <Stepper value={rule[p.key]} onChange={(n) => setRule({ ...rule, [p.key]: n })} min={0} max={100} step={5} unit="%" name={p.label} />
             </ShareRow>
           ))}
@@ -45,6 +52,11 @@ export function ShareRuleSheet({ visible, business, wallets, onClose }: { visibl
             </Text>
           </View>
         </Card>
+        {samePercents(rule, now) ? null : (
+          <Text style={[font(500, 13, colors.muted), styles.note]}>
+            {monthOf(month)} tetap {now.capital} / {now.personal} / {now.reserve}. <Text style={font(700, 13, colors.profit)}>Yang baru berlaku mulai 1 {monthOf(next)}.</Text>
+          </Text>
+        )}
         <Card>
           {places.length ? (
             <WalletSelect label="Cadangan di" wallets={places} value={rule.reserveTo} onChange={(reserveTo) => setRule({ ...rule, reserveTo })} />
@@ -67,4 +79,5 @@ const styles = StyleSheet.create({
   card: { padding: 16, gap: 12 },
   total: { flexDirection: 'row', alignItems: 'center' },
   empty: { padding: 16 },
+  note: { paddingHorizontal: 16 },
 });

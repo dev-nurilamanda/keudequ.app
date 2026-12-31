@@ -100,6 +100,13 @@ export function ownerOn(journals: Journal[], day: string) {
   return { capital, drawn };
 }
 
+/** Tiap Ambil pribadi satu hari, terbaru dulu. */
+export const drawingsOn = (journals: Journal[], day: string) =>
+  journals
+    .filter((j) => j.day === day && j.lines.some((l) => l.acc === 'drawing'))
+    .map((j) => ({ id: j.id, at: j.at, note: j.note, amount: j.lines.reduce((s, l) => (l.acc === 'drawing' ? s + l.amt : s), 0) }))
+    .sort((a, b) => b.at - a.at);
+
 export type Recap = {
   day: string;
   count: number;

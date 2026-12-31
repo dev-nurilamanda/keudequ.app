@@ -5,6 +5,7 @@ import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { DayPicker } from '../components/DayPicker';
 import { MonthPicker } from '../components/MonthPicker';
+import { Divider } from '../components/Card';
 import { BottomEdge } from '../components/BottomEdge';
 import { PillButton } from '../components/PillButton';
 import { Screen } from '../components/Screen';
@@ -16,7 +17,7 @@ import { dayKey, dayRange } from '../lib/day';
 import { formatNumber, formatRupiah } from '../lib/format';
 import { journalRows, journalTsv, withoutJournal } from '../lib/journalSheet';
 import { summarize, type Sale } from '../lib/ledger';
-import { balancesAt, buildRecap, drawerFlow, totalAssets } from '../lib/recap';
+import { balancesAt, buildRecap, drawerFlow, drawingsOn, totalAssets } from '../lib/recap';
 import type { ShareRule } from '../lib/profitShare';
 import { formatShortDay, formatTime } from '../lib/reports';
 import { useDaySales, useDebtSales } from '../lib/sales';
@@ -224,17 +225,34 @@ export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, shareR
                   </View>
                 </Pressable>
 
-                <Pressable
-                  onPress={() => (hideDrawer ? count() : assets !== null && setDetail('assets'))}
-                  accessibilityRole="button"
-                  style={({ pressed }) => [styles.assets, styles.line, pressed && { backgroundColor: colors.pressed }]}
-                >
-                  <Text style={[font(500, 14), styles.flex]}>{isToday ? 'Total harta' : 'Total harta akhir hari'}</Text>
-                  <Text style={[hideDrawer ? font(600, 13.5, colors.muted) : font(800, 20), styles.big]} numberOfLines={1} adjustsFontSizeToFit>
-                    {hideDrawer ? isOwner ? 'Hitung laci dulu' : 'Laci belum dihitung' : assets === null ? bonWait : formatRupiah(assets)}
-                  </Text>
-                  <Ionicons name="chevron-forward" size={16} color={colors.muted} />
-                </Pressable>
+                <View style={styles.assets}>
+                  <Pressable
+                    onPress={() => (hideDrawer ? count() : assets !== null && setDetail('assets'))}
+                    accessibilityRole="button"
+                    style={({ pressed }) => [styles.assetRow, styles.line, pressed && { backgroundColor: colors.pressed }]}
+                  >
+                    <Text style={[font(500, 14), styles.flex]}>{isToday ? 'Total harta' : 'Total harta akhir hari'}</Text>
+                    <Text style={[hideDrawer ? font(600, 13.5, colors.muted) : font(800, 20), styles.big]} numberOfLines={1} adjustsFontSizeToFit>
+                      {hideDrawer ? isOwner ? 'Hitung laci dulu' : 'Laci belum dihitung' : assets === null ? bonWait : formatRupiah(assets)}
+                    </Text>
+                    <Ionicons name="chevron-forward" size={16} color={colors.muted} />
+                  </Pressable>
+                  {isOwner && recap?.drawn ? (
+                    <>
+                      <Divider />
+                      <Pressable
+                        onPress={() => setDetail('drawn')}
+                        accessibilityRole="button"
+                        accessibilityHint="Lihat rincian yang diambil"
+                        style={({ pressed }) => [styles.assetRow, styles.line, pressed && { backgroundColor: colors.pressed }]}
+                      >
+                        <Text style={[font(500, 14), styles.flex]}>Ambil pribadi</Text>
+                        <Text style={font(700, 16)}>−{formatNumber(recap.drawn)}</Text>
+                        <Ionicons name="chevron-forward" size={16} color={colors.muted} />
+                      </Pressable>
+                    </>
+                  ) : null}
+                </View>
 
                 <View style={styles.pair}>
                   <Tile
@@ -288,6 +306,7 @@ export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, shareR
           isToday={isToday}
           isOwner={isOwner}
           recap={recap}
+          drawings={drawingsOn(journals ?? [], day)}
           flow={drawerFlow(journals ?? [], day, recap.drawerBalance)}
           sales={summarize(booked)}
           bons={bonsThen}
@@ -339,7 +358,8 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   big: { letterSpacing: -0.5, flexShrink: 1 },
   stats: { flexDirection: 'row', gap: 8 },
-  assets: { borderRadius: 24, backgroundColor: colors.card, paddingHorizontal: 16, minHeight: 52 },
+  assets: { borderRadius: 24, backgroundColor: colors.card, overflow: 'hidden' },
+  assetRow: { paddingHorizontal: 16, minHeight: 52 },
   // Mengisi sisa layar; di layar pendek berhenti di 92 dan halamannya bisa digulir.
   pair: { flexGrow: 1, minHeight: 92, maxHeight: 124, flexDirection: 'row', gap: 10 },
   tile: { flex: 1, backgroundColor: colors.card, borderRadius: 24, paddingHorizontal: 16, paddingVertical: 10, justifyContent: 'center', gap: 2 },

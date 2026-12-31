@@ -227,7 +227,7 @@ export function MainTabs({ user, business, onReady }: { user: User; business: Bu
         walletNames={walletNames}
       />
     ) : t === 'wallets' ? (
-      <WalletsScreen bizId={business.id} uid={user.uid} isOwner={isOwner} wallets={wallets} error={walletError} sync={sync} request={walletRequest} today={today} />
+      <WalletsScreen bizId={business.id} uid={user.uid} isOwner={isOwner} wallets={wallets} error={walletError} sync={sync} request={walletRequest} today={today} shareRule={business.profitShare} />
     ) : t === 'expenses' ? (
       <ExpensePage
         business={business}

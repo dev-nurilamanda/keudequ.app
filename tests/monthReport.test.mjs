@@ -62,7 +62,7 @@ test('bulan: untung sebulan = jumlah untung di layar Hari', () => {
 });
 
 test('bulan kosong: semua nol, tanpa baris', () => {
-  assert.deepEqual(monthReport('2027-01', sales, journals), { revenue: 0, cost: 0, expense: 0, drawerDiff: 0, netProfit: 0, lateNet: 0, drawn: 0, drawnShare: 0, sources: [], expenses: [], days: [] });
+  assert.deepEqual(monthReport('2027-01', sales, journals), { revenue: 0, cost: 0, expense: 0, drawerDiff: 0, netProfit: 0, lateNet: 0, drawn: 0, drawnShare: 0, drawnNext: 0, sources: [], expenses: [], days: [] });
 });
 
 test('persen selalu berjumlah 100; tidak ditampilkan bila ada yang minus', () => {

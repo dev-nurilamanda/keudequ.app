@@ -6,14 +6,13 @@ import { BottomSheet } from '../components/BottomSheet';
 import { Card, Divider } from '../components/Card';
 import { FormRow, MoneyInput } from '../components/FormRow';
 import { InfoLabel } from '../components/InfoTip';
-import { SegmentedControl } from '../components/SegmentedControl';
 import { PlatformSelect } from '../components/PlatformSelect';
 import { WalletSelect } from '../components/WalletSelect';
 import { PillButton } from '../components/PillButton';
 import { formatNumber, formatRupiah } from '../lib/format';
 import { findPlatform } from '../lib/platforms';
-import { addWallet, deleteWallet, moveBalance, ownerMoney, setOpening, updateWallet } from '../lib/walletStore';
-import { KIND_LABEL, STOCK_WALLET, feeTaker, validateMove, validateOwner, validateWallet, type OwnerMode, type Wallet, type WalletKind } from '../lib/wallets';
+import { addWallet, deleteWallet, moveBalance, setOpening, updateWallet } from '../lib/walletStore';
+import { KIND_LABEL, STOCK_WALLET, feeTaker, validateMove, validateWallet, type Wallet, type WalletKind } from '../lib/wallets';
 import { colors, font, type } from '../theme';
 
 const KINDS: WalletKind[] = ['cash', 'bank', 'ewallet', 'server', 'goods'];
@@ -391,100 +390,6 @@ export function MoveSheet({
         placeholderTextColor={colors.muted}
         maxLength={200}
         accessibilityLabel="Catatan pindah saldo"
-        style={[font(500, 15), styles.noteInput]}
-      />
-      <Text style={[type.caption, styles.note]}>{preview}</Text>
-    </BottomSheet>
-  );
-}
-
-const OWNER_OPTIONS: { value: OwnerMode; label: string }[] = [
-  { value: 'capital', label: 'Tambah modal' },
-  { value: 'drawing', label: 'Ambil pribadi' },
-];
-
-/**
- * Uang pemilik (docs/design/dompet/prive-draf2.png): Tambah modal | Ambil pribadi.
- * Keduanya bukan pendapatan dan bukan beban, jadi untung tidak berubah.
- */
-export function OwnerMoneySheet({
-  visible,
-  bizId,
-  uid,
-  wallets,
-  initialWallet,
-  onClose,
-  onDone,
-}: {
-  visible: boolean;
-  bizId: string;
-  uid: string;
-  wallets: Wallet[];
-  initialWallet?: string;
-  onClose: () => void;
-  onDone: (msg: string) => void;
-}) {
-  const list = wallets.filter((w) => w.active);
-  const [mode, setMode] = useState<OwnerMode>('capital');
-  const [wid, setWid] = useState<string | undefined>();
-  const [amt, setAmt] = useState('');
-  const [note, setNote] = useState('');
-
-  useEffect(() => {
-    if (!visible) return;
-    setMode('capital');
-    setWid(initialWallet ?? list.find((w) => w.kind === 'cash')?.id);
-    setAmt('');
-    setNote('');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, initialWallet]);
-
-  const a = Number(amt || 0);
-  const w = list.find((x) => x.id === wid);
-  const capital = mode === 'capital';
-  const short = !capital && w && a > w.balance;
-
-  const save = () => {
-    const err = validateOwner(w, a);
-    if (err || !w) return Alert.alert('Periksa lagi', err ?? 'Pilih dompet.');
-    ownerMoney(bizId, uid, w, mode, a, note).catch(warn('Gagal menyimpan'));
-    onDone(capital ? `Modal ${formatRupiah(a)} masuk ke ${w.name}` : `${formatRupiah(a)} diambil dari ${w.name}`);
-  };
-
-  // Selalu ada isinya (tanpa angka bila jumlah kosong): baris ini muncul-hilang dulu membuat
-  // seluruh lembar melompat naik-turun tiap kotak kosong ↔ terisi (video 42238).
-  const preview = w
-    ? capital
-      ? `${w.name} ${a ? `+${formatNumber(a)} ` : ''}· bukan pendapatan`
-      : `${w.name} ${a ? `−${formatNumber(a)} ` : ''}· untung tidak berubah`
-    : ' ';
-
-  return (
-    <BottomSheet visible={visible} title="Uang pemilik" onClose={onClose} footer={<PillButton title="Simpan" onPress={save} />}>
-      <SegmentedControl options={OWNER_OPTIONS} value={mode} onChange={setMode} />
-      <Card>
-        <WalletSelect label={capital ? 'Masuk ke' : 'Diambil dari'} wallets={list} value={wid} onChange={setWid} />
-        {short ? (
-          <Text style={[font(600, 13, colors.loss), styles.warn]}>Saldo {w.name} hanya {formatRupiah(w.balance)}.</Text>
-        ) : null}
-        <Divider />
-        <FormRow
-          label="Jumlah"
-          info={
-            capital
-              ? 'Tambah modal: uang pribadimu masuk ke usaha. Bukan pendapatan, jadi untung tidak bertambah.'
-              : 'Ambil pribadi (prive): uang usaha dipakai untuk keperluanmu. Bukan beban, jadi untung tidak berkurang; saldo dompet yang berkurang.'
-          }
-        >
-          <MoneyInput value={amt} onChangeText={setAmt} accessibilityLabel="Jumlah" />
-        </FormRow>
-      </Card>
-      <TextInput
-        value={note}
-        onChangeText={setNote}
-        placeholder="Catatan (opsional)"
-        placeholderTextColor={colors.muted}
-        maxLength={200}
         style={[font(500, 15), styles.noteInput]}
       />
       <Text style={[type.caption, styles.note]}>{preview}</Text>

@@ -8,12 +8,12 @@ import { PillButton } from '../components/PillButton';
 import { groupDebtors, type Bon } from '../lib/bon';
 import { formatNumber } from '../lib/format';
 import { countText, type summarize } from '../lib/ledger';
-import { isMoney, totalAssets, type Recap, type drawerFlow } from '../lib/recap';
+import { isMoney, totalAssets, type Recap, type drawingsOn, type drawerFlow } from '../lib/recap';
 import { formatDay, formatTime } from '../lib/reports';
 import { CASH_WALLET, type WalletKind } from '../lib/wallets';
 import { colors, font, type } from '../theme';
 
-export type ReportDetail = 'profit' | 'assets' | 'debt' | WalletKind;
+export type ReportDetail = 'profit' | 'assets' | 'drawn' | 'debt' | WalletKind;
 
 type Props = {
   /** null = tertutup. */
@@ -22,6 +22,8 @@ type Props = {
   isToday: boolean;
   isOwner: boolean;
   recap: Recap;
+  /** Ambil pribadi hari itu satu per satu (hanya dibuka pemilik). */
+  drawings: ReturnType<typeof drawingsOn>;
   flow: ReturnType<typeof drawerFlow>;
   sales: ReturnType<typeof summarize>;
   /** Bon yang belum lunas pada akhir hari itu. */
@@ -38,6 +40,7 @@ type Props = {
 const TITLE: Record<ReportDetail, string> = {
   profit: 'Untung bersih',
   assets: 'Total harta',
+  drawn: 'Ambil pribadi',
   debt: 'Bon belum lunas',
   cash: 'Laci tunai',
   bank: 'Bank',
@@ -50,7 +53,7 @@ const signed = (n: number) => (n > 0 ? `+${formatNumber(n)}` : formatNumber(n));
 const minus = (n: number) => (n ? `−${formatNumber(n)}` : '0');
 
 /** Rincian tiap kotak Laporan. Satu lembar berganti isi. */
-export function ReportDetailSheet({ detail, day, isToday, isOwner, recap: r, flow, sales, bons, owed, lent, onClose, onOpenDay, onOpenWallet, onSettle }: Props) {
+export function ReportDetailSheet({ detail, day, isToday, isOwner, recap: r, drawings, flow, sales, bons, owed, lent, onClose, onOpenDay, onOpenWallet, onSettle }: Props) {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   const leave = (go: () => void) => () => {
@@ -101,6 +104,14 @@ export function ReportDetailSheet({ detail, day, isToday, isOwner, recap: r, flo
               <Text style={[type.caption, styles.section]}>Mengubah harta, tidak mengubah untung.</Text>
             </>
           ) : null}
+        </>
+      );
+    }
+    if (d === 'drawn') {
+      return (
+        <>
+          <Lines rows={[...drawings.map((x): LineRow => [formatTime(x.at), formatNumber(x.amount), x.note]), ['Total', formatNumber(r.drawn), undefined, true]]} />
+          <Text style={[type.caption, styles.section]}>Mengurangi harta, tidak mengurangi untung.</Text>
         </>
       );
     }

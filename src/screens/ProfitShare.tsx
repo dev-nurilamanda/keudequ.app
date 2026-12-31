@@ -24,6 +24,8 @@ type Props = {
   net: number;
   /** Ambil pribadi di bulan itu, di luar pembagian laba. */
   drawn: number;
+  /** Bagian `drawn` dari ambil darurat bulan sebelumnya. */
+  early: number;
   /** Untung dari bon bulan itu yang belum dibayar; null = belum dimuat. */
   unpaid: number | null;
   rule: ShareRule;
@@ -33,7 +35,7 @@ type Props = {
 
 /** Kartu Pembagian laba di Laporan → Bulan, hanya pemilik (docs/design/pembagian-laba/draf.png). */
 export function ProfitShareCard(p: Props) {
-  const { month, label, ended, net, drawn, unpaid, rule, wallets, shared } = p;
+  const { month, label, ended, net, drawn, early, unpaid, rule, wallets, shared } = p;
   const [open, setOpen] = useState(false);
   const done = shareDone(month, shared.journals ?? []);
   const saved = wallets?.find((w) => w.id === rule.reserveTo && isReserve(w));
@@ -88,6 +90,7 @@ export function ProfitShareCard(p: Props) {
           <Text style={font(700, 14.5, plan[s.key] < 0 ? colors.loss : colors.ink)}>{formatNumber(plan[s.key])}</Text>
         </ShareRow>
       ))}
+      {early ? <Text style={type.caption}>Termasuk {formatNumber(early)} ambil darurat bulan sebelumnya.</Text> : null}
       {!ended ? (
         <Text style={type.caption}>Bulan belum selesai. Bisa dibagi setelah {label} berakhir.</Text>
       ) : !plan.personalDue && !plan.reserve ? (

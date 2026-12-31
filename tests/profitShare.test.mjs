@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { monthReport } from '../src/lib/monthReport.ts';
-import { DEFAULT_SHARE, readShare, shareDone, shareErrors, sharePlan, unpaidIn } from '../src/lib/profitShare.ts';
+import { DEFAULT_SHARE, borrowed, changePercents, percentsFor, personalQuota, readShare, shareDone, shareErrors, sharePlan, unpaidIn } from '../src/lib/profitShare.ts';
 import { moveLines, ownerLines } from '../src/lib/wallets.ts';
 
 const plan = (x, rule = {}) => sharePlan({ ...DEFAULT_SHARE, ...rule }, { net: 0, unpaid: 0, drawn: 0, reserveBalance: null, ...x });
@@ -83,4 +83,39 @@ test('sudah dibagi: terbaca dari jurnalnya, dan tidak memotong jatah bulan uangn
   assert.equal(shareDone('2027-02', list), null);
   const r = monthReport('2027-02', [], list);
   assert.deepEqual([r.drawn, r.drawnShare, r.netProfit], [5_000, 60_000, 0]);
+});
+
+test('persen baru mulai bulan depan; bulan ini dan bulan lalu tetap', () => {
+  const pct = (capital, personal, reserve) => ({ capital, personal, reserve });
+  const rule = { ...pct(50, 35, 15), reserveTo: 'b', cap: 0 };
+  const jan = changePercents(rule, pct(50, 40, 10), '2027-01');
+  assert.deepEqual(percentsFor(jan, '2026-12'), pct(50, 35, 15));
+  assert.deepEqual(percentsFor(jan, '2027-01'), pct(50, 35, 15));
+  assert.deepEqual(percentsFor(jan, '2027-02'), pct(50, 40, 10));
+  assert.equal(jan.reserveTo, 'b');
+  // Diganti lagi di bulan yang sama: hanya yang terakhir; dikembalikan = tidak ada rencana.
+  assert.deepEqual(changePercents(jan, pct(60, 30, 10), '2027-01').steps, [{ from: '2027-02', ...pct(60, 30, 10) }]);
+  assert.deepEqual(changePercents(jan, pct(50, 35, 15), '2027-01'), rule);
+  // Februari mengganti lagi: Januari yang belum dibagi tidak bergeser.
+  const feb = changePercents(jan, pct(70, 20, 10), '2027-02');
+  assert.deepEqual(['2027-01', '2027-02', '2027-03'].map((m) => percentsFor(feb, m).personal), [35, 40, 20]);
+  assert.deepEqual(readShare(JSON.parse(JSON.stringify(feb))), feb);
+  assert.equal(changePercents(rule, pct(40, 40, 20), '2026-12').steps[0].from, '2027-01');
+  // Rencana rusak dibuang, persen dasarnya tetap.
+  assert.deepEqual(readShare({ ...rule, steps: [null, { from: 'x', ...pct(50, 40, 10) }, { from: '2027-02', ...pct(50, 50, 50) }] }), rule);
+});
+
+test('ambil darurat: lebihnya memotong jatah bulan depan, bukan dihitung dua kali', () => {
+  const p = { capital: 50, personal: 40, reserve: 10 };
+  const draw = (day, amount, meta) => ({ id: day, day, at: Date.parse(`${day}T10:00:00+07:00`), kind: 'drawing', note: '', lines: ownerLines('drawing', 'cash', amount), wallets: ['cash'], ...(meta ? { meta } : {}) });
+  const js = [draw('2027-01-05', 25_000), draw('2027-01-20', 22_000, { next: '2027-02', nextAmt: 7_000 })];
+  const r = monthReport('2027-01', [], js);
+  assert.deepEqual([r.drawn, r.drawnNext], [47_000, 7_000]);
+  assert.deepEqual(personalQuota(p, { net: 100_000, unpaid: 0, drawn: r.drawn - r.drawnNext }), { quota: 40_000, drawn: 40_000, left: 0 });
+  assert.equal(borrowed('2027-02', js), 7_000);
+  assert.equal(borrowed('2027-01', js), 0);
+  assert.equal(monthReport('2027-02', [], js).drawnNext, 0);
+  assert.deepEqual(personalQuota(p, { net: 50_000, unpaid: 0, drawn: borrowed('2027-02', js) }), { quota: 20_000, drawn: 7_000, left: 13_000 });
+  assert.deepEqual(personalQuota(p, { net: 10_000, unpaid: 0, drawn: 7_000 }), { quota: 4_000, drawn: 7_000, left: 0 });
+  assert.deepEqual(personalQuota(p, { net: -5_000, unpaid: 0, drawn: 0 }), { quota: 0, drawn: 0, left: 0 });
 });

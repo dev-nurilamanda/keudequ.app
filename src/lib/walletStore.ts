@@ -282,14 +282,14 @@ export function setOpening(bizId: string, uid: string, wallet: Wallet, amount: n
 }
 
 /** Tambah modal / Ambil pribadi: satu jurnal + saldo dompet, satu batch (hanya pemilik — dijaga rules). */
-export function ownerMoney(bizId: string, uid: string, wallet: Wallet, mode: OwnerMode, amount: number, note: string) {
+export function ownerMoney(bizId: string, uid: string, wallet: Wallet, mode: OwnerMode, amount: number, note: string, urgent?: { next: string; nextAmt: number }) {
   const db = getFirestore();
   const batch = writeBatch(db);
   const fallback = mode === 'capital' ? 'Uang pribadi masuk' : 'Keperluan pribadi';
   const open = opensOnOwnerMoney(wallet, mode);
   // Satu tulisan ke dokumen dompet (opened + saldo sekaligus), seperti setOpening.
   if (open) batch.update(doc(db, `businesses/${bizId}/wallets/${wallet.id}`), { opened: true, balance: increment(amount) });
-  addJournal(batch, bizId, uid, { kind: mode, note: note.trim() || fallback, lines: ownerLines(mode, wallet.id, amount) }, open ? [wallet.id] : []);
+  addJournal(batch, bizId, uid, { kind: mode, note: note.trim() || fallback, lines: ownerLines(mode, wallet.id, amount), ...(urgent ? { meta: urgent } : {}) }, open ? [wallet.id] : []);
   return batch.commit();
 }
 
@@ -318,17 +318,22 @@ export function recordShare(
 }
 
 /** Jurnal pembagian laba satu bulan. `sure` = jawaban server, bukan hanya cache HP (HP baru bisa belum tahu). */
-export function useShareJournals(bizId: string, month: string, enabled: boolean) {
+export const useShareJournals = (bizId: string, month: string, enabled: boolean) => useMonthTag(bizId, 'share', month, enabled);
+
+/** Ambil darurat bulan sebelumnya yang memotong jatah bulan ini. */
+export const useBorrowed = (bizId: string, month: string, enabled: boolean) => useMonthTag(bizId, 'next', month, enabled);
+
+function useMonthTag(bizId: string, tag: 'share' | 'next', month: string, enabled: boolean) {
   const [got, setGot] = useState<{ month: string; journals: Journal[] | null; sure: boolean; error: string | null } | null>(null);
   useEffect(() => {
     if (!enabled) return;
     return onSnapshot(
-      query(collection(getFirestore(), `businesses/${bizId}/journal`), where('meta.share', '==', month)),
+      query(collection(getFirestore(), `businesses/${bizId}/journal`), where(`meta.${tag}`, '==', month)),
       { includeMetadataChanges: true },
       (snap) => setGot({ month, journals: snap.docs.map((d) => toJournal(d.id, d.data(), d.metadata.hasPendingWrites)), sure: !snap.metadata.fromCache, error: null }),
       (e) => setGot({ month, journals: null, sure: false, error: e.message }),
     );
-  }, [bizId, month, enabled]);
+  }, [bizId, tag, month, enabled]);
   const mine = got && got.month === month ? got : null;
   return { journals: mine?.journals ?? null, sure: mine?.sure ?? false, error: mine?.error ?? null };
 }
