@@ -1046,3 +1046,11 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 - Dulu pop-up menyebut total selisih hari itu: hitungan yang pas tetap tertulis "kurang", dan selisih baru yang menutup selisih lama tidak diberitahukan.
 - Given total hari ini kurang 11.000, When laci dihitung lagi dan pas, Then "Hitungan ini pas" dan total hari ini disebut di bawahnya.
 - Jurnal dan untung tidak berubah. Label di baris Kas Tunai tetap total hari ini.
+
+## Build #115: Produk Digital / Produk Fisik (permintaan Nuril 1 Jan, dikerjakan)
+- Kenapa: paket data yang diisi lewat server tercatat sebagai voucher fisik. Nama dan harganya mirip, dan keduanya berdekatan di "Paling sering laku". Akibatnya stok dan saldo server sama-sama selisih.
+- Catat transaksi dan Pilih produk di kalkulator bertanya jenisnya dulu; sesudahnya hanya jenis itu yang tampil. Transfer dan Tarik tunai tetap paling atas. Jasa hanya muncul bila ada produknya. Hanya satu jenis = langsung ke daftar.
+- Daftar dipisah per kategori (menggantikan "Paling sering laku" dan "Produk lainnya"), terlaris dulu di tiap kategori. Hasil cari juga dipisah dan diberi tanda jenis.
+- "Tambah produk lain" kembali ke pilihan jenis.
+- Batas: salah memilih jenis, atau mencari langsung dari layar pertama, masih bisa salah ketuk.
+- Belum diputuskan: koreksi lewat tengah malam masuk bulan baru (tanggal Hari ini / Kemarin).

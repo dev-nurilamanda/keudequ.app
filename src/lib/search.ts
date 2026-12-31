@@ -1,5 +1,4 @@
 import { usesProvider } from './categories.ts';
-import { topSellers } from './ledger.ts';
 import { findPlatform, platformKey } from './platforms.ts';
 
 type Searchable = { name: string; category: string; source?: string; provider?: string };
@@ -86,26 +85,42 @@ export function usedCategories(items: Searchable[], order: readonly string[]) {
   });
 }
 
+type Kind = 'goods' | 'digital' | 'service';
+
 /**
- * Bagian daftar di Catat transaksi.
- * Tanpa cari & filter: "Paling sering laku" (maks 5) lalu sisanya. Dengan filter:
- * satu bagian "<Kategori> · N produk", terlaris dulu; kategori bersumber lebih dari satu dipisah per sumber. Dengan cari saja: "Hasil pencarian".
+ * Pertanyaan pertama di Catat transaksi (Nuril 1 Jan): voucher fisik dan paket data bernama & berharga mirip
+ * pernah tertukar, jadi keduanya tidak tampil di layar yang sama.
  */
-export function pickSections<T extends Searchable & { id: string; sold?: number }>(list: T[], q: string, filter: ProductFilter): { title: string; data: T[]; bySource?: boolean }[] {
-  const filtered = !!(filter.category || filter.provider || filter.source);
-  if (q.trim() || filtered) {
-    const found = filterProducts(list, q, null).filter((p) => matchFilter(p, filter));
-    if (filtered) found.sort((a, b) => (b.sold ?? 0) - (a.sold ?? 0) || a.name.localeCompare(b.name, 'id', { numeric: true }));
-    if (!found.length) return [];
-    const split = filter.category ? bySource(found) : null;
-    if (split) return split;
-    return [{ title: filtered ? `${filter.category ? `${filter.category} · ` : ''}${found.length} produk` : 'Hasil pencarian', data: found }];
+export const KINDS = [
+  { type: 'digital', label: 'Produk Digital', icon: 'phone-portrait-outline' },
+  { type: 'goods', label: 'Produk Fisik', icon: 'cube-outline' },
+  { type: 'service', label: 'Jasa', icon: 'construct-outline' },
+] as const;
+export const kindOf = (type: Kind) => KINDS.find((k) => k.type === type)!;
+
+/** Jenis yang punya produk beserta kategorinya. Kurang dari dua = tidak perlu ditanya. */
+export function kindChoices<T extends Searchable & { type: Kind }>(list: T[], order: readonly string[]) {
+  return KINDS.map((k) => ({ ...k, cats: usedCategories(list.filter((p) => p.type === k.type), order) })).filter((k) => k.cats.length);
+}
+
+export type PickSection<T> = { key: string; title: string; data: T[]; bySource?: boolean; /** Judulnya kategori, dengan tanda jenis di kanan. */ kind?: Kind };
+
+/**
+ * Bagian daftar di Catat transaksi dan kalkulator, terlaris dulu di tiap bagian.
+ * Kategori dipilih: "<Kategori> · N produk", dipisah per sumber bila lebih dari satu.
+ * Selain itu (Semua, cari, filter lain): satu bagian per kategori; jenis berbeda tidak pernah satu bagian.
+ */
+export function pickSections<T extends Searchable & { id: string; type: Kind; sold?: number }>(list: T[], q: string, filter: ProductFilter, order: readonly string[]): PickSection<T>[] {
+  const found = filterProducts(list, q, null)
+    .filter((p) => matchFilter(p, filter))
+    .sort((a, b) => (b.sold ?? 0) - (a.sold ?? 0) || a.name.localeCompare(b.name, 'id', { numeric: true }));
+  if (!found.length) return [];
+  if (filter.category) {
+    const split = bySource(found);
+    if (split) return split.map((s) => ({ ...s, key: s.title }));
+    return [{ key: filter.category, title: `${filter.category} · ${found.length} produk`, data: found }];
   }
-  const top = topSellers(list, 5);
-  const ids = new Set(top.map((p) => p.id));
-  const rest = list.filter((p) => !ids.has(p.id));
-  return [
-    ...(top.length ? [{ title: 'Paling sering laku', data: top }] : []),
-    ...(rest.length ? [{ title: top.length ? 'Produk lainnya' : 'Semua produk', data: rest }] : []),
-  ];
+  return kindChoices(found, order).flatMap((k) =>
+    k.cats.map((c) => ({ key: `${k.type}/${c}`, title: c, kind: k.type, data: found.filter((p) => p.type === k.type && p.category === c) })),
+  );
 }

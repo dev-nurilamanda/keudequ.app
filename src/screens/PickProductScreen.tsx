@@ -2,13 +2,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { heldTotal, type Held } from '../lib/calculator';
 import { isSource, uncutSources, type Wallet } from '../lib/wallets';
-import { Alert, BackHandler, SectionList, StyleSheet, Text, View } from 'react-native';
+import { Alert, BackHandler, ScrollView, SectionList, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SheetModal } from '../components/BottomSheet';
 import { Card } from '../components/Card';
 import { ChipRow } from '../components/Chip';
 import { PillButton } from '../components/PillButton';
+import { KindPicker, PickSectionTitle } from '../components/KindPicker';
 import { ProductRow } from '../components/ProductRow';
 import { RoundButton } from '../components/RoundButton';
 import { SearchField } from '../components/SearchField';
@@ -16,10 +17,10 @@ import { cartCount, cartTotal, newProductLine, type Cart, type CartAction, type 
 import { formatNumber, formatRupiah } from '../lib/format';
 import type { Payment, PaymentAccount } from '../lib/ledger';
 import { formatTime } from '../lib/reports';
-import type { Product } from '../lib/products';
+import type { Product, ProductType } from '../lib/products';
 import { recordSale, type Down } from '../lib/sales';
 import { DEFAULT_CATEGORIES } from '../lib/categories';
-import { fixFilter, NO_FILTER, pickSections, usedCategories, type ProductFilter } from '../lib/search';
+import { fixFilter, kindChoices, kindOf, NO_FILTER, pickSections, usedCategories, type ProductFilter } from '../lib/search';
 import type { AdminTariff, TrxKind } from '../lib/transfer';
 import { colors, font, pressedBg, pressedScale, radius, type } from '../theme';
 import { CheckoutPanel, EMPTY_CHECKOUT, type CheckoutDraft } from './CheckoutPanel';
@@ -57,6 +58,13 @@ export function PickProductScreen(props: Props) {
   // Kosong lagi setiap layar ini dibuka, supaya tidak ada produk yang terasa hilang.
   const [picked, setPicked] = useState<ProductFilter>(NO_FILTER);
   const [filtering, setFiltering] = useState(false);
+  // Digital atau fisik ditanya dulu, dan ditanya lagi untuk barang berikutnya.
+  const [kind, setKind] = useState<ProductType | null>(null);
+  const restart = useCallback(() => {
+    setKind(null);
+    setPicked(NO_FILTER);
+    setQ('');
+  }, []);
   const [sheet, setSheet] = useState<SheetState>(from && cart.length && !from.typed.length ? { kind: 'checkout' } : null);
   const closeSheet = useCallback(() => setSheet(null), []);
   // Uang dari kalkulator benar-benar sudah diterima, jadi tidak ikut kosong saat barangnya diubah.
@@ -71,24 +79,30 @@ export function PickProductScreen(props: Props) {
   // Tambah produk cepat (Nuril 21 Des): null = tertutup; string = nama awal (teks pencarian).
   const [adding, setAdding] = useState<string | null>(null);
 
-  // Tombol kembali Android: tutup layar ini, bukan keluar aplikasi.
+  // Kembali: dari daftar ke pilihan jenis, lalu menutup layar ini (bukan keluar aplikasi).
+  const back = useCallback(() => (kind ? restart() : onBack()), [kind, restart, onBack]);
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      onBack();
+      back();
       return true;
     });
     return () => sub.remove();
-  }, [onBack]);
+  }, [back]);
 
   const all = products ?? [];
   // Produk yang dimatikan ("Masih dijual" = off) tidak ditawarkan di kasir.
-  const list = useMemo(() => all.filter((p) => p.active !== false), [all]);
+  const selling = useMemo(() => all.filter((p) => p.active !== false), [all]);
+  const kinds = useMemo(() => kindChoices(selling, DEFAULT_CATEGORIES), [selling]);
+  const list = useMemo(() => (kind ? selling.filter((p) => p.type === kind) : selling), [selling, kind]);
   const cats = useMemo(() => usedCategories(list, DEFAULT_CATEGORIES), [list]);
   // Pilihan yang tidak lagi punya produk (kategori diganti, produk terakhirnya dimatikan) lepas sendiri.
   const filter = useMemo(() => fixFilter(list, picked), [list, picked]);
-  const sections = useMemo(() => pickSections(list, q, filter), [list, q, filter]);
+  const sections = useMemo(() => pickSections(list, q, filter, DEFAULT_CATEGORIES), [list, q, filter]);
   // Kategori sudah terlihat di deretan chip, jadi tidak ikut dihitung.
   const extra = (['provider', 'source'] as const).filter((k) => filter[k]);
+
+  // Mencari atau memakai filter langsung menampilkan daftar; di sana jenisnya dipisah per bagian.
+  const asking = !kind && kinds.length > 1 && !q.trim() && !filter.category && !extra.length;
 
   const qtyOf = (id: string) => cart.find((l) => l.productId === id)?.qty;
   const byId = (id: string) => all.find((p) => p.id === id);
@@ -153,8 +167,8 @@ export function PickProductScreen(props: Props) {
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <View style={styles.header}>
-        <RoundButton name="chevron-back" label="Kembali ke penjualan" onPress={onBack} />
-        <Text style={[type.navTitle, styles.title]} accessibilityRole="header">Catat transaksi</Text>
+        <RoundButton name="chevron-back" label={kind ? 'Kembali ke jenis produk' : 'Kembali ke penjualan'} onPress={back} />
+        <Text style={[type.navTitle, styles.title]} accessibilityRole="header">{kind ? kindOf(kind).label : 'Catat transaksi'}</Text>
         <RoundButton name="add" label="Tambah produk" onPress={() => setAdding(q.trim())} />
       </View>
       {from ? (
@@ -182,13 +196,13 @@ export function PickProductScreen(props: Props) {
         ) : null}
       </View>
       {/* Jasa agen: bukan produk, punya halaman sendiri. Disembunyikan saat mencari supaya hasil lebih lega. */}
-      {q.trim() || from ? null : (
+      {q.trim() || from || kind ? null : (
         <View style={styles.trxRow}>
           <TrxButton icon="arrow-up" label="Transfer" onPress={() => setTrx('transfer')} />
           <TrxButton icon="arrow-down" label="Tarik tunai" onPress={() => setTrx('withdraw')} />
         </View>
       )}
-      {cats.length > 1 ? (
+      {cats.length > 1 && !asking ? (
         <View style={styles.chips}>
           <ChipRow items={cats} value={filter.category} onChange={(category) => setPicked({ ...filter, category })} />
         </View>
@@ -211,7 +225,11 @@ export function PickProductScreen(props: Props) {
         </View>
       ) : null}
 
-      {list.length === 0 ? (
+      {asking ? (
+        <ScrollView style={styles.flex} keyboardShouldPersistTaps="handled">
+          <KindPicker choices={kinds} onPick={setKind} />
+        </ScrollView>
+      ) : list.length === 0 ? (
         <View style={styles.pad}>
           <Card style={styles.empty}>
             <Text style={font(700, 15)}>Belum ada produk</Text>
@@ -227,7 +245,7 @@ export function PickProductScreen(props: Props) {
           contentContainerStyle={styles.list}
           keyboardShouldPersistTaps="handled"
           stickySectionHeadersEnabled={false}
-          renderSectionHeader={({ section }) => <Text style={[type.section, styles.sectionTitle]}>{section.title}</Text>}
+          renderSectionHeader={({ section }) => <PickSectionTitle section={section} />}
           renderItem={({ item, index, section }) => (
             <View
               style={[
@@ -241,6 +259,7 @@ export function PickProductScreen(props: Props) {
                 first={index === 0}
                 inCart={qtyOf(item.id)}
                 bySource={section.bySource}
+                byCategory={!!section.kind}
                 onPress={() => setSheet({ kind: 'item', productId: item.id })}
               />
             </View>
@@ -291,8 +310,8 @@ export function PickProductScreen(props: Props) {
         onAdded={(id, p) => {
           // Langsung masuk keranjang (jumlah 1); pencarian & filter dikosongkan supaya produknya terlihat.
           upsert(newProductLine(id, p));
-          setQ('');
-          setPicked(NO_FILTER);
+          restart();
+          setKind(p.type);
         }}
         onClose={() => setAdding(null)}
       />
@@ -318,6 +337,7 @@ export function PickProductScreen(props: Props) {
             onClose={() => setSheet(null)}
             onAdd={(line: CartLine) => {
               upsert(line);
+              restart();
               setSheet(null);
             }}
             onPayNow={(line: CartLine) => {
@@ -381,7 +401,6 @@ const styles = StyleSheet.create({
   pad: { padding: 16 },
   empty: { padding: 20, gap: 10 },
   list: { paddingHorizontal: 16, paddingBottom: 24, paddingTop: 4 },
-  sectionTitle: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8 },
   top: { borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card },
   bottom: { borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card },
   notFound: { alignItems: 'center', gap: 6, paddingTop: 48, paddingHorizontal: 24 },

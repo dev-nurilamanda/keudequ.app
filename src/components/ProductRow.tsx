@@ -14,6 +14,7 @@ export function ProductRow({
   onPress,
   inCart,
   bySource,
+  byCategory,
 }: {
   product: Product;
   first: boolean;
@@ -21,11 +22,13 @@ export function ProductRow({
   inCart?: number;
   /** Sumber dan kategorinya sudah terlihat di judul dan chip. */
   bySource?: boolean;
+  /** Kategorinya sudah menjadi judul bagian. */
+  byCategory?: boolean;
 }) {
   const stock = product.stock ?? 0;
   const goods = tracksStock(product);
   const stockText = goods ? (stock <= 0 ? 'Stok habis' : `Stok ${stock}${product.unit ? ` ${product.unit}` : ''}`) : null;
-  const meta = [...(bySource ? [] : [product.source, product.category]), stockText].filter(Boolean).join(' · ');
+  const meta = [...(bySource ? [] : [product.source, byCategory ? undefined : product.category]), stockText].filter(Boolean).join(' · ');
   const warn = goods && stock <= 0;
 
   return (

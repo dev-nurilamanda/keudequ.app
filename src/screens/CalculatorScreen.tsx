@@ -4,6 +4,7 @@ import { Alert, BackHandler, ScrollView, SectionList, StyleSheet, Text, View, us
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Card } from '../components/Card';
 import { Chip, ChipRow } from '../components/Chip';
+import { KindPicker, PickSectionTitle } from '../components/KindPicker';
 import { PillButton } from '../components/PillButton';
 import { Pressable } from '../components/Pressable';
 import { RoundButton } from '../components/RoundButton';
@@ -15,9 +16,9 @@ import { cartCount, newProductLine } from '../lib/cart';
 import { DEFAULT_CATEGORIES } from '../lib/categories';
 import { dayKey } from '../lib/day';
 import { formatNumber, formatRupiah } from '../lib/format';
-import type { Product } from '../lib/products';
+import type { Product, ProductType } from '../lib/products';
 import { formatDay, formatTime } from '../lib/reports';
-import { fixFilter, NO_FILTER, pickSections, usedCategories } from '../lib/search';
+import { fixFilter, kindChoices, kindOf, NO_FILTER, pickSections, usedCategories } from '../lib/search';
 import { useEvent } from '../lib/useEvent';
 import { colors, font, pressedBg, pressedScale, radius, type } from '../theme';
 
@@ -144,18 +145,43 @@ function PickView({ products, calc, dispatch, onDone }: { products: Product[]; c
   const insets = useSafeAreaInsets();
   const [q, setQ] = useState('');
   const [category, setCategory] = useState<string | null>(null);
-  const list = useMemo(() => products.filter((p) => p.active !== false), [products]);
+  // Sama dengan Catat transaksi: digital atau fisik dulu, supaya yang namanya mirip tidak tertukar.
+  const [kind, setKind] = useState<ProductType | null>(null);
+  const selling = useMemo(() => products.filter((p) => p.active !== false), [products]);
+  const kinds = useMemo(() => kindChoices(selling, DEFAULT_CATEGORIES), [selling]);
+  const list = useMemo(() => (kind ? selling.filter((p) => p.type === kind) : selling), [selling, kind]);
+  const asking = !kind && kinds.length > 1 && !q.trim();
+  const back = useEvent(() => {
+    if (!kind) return onDone();
+    setKind(null);
+    setCategory(null);
+    setQ('');
+  });
+  // Terdaftar sesudah milik layar induk, jadi dipanggil lebih dulu.
+  useEffect(() => {
+    if (!kind) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      back();
+      return true;
+    });
+    return () => sub.remove();
+  }, [kind, back]);
   const cats = useMemo(() => usedCategories(list, DEFAULT_CATEGORIES), [list]);
-  const sections = useMemo(() => pickSections(list, q, fixFilter(list, { ...NO_FILTER, category })), [list, q, category]);
+  const sections = useMemo(() => pickSections(list, q, fixFilter(list, { ...NO_FILTER, category }), DEFAULT_CATEGORIES), [list, q, category]);
   const count = cartCount(calc.cart);
   return (
-    <Screen title="Pilih produk" onBack={onDone}>
+    <Screen title={kind ? kindOf(kind).label : 'Pilih produk'} onBack={back}>
       <SearchField value={q} onChangeText={setQ} placeholder="Cari produk" />
-      {cats.length > 1 ? (
+      {cats.length > 1 && !asking ? (
         <View style={styles.cats}>
           <ChipRow items={cats} value={category} onChange={setCategory} />
         </View>
       ) : null}
+      {asking ? (
+        <ScrollView style={styles.flex} keyboardShouldPersistTaps="handled">
+          <KindPicker choices={kinds} onPick={setKind} />
+        </ScrollView>
+      ) : (
       <SectionList
         sections={sections}
         keyExtractor={(p) => p.id}
@@ -165,7 +191,7 @@ function PickView({ products, calc, dispatch, onDone }: { products: Product[]; c
         stickySectionHeadersEnabled={false}
         // Jumlahnya di luar `sections`, jadi daftarnya harus diberi tahu.
         extraData={calc.cart}
-        renderSectionHeader={({ section }) => <Text style={[type.section, styles.sectionTitle]}>{section.title}</Text>}
+        renderSectionHeader={({ section }) => <PickSectionTitle section={section} />}
         renderItem={({ item, index, section }) => {
           const qty = calc.cart.find((l) => l.productId === item.id)?.qty ?? 0;
           const set = (n: number) => dispatch({ type: 'qty', line: newProductLine(item.id, item), qty: n });
@@ -186,6 +212,7 @@ function PickView({ products, calc, dispatch, onDone }: { products: Product[]; c
           </View>
         }
       />
+      )}
       <View style={[styles.done, { paddingBottom: insets.bottom + 12 }]}>
         <PillButton title={count ? `Selesai · ${count} barang · ${formatRupiah(calcTotal(calc))}` : 'Selesai'} onPress={onDone} />
       </View>
@@ -261,7 +288,6 @@ const styles = StyleSheet.create({
   next: { flexBasis: '47%' },
   cats: { paddingTop: 12 },
   list: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 16 },
-  sectionTitle: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, paddingLeft: 16, paddingRight: 12, minHeight: 66 },
   border: { borderTopWidth: 1, borderTopColor: colors.line },
   top: { borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card },

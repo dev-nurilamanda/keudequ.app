@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bySource, filterOptions, fixFilter, matchFilter, NO_FILTER, pickSections } from '../src/lib/search.ts';
+import { bySource, filterOptions, fixFilter, kindChoices, matchFilter, NO_FILTER, pickSections as sections } from '../src/lib/search.ts';
 
-const P = (id, name, category, sold = 0) => ({ id, name, category, sold });
+const ORDER = ['Pulsa', 'Paket Data', 'Token Listrik', 'Voucher', 'Aksesoris'];
+const pickSections = (l, q, f) => sections(l, q, f, ORDER);
+const P = (id, name, category, sold = 0, type = 'digital') => ({ id, name, category, sold, type });
 const list = [
   P('a', 'Pulsa Telkomsel 10.000', 'Pulsa', 9),
   P('b', 'Paket data Telkomsel Combo Sakti 14GB 30 hari', 'Paket Data', 5),
@@ -12,11 +14,31 @@ const list = [
 const cat = (category) => ({ ...NO_FILTER, category });
 const shape = (s) => s.map((x) => [x.title, x.data.map((p) => p.id)]);
 
-test('tanpa filter: Paling sering laku lalu Produk lainnya (seperti sekarang)', () => {
-  assert.deepEqual(shape(pickSections(list, '', NO_FILTER)), [
-    ['Paling sering laku', ['a', 'b']],
-    ['Produk lainnya', ['c', 'd']],
+test('Semua: satu bagian per kategori, terlaris dulu di dalamnya', () => {
+  const more = [...list, P('e', 'Pulsa by.U 5.000', 'Pulsa', 12)];
+  assert.deepEqual(shape(pickSections(more, '', NO_FILTER)), [
+    ['Pulsa', ['e', 'a']],
+    ['Paket Data', ['b', 'c']],
+    ['Token Listrik', ['d']],
   ]);
+});
+
+test('voucher fisik dan paket data yang mirip tidak pernah satu bagian', () => {
+  const twins = [P('v', 'Voucher by.U 10 GB 5 hari', 'Voucher', 9, 'goods'), P('j', 'Jajan 10 GB 5 hari', 'Paket Data', 7)];
+  const s = pickSections(twins, '10 gb', NO_FILTER);
+  assert.deepEqual(s.map((x) => [x.kind, x.title, x.data.map((p) => p.id)]), [['digital', 'Paket Data', ['j']], ['goods', 'Voucher', ['v']]]);
+  // Kategori sama tetapi jenisnya beda juga dipisah, dan kunci bagiannya tidak bentrok.
+  const same = pickSections([twins[0], P('g', 'Voucher game', 'Voucher')], '', NO_FILTER);
+  assert.deepEqual(same.map((x) => x.key), ['digital/Voucher', 'goods/Voucher']);
+});
+
+test('pilihan jenis hanya yang punya produk, dengan kategorinya', () => {
+  const twins = [...list, P('v', 'Voucher', 'Voucher', 0, 'goods')];
+  assert.deepEqual(kindChoices(twins, ORDER).map((k) => [k.label, k.cats]), [
+    ['Produk Digital', ['Pulsa', 'Paket Data', 'Token Listrik']],
+    ['Produk Fisik', ['Voucher']],
+  ]);
+  assert.equal(kindChoices(list, ORDER).length, 1);
 });
 
 test('filter kategori: hanya kategori itu, judul berisi jumlah, terlaris dulu', () => {
@@ -25,11 +47,11 @@ test('filter kategori: hanya kategori itu, judul berisi jumlah, terlaris dulu', 
 
 test('filter kategori + cari bekerja bersama', () => {
   assert.deepEqual(shape(pickSections(list, 'by.u', cat('Paket Data'))), [['Paket Data · 1 produk', ['c']]]);
-  assert.deepEqual(shape(pickSections(list, 'telkomsel', NO_FILTER)), [['Hasil pencarian', ['a', 'b']]]);
+  assert.deepEqual(shape(pickSections(list, 'telkomsel', NO_FILTER)), [['Pulsa', ['a']], ['Paket Data', ['b']]]);
   assert.deepEqual(pickSections(list, 'xl', cat('Paket Data')), []);
 });
 
-const Q = (id, category, provider, source) => ({ id, name: id, category, provider, source });
+const Q = (id, category, provider, source) => ({ id, name: id, category, provider, source, type: category === 'Aksesoris' ? 'goods' : 'digital' });
 const shop = [
   Q('d1', 'Paket Data', 'Telkomsel', 'Dana'),
   Q('d2', 'Paket Data', 'by.U', 'Server A'),
@@ -48,7 +70,7 @@ test('filter: provider hanya untuk kategori yang memakainya, pilihan hanya yang 
 test('filter: "Dana" dan "DANA" sumber yang sama; ketiganya bekerja bersama', () => {
   assert.deepEqual(shop.filter((p) => matchFilter(p, { ...NO_FILTER, source: 'DANA' })).map((p) => p.id), ['d1', 'd3']);
   assert.deepEqual(shape(pickSections(shop, '', { category: 'Paket Data', provider: 'by.U', source: 'DANA' })), [['Paket Data · 1 produk', ['d3']]]);
-  assert.deepEqual(shape(pickSections(shop, '', { ...NO_FILTER, source: 'Server A' })), [['2 produk', ['d2', 't1']]]);
+  assert.deepEqual(shape(pickSections(shop, '', { ...NO_FILTER, source: 'Server A' })), [['Paket Data', ['d2']], ['Token Listrik', ['t1']]]);
 });
 
 test('filter: ganti kategori melepas pilihan yang tidak lagi cocok', () => {
