@@ -264,7 +264,7 @@ export function PickProductScreen(props: Props) {
         <SectionList
           sections={sections}
           keyExtractor={(p) => p.id}
-          style={styles.flex}
+          style={styles.scroll}
           contentContainerStyle={styles.list}
           keyboardShouldPersistTaps="handled"
           stickySectionHeadersEnabled={false}
@@ -426,7 +426,9 @@ const styles = StyleSheet.create({
   title: { flex: 1, textAlign: 'center' },
   pad: { padding: 16 },
   empty: { padding: 20, gap: 10 },
-  list: { paddingHorizontal: 16, paddingBottom: 24, paddingTop: 4 },
+  // Jarak tetap di bawah pill: yang digulir tidak terpotong menempel di tepinya (Nuril 1 Jan).
+  scroll: { flex: 1, marginTop: 10 },
+  list: { paddingHorizontal: 16, paddingBottom: 24 },
   top: { borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card },
   bottom: { borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card },
   notFound: { alignItems: 'center', gap: 6, paddingTop: 48, paddingHorizontal: 24 },

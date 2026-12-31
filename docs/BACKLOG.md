@@ -1069,3 +1069,6 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 - Daftar Catat transaksi dan kalkulator dipisah "Voucher · by.U", "Voucher · Telkomsel". Satu merek = tetap satu bagian.
 - "Kartu Paket" menggantikan "Perdana" di pilihan; produk yang sudah memakai "Perdana" tidak berubah.
 - Kartu Jenis produk sama tinggi.
+
+## Build #118: jarak daftar dari pill kategori (temuan Nuril 1 Jan, dikerjakan)
+- Catat transaksi dan Pilih produk di kalkulator: daftar yang digulir berhenti 10 di bawah pill, tidak lagi terpotong menempel.

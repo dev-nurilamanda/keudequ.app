@@ -185,7 +185,7 @@ function PickView({ products, calc, dispatch, onDone }: { products: Product[]; c
       <SectionList
         sections={sections}
         keyExtractor={(p) => p.id}
-        style={styles.flex}
+        style={styles.scroll}
         contentContainerStyle={styles.list}
         keyboardShouldPersistTaps="handled"
         stickySectionHeadersEnabled={false}
@@ -287,7 +287,9 @@ const styles = StyleSheet.create({
   keyShort: { height: 44 },
   next: { flexBasis: '47%' },
   cats: { paddingTop: 12 },
-  list: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 16 },
+  // Jarak tetap di bawah pill: yang digulir tidak terpotong menempel di tepinya (Nuril 1 Jan).
+  scroll: { flex: 1, marginTop: 10 },
+  list: { paddingHorizontal: 16, paddingBottom: 16 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, paddingLeft: 16, paddingRight: 12, minHeight: 66 },
   border: { borderTopWidth: 1, borderTopColor: colors.line },
   top: { borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card },
