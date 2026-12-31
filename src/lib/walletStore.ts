@@ -1,4 +1,5 @@
-import { dayKey, monthRange } from './day';
+import { dayLock, type DayLock } from './closing';
+import { backAt, closeDay, dayKey, monthRange } from './day';
 import {
   collection,
   deleteDoc,
@@ -320,6 +321,28 @@ export function recordShare(
 /** Jurnal pembagian laba satu bulan. `sure` = jawaban server, bukan hanya cache HP (HP baru bisa belum tahu). */
 export const useShareJournals = (bizId: string, month: string, enabled: boolean) => useMonthTag(bizId, 'share', month, enabled);
 
+/** Boleh menulis ke hari `day`? null = tidak ditanya. */
+export function useDayLock(bizId: string, day: string | null): DayLock {
+  const today = dayKey();
+  const month = (day ?? today).slice(0, 7);
+  const share = useShareJournals(bizId, month, day !== null && month !== today.slice(0, 7));
+  return dayLock(day ?? today, today, share);
+}
+
+/** Jurnal batal & pulih satu penjualan (indeks bawaan). null = belum dimuat. */
+export function useSaleToggles(bizId: string, saleId: string | null) {
+  const [got, setGot] = useState<{ saleId: string; journals: Journal[] } | null>(null);
+  useEffect(() => {
+    if (!saleId) return;
+    return onSnapshot(
+      query(collection(getFirestore(), `businesses/${bizId}/journal`), where('ref', '==', saleId)),
+      (snap) => setGot({ saleId, journals: snap.docs.map((d) => toJournal(d.id, d.data(), d.metadata.hasPendingWrites)).filter((j) => j.kind === 'void' || j.kind === 'unvoid') }),
+      () => setGot(null),
+    );
+  }, [bizId, saleId]);
+  return got && got.saleId === saleId ? got.journals : null;
+}
+
 /** Ambil darurat bulan sebelumnya yang memotong jatah bulan ini. */
 export const useBorrowed = (bizId: string, month: string, enabled: boolean) => useMonthTag(bizId, 'next', month, enabled);
 
@@ -374,11 +397,13 @@ export function unsettleBon(bizId: string, uid: string, saleId: string, journals
 
 /**
  * Simpan hitungan fisik laci. `diff` = fisik − saldo laci di catatan saat ini juga.
- * Boleh kapan saja; selisihnya tercatat pada saat dihitung, tidak pernah mundur ke hari sebelumnya.
+ * Boleh kapan saja. Sampai jam 01.00 masih masuk hari kemarin (closeDay).
  */
 export function countDrawer(bizId: string, uid: string, counted: number, diff: number) {
   const batch = writeBatch(getFirestore());
-  addJournal(batch, bizId, uid, { kind: 'move', note: 'Hitung fisik laci', lines: countLines(diff), meta: { act: 'count', counted } });
+  const now = Date.now();
+  const at = backAt(closeDay(new Date(now)), now);
+  addJournal(batch, bizId, uid, { kind: 'move', note: 'Hitung fisik laci', lines: countLines(diff), meta: { act: 'count', counted, ...(at === now ? {} : { done: now }) }, at });
   return batch.commit();
 }
 

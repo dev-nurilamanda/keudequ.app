@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type ViewStyle } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { Card, Divider } from '../components/Card';
@@ -14,7 +14,7 @@ import { downError } from '../lib/bon';
 import { discountOf, discountOptions, fromKey } from '../lib/discount';
 import { formatNumber, formatRupiah } from '../lib/format';
 import { useKeyboardOpen } from '../lib/useKeyboardOpen';
-import { lastPairFee, recordTransfer } from '../lib/sales';
+import { lastPairFee, recordTransfer, type Placed } from '../lib/sales';
 import {
   adminFor,
   defaultFee,
@@ -43,6 +43,9 @@ type Props = {
   tariff: AdminTariff;
   /** Daftar diskon siap pakai (Pengaturan → Diskon). */
   discounts: number[];
+  /** Pilihan hari untuk catatan pengganti. */
+  dayChoice?: ReactNode;
+  placed?: Placed;
   onClose: () => void;
   onSaved: (message: string) => void;
 };
@@ -79,7 +82,7 @@ const num = (s: string) => Number(s || 0);
  * Transfer & Tarik tunai (halaman penuh, keputusan Nuril 20 Des).
  * Dicatat SESUDAH transaksi selesai. Admin & biaya bank terisi otomatis, tetap bisa diubah.
  */
-export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff, discounts, onClose, onSaved }: Props) {
+export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff, discounts, dayChoice, placed, onClose, onSaved }: Props) {
   const visible = initialKind !== null;
   const [kind, setKind] = useState<TrxKind>('transfer');
   const [nominal, setNominal] = useState('');
@@ -202,7 +205,7 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
     const err = validateTrx(input, platform) ?? downError(money.customerPays, downNum, downWallet?.id);
     if (err || !platform || !wallets) return Alert.alert('Periksa lagi', err ?? 'Dompet belum dimuat.');
     try {
-      const res = recordTransfer({ ...input, businessId: bizId, cashierUid: uid, platform, pair, note, wallets, ...(downNum && downWallet ? { down: { amount: downNum, wallet: downWallet } } : {}) });
+      const res = recordTransfer({ ...placed, ...input, businessId: bizId, cashierUid: uid, platform, pair, note, wallets, ...(downNum && downWallet ? { down: { amount: downNum, wallet: downWallet } } : {}) });
       res.synced.catch((e: Error) => Alert.alert('Server menolak transaksi', e.message));
       rememberWallet(kind, input.walletId);
       onSaved(`${res.title} tercatat · ${owed ? `bon ${debtor.trim()} ${downNum ? 'sisa ' : ''}${formatRupiah(money.customerPays - downNum)}` : `untung ${formatRupiah(money.profit)}`}`);
@@ -250,6 +253,7 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
     >
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         <SegmentedControl options={KIND_OPTIONS} value={kind} onChange={setKind} />
+        {dayChoice}
 
         <Card>
           <FormRow label="Nominal">

@@ -7,7 +7,7 @@ import { fieldError, MoneyInput } from '../components/FormRow';
 import { PillButton } from '../components/PillButton';
 import { Sheet } from '../components/Sheet';
 import { saveChecks } from '../lib/business';
-import { dayKey } from '../lib/day';
+import { closeDay } from '../lib/day';
 import { formatNumber, parseQty, qtyText } from '../lib/format';
 import type { Product } from '../lib/products';
 import { makeCheck, type Check, type Checks } from '../lib/reconcile';
@@ -16,7 +16,7 @@ import type { Wallet } from '../lib/wallets';
 import { colors, font, pressedBg, pressedScale, type } from '../theme';
 
 /** "02.30" bila hari ini, selain itu "26 Des". */
-export const checkedWhen = (at: number) => (dayKey(new Date(at)) === dayKey() ? formatTime(at) : formatShortDay(dayKey(new Date(at))));
+export const checkedWhen = (at: number) => (closeDay(new Date(at)) === closeDay() ? formatTime(at) : formatShortDay(closeDay(new Date(at))));
 
 export function ReconTag({ tone, text }: { tone: 'ok' | 'diff' | 'todo'; text: string }) {
   const c = tone === 'ok' ? colors.profit : tone === 'diff' ? colors.loss : '#8A4B00';

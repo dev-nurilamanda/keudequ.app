@@ -66,7 +66,7 @@ export function MonthReportView({ bizId, uid, month, isOwner, ended, bons, walle
         </View>
         {r.lateNet ? (
           <Text style={[font(500, 12.5, colors.heroMuted), styles.diff]}>
-            Termasuk batal penjualan bulan lain {r.lateNet > 0 ? '+' : '−'}{formatNumber(Math.abs(r.lateNet))}
+            Termasuk batal penjualan hari lain {r.lateNet > 0 ? '+' : '−'}{formatNumber(Math.abs(r.lateNet))}
           </Text>
         ) : null}
         {r.drawerDiff ? (

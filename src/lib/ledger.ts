@@ -48,6 +48,8 @@ export type Sale = {
   day: string;
   negativeStock: string[];
   voided: boolean;
+  /** Waktu sebenarnya dicatat, bila dimasukkan ke hari sebelumnya. */
+  recordedAt?: number;
   /** Hari terakhir kali dibatalkan atau dipulihkan; kosong = belum pernah. */
   toggledOn?: string;
   /** Ada = transaksi Transfer / Tarik tunai (jasa agen): total = admin, profit = admin − biaya bank. */

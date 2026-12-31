@@ -38,6 +38,7 @@ import { LoansScreen } from './LoansScreen';
 import { NotesScreen } from './NotesScreen';
 import { ReconcileScreen } from './ReconcileScreen';
 import { ReportsScreen } from './ReportsScreen';
+import type { Replace } from './SaleDetailSheet';
 import { ShareRuleSheet } from './ShareRuleSheet';
 import { TariffSheet } from './TariffSheet';
 
@@ -49,6 +50,7 @@ type Props = {
   wallets: Wallet[] | null;
   products: Product[] | null;
   productExists: (id: string) => boolean;
+  onReplace: (r: Replace) => void;
   /** "Lihat transaksi" di Laporan → tab Penjualan pada hari itu. */
   onOpenDay: (day: string) => void;
   /** Ketuk dompet di Laporan → mutasinya di tab Dompet. */
@@ -77,7 +79,7 @@ const SYNC_SUB: Record<SyncStatus['state'], string> = {
  * Tab "Lainnya" (dulu Pengaturan): akun paling atas (judul bagian = nama pemilik), lalu Catatan usaha
  * (Laporan), Pengaturan, Data. Akun, Laporan & Data dibuka sebagai halaman sendiri; Pengeluaran jadi tab (Nuril 21 Des).
  */
-export const SettingsScreen = memo(function SettingsScreen({ user, business, sync, todaySales, wallets, products, productExists, onOpenDay, onOpenWallet, onSettle, notes, notesRequest }: Props) {
+export const SettingsScreen = memo(function SettingsScreen({ user, business, sync, todaySales, wallets, products, productExists, onReplace, onOpenDay, onOpenWallet, onSettle, notes, notesRequest }: Props) {
   const [open, setOpen] = useState<'export' | 'tariff' | 'discount' | 'share' | 'money' | null>(null);
   const [page, setPage] = useState<'account' | 'reports' | 'recon' | 'history' | 'notes' | 'loans' | 'data' | 'about' | null>(null);
   const [seenRequest, setSeenRequest] = useState<object | null>(null);
@@ -170,6 +172,7 @@ export const SettingsScreen = memo(function SettingsScreen({ user, business, syn
         wallets={wallets}
         sync={sync}
         productExists={productExists}
+        onReplace={onReplace}
         onBack={() => setPage(null)}
       />
     );

@@ -18,6 +18,8 @@ export type HistoryIcon = 'sale' | 'debt' | 'transfer' | 'withdraw' | 'void' | '
 export type HistoryEvent = {
   id: string;
   at: number;
+  /** Waktu sebenarnya dicatat, bila dimasukkan ke hari sebelumnya. */
+  done?: number;
   groups: string[];
   icon: HistoryIcon;
   title: string;
@@ -109,10 +111,11 @@ export function historyEvents(input: {
     const base = {
       id: j.id,
       at: j.at,
+      done: j.meta?.done,
       lines: j.lines.filter((l) => l.amt !== 0).map((l) => ({ account: accountName(l.acc, j.meta?.trx, wallets), amt: l.amt })),
       pending: !!j.pending,
     };
-    const add = (e: Omit<HistoryEvent, 'id' | 'at' | 'lines' | 'pending'>) => out.push({ ...base, ...e });
+    const add = (e: Omit<HistoryEvent, 'id' | 'at' | 'done' | 'lines' | 'pending'>) => out.push({ ...base, ...e });
 
     switch (j.kind) {
       case 'sale':
@@ -263,6 +266,7 @@ export function historyEvents(input: {
     out.push({
       id: `sale:${s.id}`,
       at: s.clientCreatedAt,
+      done: s.recordedAt,
       groups: debt ? ['Penjualan', 'Piutang'] : ['Penjualan'],
       icon: debt ? 'debt' : 'sale',
       title: saleTitle(s.items),

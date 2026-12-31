@@ -53,13 +53,13 @@ const STICKY = [1];
  * ‹ › di kepala membuka hari lain (riwayat); penjualan baru selalu tercatat hari ini.
  */
 export const SalesScreen = memo(function SalesScreen({ day, today, onChangeDay, sales, booked, settled, paidBons, walletName, error, sync, cartCount, toast, onStart, onSettle, onCalc, held, onOpenSale }: Props) {
-  const { sum, rows } = useMemo(() => {
+  const { sum, rows, counted } = useMemo(() => {
     const list = error ? [] : (sales ?? []);
     const all: Row[] = [
       ...list.map((sale) => ({ id: sale.id, at: sale.clientCreatedAt, sale })),
       ...(error || !sales ? [] : settled).map((pay) => ({ id: pay.id, at: pay.at, pay })),
     ];
-    return { sum: summarize(error ? [] : (booked ?? [])), rows: all.sort((a, b) => b.at - a.at) };
+    return { sum: summarize(error ? [] : (booked ?? [])), counted: new Set((booked ?? []).filter((s) => !s.voided).map((s) => s.id)), rows: all.sort((a, b) => b.at - a.at) };
   }, [sales, booked, settled, error]);
   const isToday = day === today;
   const dayLabel = formatDay(day);
@@ -167,7 +167,7 @@ export const SalesScreen = memo(function SalesScreen({ day, today, onChangeDay, 
               ) : (
                 <View style={styles.sheet}>
                   {'sale' in item ? (
-                    <SaleCard sale={item.sale} paid={paidBons.has(item.id)} onOpen={onOpenSale} />
+                    <SaleCard sale={item.sale} late={item.sale.voided && counted.has(item.id)} paid={paidBons.has(item.id)} onOpen={onOpenSale} />
                   ) : (
                     <SettlementCard pay={item.pay} walletName={walletName} onOpen={onOpenSale} />
                   )}

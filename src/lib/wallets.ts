@@ -56,7 +56,7 @@ export type Journal = {
   lines: Line[];
   wallets: string[];
   /** Nama dompet asal/tujuan saat pindah saldo (nama boleh diganti kemudian, jurnal tidak). */
-  meta?: { from?: string; to?: string; trx?: 'transfer' | 'withdraw'; cat?: string; act?: MoveAct; counted?: number; feeBy?: string; /** Piutang lain: siapa, dan janji kembali "yyyy-mm-dd". */ who?: string; due?: string; /** Pembagian laba bulan "yyyy-mm" ini. */ share?: string; /** Bagian yang tetap jadi modal saat dibagi. */ kept?: number; /** Ambil darurat: `nextAmt` dari jurnal ini memotong jatah bulan `next` ("yyyy-mm"). */ next?: string; nextAmt?: number; /** Batal/pulih: hari penjualannya, supaya koreksi bulan lain dikenali (closing.ts). */ of?: string };
+  meta?: { from?: string; to?: string; trx?: 'transfer' | 'withdraw'; cat?: string; act?: MoveAct; counted?: number; feeBy?: string; /** Piutang lain: siapa, dan janji kembali "yyyy-mm-dd". */ who?: string; due?: string; /** Pembagian laba bulan "yyyy-mm" ini. */ share?: string; /** Bagian yang tetap jadi modal saat dibagi. */ kept?: number; /** Ambil darurat: `nextAmt` dari jurnal ini memotong jatah bulan `next` ("yyyy-mm"). */ next?: string; nextAmt?: number; /** Batal/pulih: hari penjualannya, supaya koreksi bulan lain dikenali (closing.ts). */ of?: string; /** Batal/pulih yang masuk hari ini, bukan hari penjualannya. */ late?: boolean; /** Waktu sebenarnya dicatat, bila `at` ditaruh di hari sebelumnya. */ done?: number };
   /** UID pencatat. */
   by?: string;
   pending?: boolean;

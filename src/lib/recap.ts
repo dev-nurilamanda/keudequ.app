@@ -133,7 +133,7 @@ export type Recap = {
   drawerBalance: number;
   drawerDiff: number;
   netProfit: number;
-  /** Batal/pulih penjualan bulan lain hari itu; sudah termasuk di pendapatan, HPP, dan biaya bank. */
+  /** Batal/pulih penjualan hari lain yang masuk hari itu; sudah termasuk di pendapatan, HPP, dan biaya bank. */
   late: Late[];
   lateNet: number;
   /** Uang pribadi pemilik yang masuk hari itu (saldo awal + tambah modal). Tidak mengubah untung. */

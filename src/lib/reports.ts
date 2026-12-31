@@ -23,5 +23,8 @@ export const monthOf = (day: string) => MONTH_FMT.format(new Date(Number(day.sli
 const TIME_FMT = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit' });
 export const formatTime = (ms: number) => TIME_FMT.format(new Date(ms));
 
+/** Jam di daftar. Yang dimasukkan ke hari lalu tidak punya jam di hari itu: sebut kapan dicatatnya. */
+export const listTime = (at: number, done?: number) => (done ? `Dicatat ${formatShortDay(calendarKey(new Date(done)))} ${formatTime(done)}` : formatTime(at));
+
 /** Tanggal dan jam kejadian yang sebenarnya: "Jum, 25 Des · 01.19". Jangan menggabungkan `day` pembukuan dengan jam. */
 export const formatWhen = (ms: number) => `${formatDay(calendarKey(new Date(ms)))} · ${formatTime(ms)}`;

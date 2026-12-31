@@ -4,8 +4,7 @@ import { Pressable } from './Pressable';
 import type { Settlement } from '../lib/bon';
 import { formatNumber } from '../lib/format';
 import { paymentLabel, saleCost, saleTitle, type Sale } from '../lib/ledger';
-import { closedBefore } from '../lib/closing';
-import { formatShortDay, formatTime } from '../lib/reports';
+import { formatShortDay, formatTime, listTime } from '../lib/reports';
 import { CASH_WALLET } from '../lib/wallets';
 import { colors, font } from '../theme';
 
@@ -19,7 +18,7 @@ const RULE = 'rgba(16,20,24,0.10)';
  * Satu transaksi = baris keterangan (jam | cara bayar) + kartu (nama, lalu Modal/Jual/Untung).
  * Ketuk kartu → detail. Nama orang berutang hanya tampil di detail.
  */
-export const SaleCard = memo(function SaleCard({ sale, paid, onOpen }: { sale: Sale; /** Bon ini sudah lunas (lihat paidBonIds). */ paid?: boolean; onOpen: (saleId: string) => void }) {
+export const SaleCard = memo(function SaleCard({ sale, late, paid, onOpen }: { sale: Sale; /** Batalnya masuk hari lain: penjualan ini tetap dihitung di harinya. */ late?: boolean; /** Bon ini sudah lunas (lihat paidBonIds). */ paid?: boolean; onOpen: (saleId: string) => void }) {
   const off = sale.voided;
   const bon = sale.paymentMethod === 'debt' && !off;
   const debt = bon && !paid;
@@ -32,12 +31,12 @@ export const SaleCard = memo(function SaleCard({ sale, paid, onOpen }: { sale: S
   const profitColor = off ? colors.faint : loss ? colors.loss : colors.profit;
   // Transfer / Tarik tunai: dompet yang dipakai, dan kolom Biaya bank / Admin (bukan Modal / Jual).
   const trx = sale.trx;
-  const method = off ? (sale.toggledOn && closedBefore(sale.day, sale.toggledOn) ? `Batal ${formatShortDay(sale.toggledOn)}` : 'Dibatalkan') : bon ? 'Lunas' : trx ? trx.walletName : paymentLabel({ ...sale, debtor: undefined });
+  const method = off ? (late && sale.toggledOn ? `Batal ${formatShortDay(sale.toggledOn)}` : 'Dibatalkan') : bon ? 'Lunas' : trx ? trx.walletName : paymentLabel({ ...sale, debtor: undefined });
 
   return (
     <View style={styles.item}>
       <View style={styles.meta}>
-        <Text style={styles.metaText}>{formatTime(sale.clientCreatedAt)}</Text>
+        <Text style={styles.metaText}>{listTime(sale.clientCreatedAt, sale.recordedAt)}</Text>
         <View style={styles.metaRight}>
           {debt ? (
             <View style={styles.debt}>
@@ -53,7 +52,7 @@ export const SaleCard = memo(function SaleCard({ sale, paid, onOpen }: { sale: S
       <Pressable
         onPress={() => onOpen(sale.id)}
         accessibilityRole="button"
-        accessibilityLabel={`${title}, ${formatTime(sale.clientCreatedAt)}, ${debt ? 'Utang' : method}${pending}, ${trx ? 'admin' : 'jual'} ${formatNumber(sale.total)}, ${loss ? 'rugi' : 'untung'} ${formatNumber(Math.abs(sale.profit))}`}
+        accessibilityLabel={`${title}, ${listTime(sale.clientCreatedAt, sale.recordedAt)}, ${debt ? 'Utang' : method}${pending}, ${trx ? 'admin' : 'jual'} ${formatNumber(sale.total)}, ${loss ? 'rugi' : 'untung'} ${formatNumber(Math.abs(sale.profit))}`}
         style={({ pressed }) => [styles.card, debt && styles.debtCard, pressed && { backgroundColor: debt ? DEBT_PRESSED : colors.pressed }]}
       >
         <Text style={[font(600, 15, ink), strike]} numberOfLines={2}>

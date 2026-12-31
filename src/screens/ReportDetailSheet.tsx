@@ -78,7 +78,7 @@ export function ReportDetailSheet({ detail, day, isToday, isOwner, recap: r, dra
             ['HPP (modal terjual)', minus(r.cost)],
             ['Pengeluaran', minus(r.expense), r.bankFee ? `Termasuk biaya bank transfer ${formatNumber(r.bankFee)}` : undefined],
             ['Selisih laci', signed(r.drawerDiff), r.counted ? undefined : 'Laci belum dihitung'],
-            ['Untung bersih', formatNumber(r.netProfit), r.late.length ? `Termasuk batal penjualan bulan lain ${signed(r.lateNet)}` : undefined, true, r.netProfit < 0 ? colors.loss : colors.profit],
+            ['Untung bersih', formatNumber(r.netProfit), r.late.length ? `Termasuk batal penjualan hari lain ${signed(r.lateNet)}` : undefined, true, r.netProfit < 0 ? colors.loss : colors.profit],
           ]}
         />
       );

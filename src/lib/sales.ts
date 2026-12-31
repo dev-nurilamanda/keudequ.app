@@ -19,7 +19,7 @@ import { isApart, isOwed, trxLines, trxMoney, trxTitle, type Platform, type TrxI
 import { findPlatform } from './platforms';
 import { addJournal, addSettlement } from './walletStore';
 import { CASH_WALLET, reverseLines, saleLines, type Wallet } from './wallets';
-import { dayKey, dayRange, monthRange } from './day';
+import { backAt, dayKey, dayRange, monthRange } from './day';
 
 export type { Payment, PaymentMethod, Sale, SaleItem } from './ledger';
 
@@ -35,6 +35,15 @@ export { dayKey, fromDayKey, shiftDay, startOfDay } from './day';
 
 /** Bayar sebagian saat bon dibuat: pelunasan pertama, disimpan di batch yang sama dengan penjualannya. */
 export type Down = { amount: number; wallet: Pick<Wallet, 'id' | 'name'> };
+
+/** Catatan pengganti (Nuril 1 Jan): boleh masuk hari transaksi yang dibatalkan. Kosong = hari ini. */
+export type Placed = { day?: string; replaces?: string };
+
+const placed = ({ day, replaces }: Placed) => {
+  const now = Date.now();
+  const at = day ? backAt(day, now) : now;
+  return { at, day: dayKey(new Date(at)), late: at === now ? undefined : now, extra: { ...(at === now ? {} : { recordedAt: now }), ...(replaces ? { replaces } : {}) } };
+};
 
 export type RecordSaleInput = {
   businessId: string;
@@ -54,7 +63,7 @@ export type RecordSaleInput = {
   productExists: (productId: string) => boolean;
   /** Dompet saat ini; null = belum dimuat → penjualan tidak dijurnal (Dompet tidak tersentuh). */
   wallets: Wallet[] | null;
-};
+} & Placed;
 
 export function recordSale(input: RecordSaleInput) {
   const { businessId, cashierUid, cart, payment, paid, note, stockOf, productExists, wallets } = input;
@@ -100,7 +109,7 @@ export function recordSale(input: RecordSaleInput) {
   const accountId = payment.kind === 'account' ? payment.account.id : undefined;
 
   const cashPaid = !split && payment.kind === 'cash' && paid > 0 ? paid : total;
-  const day = dayKey();
+  const { at, day, late, extra } = placed(input);
   const sale: Record<string, unknown> = {
     items,
     total,
@@ -110,9 +119,10 @@ export function recordSale(input: RecordSaleInput) {
     change: Math.max(0, cashPaid - total),
     cashierUid,
     createdAt: serverTimestamp(),
-    clientCreatedAt: Date.now(),
+    clientCreatedAt: at,
     day,
     negativeStock,
+    ...extra,
   };
   if (discount) sale.discount = discount;
   if (note.trim()) sale.note = note.trim().slice(0, 200);
@@ -128,7 +138,8 @@ export function recordSale(input: RecordSaleInput) {
       note: saleTitle(cart),
       lines,
       ref: saleRef.id,
-      at: sale.clientCreatedAt as number,
+      at,
+      ...(late ? { meta: { done: late } } : {}),
     });
   }
   if (input.down && payment.kind === 'debt') {
@@ -170,7 +181,7 @@ export type RecordTransferInput = TrxInput & {
   /** Hanya untuk transfer yang diutang. */
   down?: Down;
   wallets: Wallet[];
-};
+} & Placed;
 
 /**
  * Transfer / Tarik tunai = penjualan JASA (tampil di daftar Penjualan, bisa dibatalkan seperti biasa):
@@ -179,7 +190,7 @@ export type RecordTransferInput = TrxInput & {
  * Satu batch: penjualan + jurnal + saldo dompet + ringkasan harian. Aman offline.
  */
 export function recordTransfer(input: RecordTransferInput) {
-  const { businessId, cashierUid, platform, pair, note, down, wallets, ...t } = input;
+  const { businessId, cashierUid, platform, pair, note, down, wallets, day: onDay, replaces, ...t } = input;
   const wallet = wallets.find((w) => w.id === t.walletId);
   if (!wallet) throw new Error('Dompet tidak ditemukan.');
   if (!wallets.some((w) => w.id === CASH_WALLET)) throw new Error('Laci tunai belum ada.');
@@ -191,8 +202,7 @@ export function recordTransfer(input: RecordTransferInput) {
   const money = trxMoney(t);
   const lines = trxLines(t);
   const title = trxTitle(t.kind, t.nominal, platform);
-  const at = Date.now();
-  const day = dayKey(new Date(at));
+  const { at, day, late, extra } = placed({ day: onDay, replaces });
   const trx: SaleTrx = {
     kind: t.kind,
     nominal: t.nominal,
@@ -228,6 +238,7 @@ export function recordTransfer(input: RecordTransferInput) {
     negativeStock: [],
     trx,
     journal: lines,
+    ...extra,
   };
   if (note.trim()) sale.note = note.trim().slice(0, 200);
 
@@ -238,7 +249,7 @@ export function recordTransfer(input: RecordTransferInput) {
     lines,
     ref: saleRef.id,
     at,
-    meta: t.kind === 'transfer' ? { trx: 'transfer', to: platform.short } : { trx: 'withdraw', from: platform.short },
+    meta: { ...(t.kind === 'transfer' ? { trx: 'transfer', to: platform.short } : { trx: 'withdraw', from: platform.short }), ...(late ? { done: late } : {}) },
   });
   if (down && isOwed(t)) {
     addSettlement(batch, businessId, cashierUid, down.wallet, { saleId: saleRef.id, amount: down.amount, note: `${(t.debtor ?? '').trim()} · ${title}` }, at + 1);
@@ -281,7 +292,7 @@ export async function lastPairFee(bizId: string, pair: string): Promise<number |
 /**
  * Batalkan / pulihkan transaksi (ADR-008). Semua efeknya dibalik dalam satu batch:
  * stok kembali, jumlah terjual & ringkasan harian dikurangi. Data penjualan tetap ada.
- * `of` = hari penjualannya: pembatalan di bulan lain dikoreksi di bulan pembatalan (closing.ts).
+ * `onSaleDay` = masuk hari penjualannya (salah catat); tidak = masuk hari ini (lihat closing.ts).
  */
 export function setSaleVoided(
   businessId: string,
@@ -289,6 +300,7 @@ export function setSaleVoided(
   voided: boolean,
   uid: string,
   productExists: (productId: string) => boolean,
+  onSaleDay: boolean,
 ) {
   const db = getFirestore();
   const biz = `businesses/${businessId}`;
@@ -315,12 +327,16 @@ export function setSaleVoided(
   );
   // Penjualan yang dijurnal: saldo dompet ikut dibalik lewat jurnal kebalikan (jurnal lama tidak diubah).
   if (sale.journal && sale.journal.length >= 2) {
+    const now = Date.now();
+    const past = sale.day < dayKey(new Date(now));
+    const back = past && onSaleDay;
     addJournal(batch, businessId, uid, {
+      at: back ? backAt(sale.day, now) : now,
       kind: voided ? 'void' : 'unvoid',
       note: saleTitle(sale.items),
       lines: voided ? reverseLines(sale.journal) : sale.journal,
       ref: sale.id,
-      meta: { of: sale.day, ...(sale.trx ? { trx: sale.trx.kind } : {}) },
+      meta: { of: sale.day, ...(back ? { done: now } : past ? { late: true } : {}), ...(sale.trx ? { trx: sale.trx.kind } : {}) },
     });
   }
   return batch.commit();
@@ -346,6 +362,7 @@ export function toSale(id: string, d: Record<string, unknown>, pending: boolean)
     paid: Number(d.paid ?? d.total ?? 0),
     change: Number(d.change ?? 0),
     clientCreatedAt: created,
+    recordedAt: typeof d.recordedAt === 'number' ? d.recordedAt : undefined,
     day: (d.day as string) ?? dayKey(new Date(created)),
     negativeStock: (d.negativeStock as string[]) ?? [],
     voided: d.voided === true,

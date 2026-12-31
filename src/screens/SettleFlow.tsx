@@ -16,7 +16,7 @@ import { formatWhen } from '../lib/reports';
 import { settleBons } from '../lib/walletStore';
 import { CASH_WALLET, type Journal, type Wallet } from '../lib/wallets';
 import { colors, font, type } from '../theme';
-import { SaleDetailPanel } from './SaleDetailSheet';
+import { SaleDetailPanel, type Replace } from './SaleDetailSheet';
 
 type Props = {
   visible: boolean;
@@ -29,13 +29,14 @@ type Props = {
   productExists: (id: string) => boolean;
   onClose: () => void;
   onDone: (message: string) => void;
+  onReplace: (r: Replace) => void;
 };
 
 /**
  * Pelunasan dari tab Penjualan (usulan Nuril 23 Des, docs/design/piutang/draf.png):
  * daftar orang → bonnya → bayar (boleh mencicil). Satu Modal berganti isi; kembali HP = mundur satu langkah.
  */
-export function SettleFlow({ visible, bizId, uid, wallets, debts, settlements, productExists, onClose, onDone }: Props) {
+export function SettleFlow({ visible, bizId, uid, wallets, debts, settlements, productExists, onClose, onDone, onReplace }: Props) {
   const error = debts.error ?? settlements.error;
   const people = debts.sales && settlements.journals ? groupDebtors(openBons(debts.sales, settlements.journals)) : null;
 
@@ -66,6 +67,7 @@ export function SettleFlow({ visible, bizId, uid, wallets, debts, settlements, p
           sale={sale}
           productExists={productExists}
           onClose={() => setSaleId(null)}
+          onReplace={onReplace}
           onDone={(msg) => {
             reset();
             onDone(msg);

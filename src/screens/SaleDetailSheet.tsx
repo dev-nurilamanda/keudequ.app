@@ -1,17 +1,22 @@
+import { useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import { SheetModal, SheetPanel } from '../components/BottomSheet';
 import { Card, Divider } from '../components/Card';
+import { DayChoice } from '../components/DayChoice';
 import { BonTrail } from '../components/BonTrail';
 import { PillButton } from '../components/PillButton';
 import { formatRupiah } from '../lib/format';
 import { owedOf, paymentLabel, saleCost, saleTitle, type Sale } from '../lib/ledger';
-import { formatShortDay, formatWhen, monthOf } from '../lib/reports';
-import { closedBefore } from '../lib/closing';
+import { formatShortDay, formatWhen } from '../lib/reports';
+import { lastVoid } from '../lib/closing';
 import { dayKey } from '../lib/day';
 import { settledFor } from '../lib/bon';
 import { setSaleVoided } from '../lib/sales';
-import { unsettleBon, useSettlements } from '../lib/walletStore';
+import { unsettleBon, useDayLock, useSaleToggles, useSettlements } from '../lib/walletStore';
 import { colors, font } from '../theme';
+
+/** Penjualan batal yang akan dicatat gantinya. `late` = batalnya masuk hari ini. */
+export type Replace = { id: string; title: string; total: number; day: string; late: boolean };
 
 type Props = {
   bizId: string;
@@ -20,6 +25,7 @@ type Props = {
   productExists: (id: string) => boolean;
   onClose: () => void;
   onDone: (message: string) => void;
+  onReplace: (r: Replace) => void;
 };
 
 export function SaleDetailSheet({ sale, ...rest }: Props) {
@@ -31,9 +37,19 @@ export function SaleDetailSheet({ sale, ...rest }: Props) {
 }
 
 /** Detail transaksi + Batalkan / Pulihkan (ADR-008). Dipakai di Penjualan dan di dalam lembar Riwayat. */
-export function SaleDetailPanel({ bizId, uid, sale, productExists, onClose, onDone }: Props & { sale: Sale }) {
+export function SaleDetailPanel({ bizId, uid, sale, productExists, onClose, onDone, onReplace }: Props & { sale: Sale }) {
   const debt = sale.paymentMethod === 'debt';
   const { journals: settlements, error: settleError } = useSettlements(bizId, debt);
+
+  const today = dayKey();
+  const past = sale.day < today;
+  const lock = useDayLock(bizId, past ? sale.day : null);
+  const toggles = useSaleToggles(bizId, sale.voided ? sale.id : null);
+  const voided = toggles ? lastVoid(toggles, sale.day) : null;
+  // Membatalkan penjualan hari lain: pilih dulu masuk ke hari mana.
+  const [asking, setAsking] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
+  const into = lock === 'open' ? (picked ?? sale.day) : today;
 
   const cost = saleCost(sale);
   const title = saleTitle(sale.items);
@@ -86,14 +102,26 @@ export function SaleDetailPanel({ bizId, uid, sale, productExists, onClose, onDo
     ...(sale.note ? [['Catatan', sale.note] as [string, string]] : []),
   ];
 
+  const replace = (late: boolean) => onReplace({ id: sale.id, title, total: sale.total, day: sale.day, late });
+  const run = (onSaleDay: boolean) => {
+    setSaleVoided(bizId, sale, !sale.voided, uid, productExists, onSaleDay).catch((e: Error) =>
+      Alert.alert('Server menolak perubahan', e.message),
+    );
+    onDone(`${title} ${sale.voided ? 'dipulihkan' : 'dibatalkan'}`);
+    if (sale.voided) return;
+    Alert.alert('Sudah dibatalkan', 'Mau catat gantinya sekarang? Boleh juga nanti, dari transaksi yang dibatalkan ini.', [
+      { text: 'Tidak', style: 'cancel' },
+      { text: 'Catat gantinya', onPress: () => replace(past && !onSaleDay) },
+    ]);
+  };
+
   const toggle = () => {
-    const run = () => {
-      setSaleVoided(bizId, sale, !sale.voided, uid, productExists).catch((e: Error) =>
-        Alert.alert('Server menolak perubahan', e.message),
-      );
-      onDone(`${title} ${sale.voided ? 'dipulihkan' : 'dibatalkan'}`);
-    };
-    if (sale.voided) return run();
+    // Pulih masuk ke tempat batalnya dulu, supaya keduanya saling menghapus.
+    if (sale.voided) {
+      if (past && sale.journal?.length && !toggles) return Alert.alert('Tunggu sebentar', 'Data pembatalannya belum dimuat.');
+      if (past && !voided?.late && lock === 'unsure') return Alert.alert('Belum bisa dipulihkan', 'Sambungkan internet dulu, lalu coba lagi.');
+      return run(!voided?.late && lock === 'open');
+    }
     // Bon yang sudah menerima uang tidak boleh langsung dibatalkan: uangnya akan tertinggal tanpa asal.
     if (debt && !settlements) return Alert.alert('Tunggu sebentar', settleError ?? 'Data pelunasan bon belum dimuat.');
     if (settled > 0) {
@@ -113,29 +141,42 @@ export function SaleDetailPanel({ bizId, uid, sale, productExists, onClose, onDo
         ],
       );
     }
-    Alert.alert(
-      'Batalkan transaksi ini?',
-      closedBefore(sale.day, dayKey())
-        ? `Laporan ${monthOf(sale.day)} tidak berubah. Koreksinya masuk hari ini. Bisa dipulihkan lagi.`
-        : t ? 'Saldo dompet dan hitungan hari itu dikembalikan. Bisa dipulihkan lagi.' : 'Stok dan hitungan hari itu dikembalikan. Bisa dipulihkan lagi.',
-      [
+    if (past) return setAsking(true);
+    Alert.alert('Batalkan transaksi ini?', t ? 'Saldo dompet dan hitungan hari ini dikembalikan. Bisa dipulihkan lagi.' : 'Stok dan hitungan hari ini dikembalikan. Bisa dipulihkan lagi.', [
       { text: 'Jangan', style: 'cancel' },
-      { text: 'Batalkan', style: 'destructive', onPress: run },
-      ],
-    );
+      { text: 'Batalkan', style: 'destructive', onPress: () => run(true) },
+    ]);
   };
+
+  if (asking && !sale.voided)
+    return (
+      <SheetPanel key="day" title="Batalkan transaksi" subtitle={`${title} · ${formatRupiah(sale.total)}`} onClose={onClose} onBack={() => setAsking(false)} footer={<PillButton title="Batalkan transaksi" variant="danger" onPress={() => run(into === sale.day)} />}>
+        <DayChoice
+          title="Batalnya masuk ke hari apa?"
+          day={sale.day}
+          today={today}
+          value={into}
+          onChange={setPicked}
+          lock={lock}
+          hints={{ day: 'Salah catat: seperti tidak pernah terjadi', today: 'Uang dikembalikan ke pelanggan hari ini' }}
+        />
+      </SheetPanel>
+    );
 
   return (
     <SheetPanel
       title={title}
-      subtitle={`Dicatat ${formatWhen(sale.clientCreatedAt)}${sale.pending ? ' · belum terkirim' : ''}`}
+      subtitle={`Dicatat ${formatWhen(sale.recordedAt ?? sale.clientCreatedAt)}${sale.recordedAt ? `, masuk ${formatShortDay(sale.day)}` : ''}${sale.pending ? ' · belum terkirim' : ''}`}
       onClose={onClose}
       footer={
-        <PillButton
-          title={sale.voided ? 'Pulihkan transaksi' : 'Batalkan transaksi'}
-          variant={sale.voided ? 'success' : 'danger'}
-          onPress={toggle}
-        />
+        sale.voided ? (
+          <View style={styles.buttons}>
+            <PillButton title="Catat gantinya" onPress={() => { onClose(); replace(!!voided?.late); }} />
+            <PillButton title="Pulihkan transaksi" variant="secondary" onPress={toggle} />
+          </View>
+        ) : (
+          <PillButton title="Batalkan transaksi" variant="danger" onPress={toggle} />
+        )
       }
     >
       {!t && (sale.items.length > 1 || sale.items[0]?.qty > 1) ? (
@@ -175,7 +216,7 @@ export function SaleDetailPanel({ bizId, uid, sale, productExists, onClose, onDo
 
       {debt && settlements ? <BonTrail sale={sale} journals={settlements} /> : null}
 
-      {sale.voided ? <Text style={[font(500, 12.5, colors.muted), styles.note]}>{sale.toggledOn && closedBefore(sale.day, sale.toggledOn) ? `Dibatalkan ${formatShortDay(sale.toggledOn)}. Laporan ${monthOf(sale.day)} tetap, koreksinya masuk ${monthOf(sale.toggledOn)}.` : 'Dibatalkan, tidak dihitung.'}</Text> : null}
+      {sale.voided ? <Text style={[font(500, 12.5, colors.muted), styles.note]}>{voided?.late ? `Dibatalkan ${formatShortDay(voided.day)}. Laporan ${formatShortDay(sale.day)} tetap, koreksinya masuk ${formatShortDay(voided.day)}.` : 'Dibatalkan, tidak dihitung.'}</Text> : null}
     </SheetPanel>
   );
 }
@@ -185,4 +226,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
   value: { flexShrink: 1, textAlign: 'right' },
   note: { marginHorizontal: 12 },
+  buttons: { gap: 8 },
 });

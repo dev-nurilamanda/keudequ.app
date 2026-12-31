@@ -9,7 +9,7 @@ import { calcReducer, EMPTY_CALC, toHeld, waiting, type Held } from '../lib/calc
 import { cartCount, cartReducer } from '../lib/cart';
 import { useHeld } from '../lib/heldStore';
 import type { PaymentAccount, Sale } from '../lib/ledger';
-import { asBooked, closedBefore } from '../lib/closing';
+import { asBooked } from '../lib/closing';
 import { monthRange } from '../lib/day';
 import { openBons, paidBonIds, settlementsOn } from '../lib/bon';
 import { useNotes } from '../lib/noteStore';
@@ -24,7 +24,7 @@ import { CalculatorScreen } from '../screens/CalculatorScreen';
 import { ExpensePage } from '../screens/ExpenseScreens';
 import { PickProductScreen } from '../screens/PickProductScreen';
 import { ProductsScreen } from '../screens/ProductsScreen';
-import { SaleDetailSheet } from '../screens/SaleDetailSheet';
+import { SaleDetailSheet, type Replace } from '../screens/SaleDetailSheet';
 import { SalesScreen } from '../screens/SalesScreen';
 import { SettleFlow } from '../screens/SettleFlow';
 import { SettingsScreen } from '../screens/SettingsScreen';
@@ -85,6 +85,8 @@ export function MainTabs({ user, business, onReady }: { user: User; business: Bu
   const [calc, calcDispatch] = useReducer(calcReducer, EMPTY_CALC);
   const held = useHeld(business.id);
   const [recording, setRecording] = useState<Held | null>(null);
+  // Mencatat pengganti penjualan yang dibatalkan.
+  const [replacing, setReplacing] = useState<Replace | null>(null);
   const [walletRequest, setWalletRequest] = useState<{ id: string } | null>(null);
   const [settling, setSettling] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
@@ -104,10 +106,9 @@ export function MainTabs({ user, business, onReady }: { user: User; business: Bu
     if (loaded) onReady?.();
   }, [loaded, onReady]);
   const pastData = useDaySales(business.id, viewingToday ? null : day);
-  // Bulan yang sudah lewat dihitung menurut status saat bulannya ditutup. Jurnalnya hanya dimuat bila ada yang pernah dibatalkan.
-  const closed = closedBefore(day, today);
+  // Batal yang masuk hari lain tidak mengubah hari ini-nya. Jurnalnya hanya dimuat bila ada yang pernah dibatalkan.
   const month = day.slice(0, 7);
-  const toggled = closed && !!pastData.sales?.some((s) => s.toggledOn);
+  const toggled = !viewingToday && !!pastData.sales?.some((s) => s.toggledOn);
   const monthJournals = useJournalSince(business.id, toggled ? monthRange(month).from : null, monthRange(month).to);
   const pastSales = pastData.sales;
   const bookedPast = useMemo(
@@ -131,6 +132,7 @@ export function MainTabs({ user, business, onReady }: { user: User; business: Bu
     setPicking(false);
     setCalculating(false);
     setRecording(null);
+    setReplacing(null);
     setSettling(false);
     setDetailId(null);
     setNotesRequest({});
@@ -210,6 +212,11 @@ export function MainTabs({ user, business, onReady }: { user: User; business: Bu
     if (toHeld(calc, '', 0)) finishCalc();
     setCalculating(false);
   };
+  const startReplacing = useEvent((r: Replace) => {
+    setToast('');
+    setReplacing(r);
+  });
+  const closeReplacing = useCallback(() => setReplacing(null), []);
   const closeRecording = useCallback(() => setRecording(null), []);
   const startSettling = useCallback(() => {
     setToast('');
@@ -234,9 +241,9 @@ export function MainTabs({ user, business, onReady }: { user: User; business: Bu
     tariff: business.adminTariff,
     discounts: business.discounts,
   };
-  const saved = (msg: string) => {
+  const saved = (msg: string, on: string) => {
     go('sales');
-    setDay(today); // penjualan baru selalu tercatat hari ini
+    setDay(on); // tampilkan hari tempat penjualannya masuk
     say(msg);
   };
 
@@ -289,6 +296,7 @@ export function MainTabs({ user, business, onReady }: { user: User; business: Bu
         wallets={wallets}
         products={products}
         productExists={productExists}
+        onReplace={startReplacing}
         onOpenDay={openDay}
         onOpenWallet={openWallet}
         onSettle={openSettling}
@@ -300,7 +308,7 @@ export function MainTabs({ user, business, onReady }: { user: User; business: Bu
   return (
     <View style={styles.root}>
       {/* Penjualan berkepala hitam: jam & baterai HP harus putih di sana. */}
-      <StatusBar style={tab === 'sales' && !picking && !calculating ? 'light' : 'dark'} />
+      <StatusBar style={tab === 'sales' && !picking && !calculating && !replacing ? 'light' : 'dark'} />
       <View style={styles.stage}>
         {visited.map((t) => (
           <TabPage
@@ -361,6 +369,7 @@ export function MainTabs({ user, business, onReady }: { user: User; business: Bu
         sale={detail}
         productExists={productExists}
         onClose={() => setDetailId(null)}
+        onReplace={startReplacing}
         onDone={(msg) => {
           setDetailId(null);
           say(msg);
@@ -375,6 +384,10 @@ export function MainTabs({ user, business, onReady }: { user: User; business: Bu
         settlements={settlements}
         productExists={productExists}
         onClose={() => setSettling(false)}
+        onReplace={(r) => {
+          setSettling(false);
+          startReplacing(r);
+        }}
         onDone={(msg) => {
           setSettling(false);
           say(msg);
@@ -388,9 +401,9 @@ export function MainTabs({ user, business, onReady }: { user: User; business: Bu
             cart={cart}
             dispatch={dispatch}
             onBack={closePick}
-            onSaved={(msg) => {
+            onSaved={(msg, on) => {
               setPicking(false);
-              saved(msg);
+              saved(msg, on);
             }}
           />
         </View>
@@ -411,16 +424,30 @@ export function MainTabs({ user, business, onReady }: { user: User; business: Bu
       ) : null}
       {recording ? (
         <View style={StyleSheet.absoluteFill}>
-          <HeldSale
+          <OwnCartSale
             key={recording.id}
             {...selling}
             from={recording}
             onBack={closeRecording}
-            onSaved={(msg) => {
+            onSaved={(msg, on) => {
               held.done(recording.id);
               setRecording(null);
               setCalculating(false);
-              saved(msg);
+              saved(msg, on);
+            }}
+          />
+        </View>
+      ) : null}
+      {replacing ? (
+        <View style={StyleSheet.absoluteFill}>
+          <OwnCartSale
+            key={replacing.id}
+            {...selling}
+            replace={replacing}
+            onBack={closeReplacing}
+            onSaved={(msg, on) => {
+              setReplacing(null);
+              saved(msg, on);
             }}
           />
         </View>
@@ -429,10 +456,10 @@ export function MainTabs({ user, business, onReady }: { user: User; business: Bu
   );
 }
 
-/** Mencatat hitungan kalkulator: keranjangnya sendiri, jadi "Lanjutkan (2 barang)" yang belum disimpan tidak tertimpa. */
-function HeldSale({ from, ...rest }: Omit<ComponentProps<typeof PickProductScreen>, 'cart' | 'dispatch' | 'from'> & { from: Held }) {
-  const [cart, dispatch] = useReducer(cartReducer, from.cart);
-  return <PickProductScreen {...rest} from={from} cart={cart} dispatch={dispatch} />;
+/** Mencatat hitungan kalkulator atau pengganti yang batal: keranjangnya sendiri, jadi "Lanjutkan (2 barang)" yang belum disimpan tidak tertimpa. */
+function OwnCartSale(props: Omit<ComponentProps<typeof PickProductScreen>, 'cart' | 'dispatch'>) {
+  const [cart, dispatch] = useReducer(cartReducer, props.from?.cart ?? []);
+  return <PickProductScreen {...props} cart={cart} dispatch={dispatch} />;
 }
 
 /** Satu tab: posisinya dihitung di UI thread. Tab yang tidak terlibat menunggu di luar layar. */

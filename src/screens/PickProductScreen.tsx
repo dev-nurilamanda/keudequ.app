@@ -9,6 +9,7 @@ import { SheetModal } from '../components/BottomSheet';
 import { Card } from '../components/Card';
 import { ChipRow } from '../components/Chip';
 import { PillButton } from '../components/PillButton';
+import { DayChoice } from '../components/DayChoice';
 import { KindPicker, PickSectionTitle } from '../components/KindPicker';
 import { ProductRow } from '../components/ProductRow';
 import { RoundButton } from '../components/RoundButton';
@@ -16,7 +17,9 @@ import { SearchField } from '../components/SearchField';
 import { cartCount, cartTotal, newProductLine, type Cart, type CartAction, type CartLine } from '../lib/cart';
 import { formatNumber, formatRupiah } from '../lib/format';
 import type { Payment, PaymentAccount } from '../lib/ledger';
-import { formatTime } from '../lib/reports';
+import { dayKey } from '../lib/day';
+import { formatShortDay, formatTime } from '../lib/reports';
+import { useDayLock } from '../lib/walletStore';
 import type { Product, ProductType } from '../lib/products';
 import { recordSale, type Down } from '../lib/sales';
 import { DEFAULT_CATEGORIES } from '../lib/categories';
@@ -26,6 +29,7 @@ import { colors, font, pressedBg, pressedScale, radius, type } from '../theme';
 import { CheckoutPanel, EMPTY_CHECKOUT, type CheckoutDraft } from './CheckoutPanel';
 import { FilterSheet } from './FilterSheet';
 import { ItemPanel } from './ItemPanel';
+import type { Replace } from './SaleDetailSheet';
 import { ProductFormModal } from './ProductFormModal';
 import { TransferScreen } from './TransferScreen';
 
@@ -44,15 +48,27 @@ type Props = {
   dispatch: (a: CartAction) => void;
   /** Hitungan kalkulator yang sedang dicatat: uang pelanggan sudah terisi. */
   from?: Held;
+  /** Mencatat pengganti penjualan yang dibatalkan: harinya boleh dipilih. */
+  replace?: Replace;
   onBack: () => void;
-  onSaved: (message: string) => void;
+  onSaved: (message: string, day: string) => void;
 };
 
 type SheetState = { kind: 'item'; productId: string } | { kind: 'checkout' } | null;
 
 /** "Catat transaksi" (dulu "Pilih produk"): Transfer/Tarik tunai, cari, paling sering laku, lalu isi jumlah/modal/harga di lembar bawah; Pembayaran satu layar penuh. */
 export function PickProductScreen(props: Props) {
-  const { bizId, uid, products, accounts, wallets, tariff, discounts, cart, dispatch, from, onBack, onSaved } = props;
+  const { bizId, uid, products, accounts, wallets, tariff, discounts, cart, dispatch, from, replace, onBack, onSaved } = props;
+  const today = dayKey();
+  const oldDay = replace && replace.day < today ? replace.day : null;
+  const lock = useDayLock(bizId, oldDay);
+  const [pickedDay, setPickedDay] = useState<string | null>(null);
+  const day = oldDay && lock === 'open' ? (pickedDay ?? (replace?.late ? today : oldDay)) : today;
+  const placed = { ...(day < today ? { day } : {}), ...(replace ? { replaces: replace.id } : {}) };
+  const onDay = day < today ? ` di ${formatShortDay(day)}` : '';
+  const dayChoice = oldDay ? (
+    <DayChoice title="Penggantinya masuk ke hari apa?" day={oldDay} today={today} value={day} onChange={setPickedDay} lock={lock} hints={{ day: 'Hari transaksi yang dibatalkan', today: 'Dihitung sebagai penjualan hari ini' }} />
+  ) : null;
   const insets = useSafeAreaInsets();
   const [q, setQ] = useState('');
   // Kosong lagi setiap layar ini dibuka, supaya tidak ada produk yang terasa hilang.
@@ -140,6 +156,7 @@ export function PickProductScreen(props: Props) {
 
   const record = (cartNow: Cart, { payment, paid, note, discount, down }: PayInput) => {
     const res = recordSale({
+      ...placed,
       businessId: bizId,
       cashierUid: uid,
       cart: cartNow,
@@ -158,9 +175,10 @@ export function PickProductScreen(props: Props) {
     setDraft(EMPTY_CHECKOUT);
     const minus = res.negativeStock.map((id) => byId(id)?.name).filter(Boolean);
     onSaved(
-      `${formatRupiah(res.total)} tercatat` +
+      `${formatRupiah(res.total)} tercatat${onDay}` +
         (down && payment.kind === 'debt' ? ` · ${payment.debtor.trim()} sisa ${formatRupiah(res.total - down.amount)}` : '') +
         (minus.length ? ` · stok ${minus.join(', ')} jadi minus` : ''),
+      day,
     );
   };
 
@@ -174,6 +192,11 @@ export function PickProductScreen(props: Props) {
       {from ? (
         <Text style={[type.caption, styles.from]}>
           Dari kalkulator {formatTime(from.at)}: belanja {formatNumber(heldTotal(from))}, dibayar {formatNumber(from.paid)}
+        </Text>
+      ) : null}
+      {replace ? (
+        <Text style={[type.caption, styles.from]}>
+          Pengganti {replace.title}, {formatRupiah(replace.total)}, {formatShortDay(replace.day)}
         </Text>
       ) : null}
       <View style={styles.search}>
@@ -293,10 +316,12 @@ export function PickProductScreen(props: Props) {
         wallets={wallets}
         tariff={tariff}
         discounts={discounts}
+        dayChoice={dayChoice}
+        placed={placed}
         onClose={() => setTrx(null)}
         onSaved={(msg) => {
           setTrx(null);
-          onSaved(msg);
+          onSaved(`${msg}${onDay && ` · masuk${onDay.slice(3)}`}`, day);
         }}
       />
 
@@ -361,6 +386,7 @@ export function PickProductScreen(props: Props) {
           accounts={accounts}
           wallets={wallets}
           discounts={discounts}
+          dayChoice={dayChoice}
           onClose={closeSheet}
           onEditLine={(productId) => (byId(productId) ? setSheet({ kind: 'item', productId }) : undefined)}
           onSave={(p) => check(cart, p)}

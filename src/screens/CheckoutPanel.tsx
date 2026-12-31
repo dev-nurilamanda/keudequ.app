@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { Animated, BackHandler, Easing, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { Card, Divider } from '../components/Card';
@@ -32,6 +32,8 @@ type Props = {
   wallets: Wallet[] | null;
   /** Daftar diskon siap pakai dari Pengaturan; kosong = baris Diskon disembunyikan. */
   discounts: number[];
+  /** Pilihan hari untuk catatan pengganti. */
+  dayChoice?: ReactNode;
   onEditLine: (productId: string) => void;
   onSave: (p: { payment: Payment; paid: number; note: string; discount: number; down?: Down }) => void;
   onClose: () => void;
@@ -49,7 +51,7 @@ const METHODS: { value: Method; label: string }[] = [
  * (nama akun selalu utuh, tidak terpotong). Lalu catatan, diskon, dan untung yang tidak dominan.
  * Satu layar penuh (Nuril 25 Des), langsung di layar, bukan Modal: dua Modal berurutan sering gagal muncul di Android.
  */
-export function CheckoutPanel({ cart, draft, onDraft, accounts, wallets, discounts, onEditLine, onSave, onClose }: Props) {
+export function CheckoutPanel({ cart, draft, onDraft, accounts, wallets, discounts, dayChoice, onEditLine, onSave, onClose }: Props) {
   const { method, paid, restTo, debtor, down, downTo, note, discKey } = draft;
   const accountId = draft.accountId ?? (accounts.length === 1 ? accounts[0].id : undefined);
   const set = <K extends keyof CheckoutDraft>(k: K) => (v: CheckoutDraft[K]) => onDraft((d) => ({ ...d, [k]: v }));
@@ -159,6 +161,8 @@ export function CheckoutPanel({ cart, draft, onDraft, accounts, wallets, discoun
           </View>
         ))}
       </Card>
+
+      {dayChoice}
 
       <SegmentedControl<Method> options={METHODS} value={method} onChange={set('method')} />
 

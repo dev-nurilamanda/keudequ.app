@@ -5,12 +5,12 @@ import { Pressable } from '../components/Pressable';
 import { BottomEdge, RISE } from '../components/BottomEdge';
 import { Card, Divider } from '../components/Card';
 import { Screen } from '../components/Screen';
-import { dayKey, startOfDay } from '../lib/day';
+import { closeDay, dayKey, fromDayKey } from '../lib/day';
 import { formatNumber } from '../lib/format';
 import { tracksStock, type Product } from '../lib/products';
 import { cashCountOn } from '../lib/recap';
 import { groupStatus, type GroupStatus, type ReconState } from '../lib/reconcile';
-import { formatTime } from '../lib/reports';
+import { formatDay, formatTime } from '../lib/reports';
 import { useJournalSince } from '../lib/walletStore';
 import { CASH_WALLET, type Wallet } from '../lib/wallets';
 import { colors, font, type } from '../theme';
@@ -40,8 +40,9 @@ const GROUPS: { kind: WalletGroup; label: string; icon: ComponentProps<typeof Io
  */
 export function ReconcileScreen({ bizId, uid, wallets, products, recon, onBack }: Props) {
   const [open, setOpen] = useState<Open | null>(null);
-  const today = dayKey();
-  const { journals, error } = useJournalSince(bizId, startOfDay());
+  // Sampai jam 01.00 masih tutup kasir hari kemarin.
+  const today = closeDay();
+  const { journals, error } = useJournalSince(bizId, fromDayKey(today).getTime());
   const cash = wallets?.find((w) => w.id === CASH_WALLET);
   const counted = journals ? cashCountOn(journals, today) : null;
   const goods = (products ?? []).filter((p) => tracksStock(p) && (p.active !== false || !!p.stock));
@@ -68,6 +69,7 @@ export function ReconcileScreen({ bizId, uid, wallets, products, recon, onBack }
         {(space) => (
           <ScrollView contentContainerStyle={[styles.content, { paddingBottom: space + RISE }]} showsVerticalScrollIndicator={false}>
             {error ? <Text style={[font(600, 13, colors.loss), styles.note]}>Data gagal dimuat: {error}</Text> : null}
+            {today !== dayKey() ? <Text style={[type.caption, styles.note]}>Sampai jam 01.00 masih masuk {formatDay(today)}.</Text> : null}
             <View style={styles.hero}>
               <Text style={font(500, 13, colors.heroMuted)}>Sudah cocok</Text>
               <Text style={font(800, 21, '#FFFFFF')}>{ready ? `${done} dari ${total} bagian` : '…'}</Text>

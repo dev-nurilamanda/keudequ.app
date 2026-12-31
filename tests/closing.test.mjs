@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildBook } from '../src/lib/books.ts';
-import { asBooked, closedBefore } from '../src/lib/closing.ts';
+import { asBooked, dayLock, lastVoid } from '../src/lib/closing.ts';
+import { backAt } from '../src/lib/day.ts';
 import { summarize } from '../src/lib/ledger.ts';
 import { monthReport } from '../src/lib/monthReport.ts';
 import { buildRecap } from '../src/lib/recap.ts';
@@ -37,6 +38,14 @@ function kios() {
     toggle(s, day, of = s.day) {
       s.voided = !s.voided;
       post(day, s.voided ? 'void' : 'unvoid', s.voided ? reverseLines(s.journal) : s.journal, { ref: s.id, meta: { ...(of ? { of } : {}), ...(s.trx ? { trx: s.trx.kind } : {}) } });
+    },
+    /** Pilihan hari (#116): `back` = masuk hari penjualannya, tidak = masuk hari ini. */
+    pick(s, day, back) {
+      s.voided = !s.voided;
+      const past = s.day < day;
+      const on = back ? s.day : day;
+      const now = at(day) + journals.length;
+      post(on, s.voided ? 'void' : 'unvoid', s.voided ? reverseLines(s.journal) : s.journal, { at: back && past ? backAt(s.day, now) : now, ref: s.id, meta: { of: s.day, ...(past ? (back ? { done: now } : { late: true }) : {}) } });
     },
     report: (m) => monthReport(m, sales.filter((s) => s.day.startsWith(m)), journals),
   };
@@ -133,6 +142,53 @@ test('pembatalan dari versi lama (tanpa `of`) tetap dikoreksi di Laporan bulan',
 test('penjualan lama tanpa jurnal memakai status sekarang', () => {
   const s = { id: 'x', voided: true };
   assert.equal(asBooked('2026-12', [s], [])[0].voided, true);
-  assert.equal(closedBefore('2026-12-31', '2027-01-01'), true);
-  assert.equal(closedBefore('2026-12-30', '2026-12-31'), false);
+});
+
+test('batal masuk hari transaksi: hari itu bersih, hari pembatalannya tidak tersentuh, walau beda bulan', () => {
+  const k = kios();
+  const salah = k.sale('2026-12-31', 17_000, 14_500);
+  k.sale('2027-01-01', 7_000, 5_000);
+  k.pick(salah, '2027-01-01', true);
+  assert.deepEqual(k.report('2026-12').days, []);
+  assert.equal(k.report('2027-01').netProfit, 2_000);
+  assert.equal(k.report('2027-01').lateNet, 0);
+  assert.ok(k.journals.at(-1).at < at('2027-01-01') - 12 * 3_600_000);
+  assert.deepEqual(lastVoid(k.journals.filter((j) => j.ref === salah.id), salah.day), { day: '2026-12-31', late: false });
+  k.pick(salah, '2027-01-03', true);
+  assert.equal(k.report('2026-12').netProfit, 2_500);
+  k.pick(salah, '2027-01-09', true);
+  assert.equal(k.report('2026-12').netProfit, 0);
+  consistent(k, ['2026-12', '2027-01']);
+});
+
+test('batal masuk hari ini: hari transaksi tetap, koreksinya hari ini, walau bulannya sama', () => {
+  const k = kios();
+  const s = k.sale('2026-12-28', 12_000, 10_000);
+  k.sale('2026-12-30', 9_000, 8_000);
+  k.pick(s, '2026-12-30', false);
+  assert.deepEqual(k.report('2026-12').days.map((d) => [d.day, d.net, d.count]), [['2026-12-30', -1_000, 1], ['2026-12-28', 2_000, 1]]);
+  assert.equal(lastVoid(k.journals.filter((j) => j.ref === s.id), s.day).late, true);
+  consistent(k, ['2026-12']);
+  k.pick(s, '2026-12-31', false);
+  assert.equal(k.report('2026-12').netProfit, 3_000);
+  consistent(k, ['2026-12']);
+});
+
+test('batal di hari transaksi, dipulihkan sesudah laba dibagi: bulan lama tetap', () => {
+  const k = kios();
+  const s = k.sale('2026-12-31', 12_000, 10_000);
+  k.pick(s, '2027-01-01', true);
+  k.pick(s, '2027-01-05', false);
+  assert.equal(k.report('2026-12').netProfit, 0);
+  assert.equal(k.report('2027-01').netProfit, 2_000);
+  consistent(k, ['2026-12', '2027-01']);
+});
+
+test('hari lama terkunci sesudah laba bulannya dibagi; belum tahu = belum boleh', () => {
+  const lock = (day, journals, sure) => dayLock(day, '2027-01-02', { journals, sure });
+  assert.equal(lock('2027-01-01', null, false), 'open');
+  assert.equal(lock('2026-12-31', [], true), 'open');
+  assert.equal(lock('2026-12-31', [], false), 'unsure');
+  assert.equal(lock('2026-12-31', null, false), 'unsure');
+  assert.equal(lock('2026-12-31', [{ id: 'x' }], false), 'locked');
 });

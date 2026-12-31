@@ -1,4 +1,4 @@
-import { dayKey } from './day.ts';
+import { closeDay } from './day.ts';
 import { formatRupiah } from './format.ts';
 
 /**
@@ -52,7 +52,7 @@ export type GroupStatus = {
 /** `period` = awalan kunci hari: "2026-12-27" (hari ini) atau "2026-12" (bulan ini). */
 export function groupStatus(ids: string[], checks: Checks, period: string): GroupStatus {
   const mine = ids.flatMap((id) => (checks[id] ? [checks[id]] : []));
-  const checked = mine.filter((c) => dayKey(new Date(c.at)).startsWith(period)).length;
+  const checked = mine.filter((c) => closeDay(new Date(c.at)).startsWith(period)).length;
   const diffs = mine.filter((c) => c.diff).map((c) => c.diff);
   return {
     total: ids.length,

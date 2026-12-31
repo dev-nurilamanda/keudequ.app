@@ -15,13 +15,13 @@ import { dayKey, dayRange } from '../lib/day';
 import { formatNumber } from '../lib/format';
 import { HISTORY_GROUPS, historyEvents, type HistoryEvent, type HistoryIcon } from '../lib/history';
 import type { Sale } from '../lib/ledger';
-import { formatTime, formatWhen } from '../lib/reports';
+import { formatWhen, listTime } from '../lib/reports';
 import { useDaySales, useDebtSales, useSale } from '../lib/sales';
 import type { SyncStatus } from '../lib/sync';
 import { useJournalSince, useSettlements } from '../lib/walletStore';
 import type { Journal, Wallet } from '../lib/wallets';
 import { colors, font, radius, type } from '../theme';
-import { SaleDetailPanel } from './SaleDetailSheet';
+import { SaleDetailPanel, type Replace } from './SaleDetailSheet';
 
 type Props = {
   bizId: string;
@@ -32,6 +32,7 @@ type Props = {
   wallets: Wallet[] | null;
   sync: SyncStatus;
   productExists: (id: string) => boolean;
+  onReplace: (r: Replace) => void;
   onBack: () => void;
 };
 
@@ -50,7 +51,7 @@ const ICON: Record<HistoryIcon, keyof typeof Ionicons.glyphMap> = {
 const TONE = { in: colors.profit, out: colors.loss, debt: colors.debt, flat: colors.ink } as const;
 
 /** Riwayat: semua kejadian uang satu hari, ketuk → debit & kredit (docs/design/riwayat/draf.png). Hanya untuk dilihat. */
-export function HistoryScreen({ bizId, uid, ownerUid, isOwner, todaySales, wallets, sync, productExists, onBack }: Props) {
+export function HistoryScreen({ bizId, uid, ownerUid, isOwner, todaySales, wallets, sync, productExists, onReplace, onBack }: Props) {
   const today = dayKey();
   const [picked, setPicked] = useState<string | null>(null);
   const day = picked && picked < today ? picked : today;
@@ -135,6 +136,7 @@ export function HistoryScreen({ bizId, uid, ownerUid, isOwner, todaySales, walle
               sale={detail.sale}
               productExists={productExists}
               onClose={close}
+              onReplace={onReplace}
               onDone={(msg) => {
                 close();
                 say(msg);
@@ -170,7 +172,7 @@ function LateSpinner() {
 const amountText = (e: HistoryEvent) => (e.tone === 'in' ? '+' : '') + formatNumber(e.amount);
 
 function EventRow({ event: e, onPress }: { event: HistoryEvent; onPress: () => void }) {
-  const sub = [formatTime(e.at), e.sub, e.pending ? 'belum terkirim' : ''].filter(Boolean).join(' · ');
+  const sub = [listTime(e.at, e.done), e.sub, e.pending ? 'belum terkirim' : ''].filter(Boolean).join(' · ');
   return (
     <Pressable
       onPress={onPress}
@@ -212,7 +214,7 @@ function JournalPanel({
   return (
     <SheetPanel
       title={e.title}
-      subtitle={`${formatWhen(e.at)}${e.pending ? ' · belum terkirim' : ''}`}
+      subtitle={`${formatWhen(e.done ?? e.at)}${e.pending ? ' · belum terkirim' : ''}`}
       onClose={onClose}
       footer={saleId ? <PillButton title="Lihat transaksi" variant="secondary" onPress={() => onOpenSale(saleId)} /> : undefined}
     >

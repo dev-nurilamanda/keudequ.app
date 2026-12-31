@@ -56,3 +56,21 @@ export function monthRange(month: string) {
 export function dayRange(day: string) {
   return { from: fromDayKey(day).getTime(), to: fromDayKey(shiftDay(day, 1)).getTime() };
 }
+
+/**
+ * Batas tutup kasir dan tutup buku (Nuril 1 Jan): sampai 01.00, menghitung laci dan mencocokkan saldo masih
+ * milik hari kemarin, dan bulan lama belum boleh dibagi labanya. Transaksi tetap berganti hari jam 00.00.
+ */
+const CLOSE_HOUR = 1;
+export const closeDay = (d = new Date()) => dayKey(new Date(d.getTime() - CLOSE_HOUR * 3_600_000));
+
+/**
+ * Waktu untuk kejadian yang dicatat sekarang tetapi masuk hari `day`: di detik terakhir hari itu, urut menurut
+ * waktu mencatatnya. Waktu sebenarnya disimpan terpisah (`done` / `recordedAt`).
+ */
+export function backAt(day: string, now = Date.now()) {
+  const { to } = dayRange(day);
+  if (now < to) return now;
+  const late = now - to;
+  return to - 1000 + Math.floor((998 * late) / (late + 3_600_000));
+}

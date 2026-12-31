@@ -92,7 +92,7 @@ export function ProfitShareCard(p: Props) {
       ))}
       {early ? <Text style={type.caption}>Termasuk {formatNumber(early)} ambil darurat bulan sebelumnya.</Text> : null}
       {!ended ? (
-        <Text style={type.caption}>Bulan belum selesai. Bisa dibagi setelah {label} berakhir.</Text>
+        <Text style={type.caption}>{label} belum ditutup. Bisa dibagi mulai tanggal 1 jam 01.00.</Text>
       ) : !plan.personalDue && !plan.reserve ? (
         <Text style={type.caption}>Tidak ada uang yang perlu dipindah.</Text>
       ) : shared.sure ? (

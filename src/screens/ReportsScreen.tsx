@@ -13,7 +13,7 @@ import { SegmentedControl } from '../components/SegmentedControl';
 import { SyncBadge } from '../components/SyncBadge';
 import { asBooked } from '../lib/closing';
 import { openBons, receivableAt } from '../lib/bon';
-import { dayKey, dayRange } from '../lib/day';
+import { closeDay, dayKey, dayRange } from '../lib/day';
 import { formatNumber, formatRupiah } from '../lib/format';
 import { journalRows, journalTsv, withoutJournal } from '../lib/journalSheet';
 import { summarize, type Sale } from '../lib/ledger';
@@ -184,7 +184,7 @@ export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, shareR
                 month={month}
                 uid={uid}
                 isOwner={isOwner}
-                ended={month < thisMonth}
+                ended={month < closeDay().slice(0, 7)}
                 bons={bons}
                 wallets={wallets}
                 rule={shareRule}

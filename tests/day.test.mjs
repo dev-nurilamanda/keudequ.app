@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { calendarKey, dayKey, dayRange, fromDayKey, shiftDay, startOfDay } from '../src/lib/day.ts';
+import { backAt, calendarKey, closeDay, dayKey, dayRange, fromDayKey, shiftDay, startOfDay } from '../src/lib/day.ts';
 
 const at = (...a) => new Date(2026, 11, ...a);
 
@@ -35,4 +35,19 @@ test('geser hari dan tanggal kalender', () => {
   assert.equal(shiftDay('2027-03-01', -1), '2027-02-28');
   assert.equal(calendarKey(at(25, 1)), '2026-12-25', 'kejadian lama tetap ditulis dengan tanggal aslinya');
   assert.equal(calendarKey(fromDayKey('2026-12-21')), '2026-12-21');
+});
+
+test('tutup kasir sampai 01.00; transaksi tetap berganti hari 00.00', () => {
+  assert.equal(closeDay(new Date(2027, 0, 1, 0, 59, 59)), '2026-12-31');
+  assert.equal(closeDay(new Date(2027, 0, 1, 1, 0)), '2027-01-01');
+  assert.equal(closeDay(new Date(2027, 0, 1, 23, 59)), '2027-01-01');
+  assert.equal(dayKey(new Date(2027, 0, 1, 0, 30)), '2027-01-01');
+});
+
+test('waktu yang dimundurkan selalu di dalam harinya dan tetap berurutan', () => {
+  const { to } = dayRange('2026-12-31');
+  const times = [1, 5 * 60_000, 50 * 60_000, 86_400_000, 40 * 86_400_000].map((late) => backAt('2026-12-31', to + late));
+  assert.deepEqual([...times].sort((a, b) => a - b), times);
+  for (const t of times) assert.ok(Number.isInteger(t) && dayKey(new Date(t + 1)) === '2026-12-31');
+  assert.equal(backAt('2026-12-31', to - 5000), to - 5000);
 });

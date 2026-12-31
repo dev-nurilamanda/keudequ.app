@@ -1053,4 +1053,12 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 - Daftar dipisah per kategori (menggantikan "Paling sering laku" dan "Produk lainnya"), terlaris dulu di tiap kategori. Hasil cari juga dipisah dan diberi tanda jenis.
 - "Tambah produk lain" kembali ke pilihan jenis.
 - Batas: salah memilih jenis, atau mencari langsung dari layar pertama, masih bisa salah ketuk.
-- Belum diputuskan: koreksi lewat tengah malam masuk bulan baru (tanggal Hari ini / Kemarin).
+
+## Build #116: pilih hari batal, catat gantinya, batas 01.00 (keputusan Nuril 1 Jan, dikerjakan)
+- Kenapa: transaksi 31 Des dibatalkan 1 Jan dini hari, koreksi dan penggantinya masuk Januari.
+- Batal penjualan hari lalu: pilih masuk hari transaksi (salah catat, seperti tidak pernah terjadi) atau hari ini (uang dikembalikan hari ini). Hari yang sama: tidak ditanya.
+- "Catat gantinya": tidak wajib, selalu ada di transaksi yang batal. Harinya juga dipilih di Pembayaran atau Transfer. Waktu mencatat yang sebenarnya tetap tersimpan (`recordedAt`, `meta.done`).
+- Hitung laci dan cocokkan saldo sampai 01.00 masih masuk hari kemarin. Penjualan tetap berganti hari 00.00.
+- Bagi laba terbuka tanggal 1 jam 01.00. Sesudah dibagi, batal dan pengganti hanya bisa masuk hari ini.
+- Yang sudah tercatat tidak berubah.
+- Batas: penjualan biasa yang lupa dicatat tetap masuk hari mencatatnya. Kunci bulan dijaga aplikasi, bukan server; tanpa internet bulan lalu belum bisa dipilih kecuali datanya sudah pasti.
