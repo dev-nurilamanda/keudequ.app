@@ -1002,6 +1002,8 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 - Usulan 31 Des (belum dibuat): penerimaan uang dan pelunasan bon adalah dua kejadian. Pelunasan yang ditolak tidak boleh hilang: simpan sebagai "Perlu dicek", lalu pemilik memilih. Uangnya memang diterima = Kas (D) / Titipan pelanggan (K), kemudian dikembalikan atau dipakai ke bon lain. Pembayaran yang sama tercatat dua kali = abaikan. Jangan otomatis menambah kas: server tidak tahu uangnya ada atau tidak. Penyelesaiannya hanya boleh sekali.
 - Keputusan Nuril 31 Des: "Perlu dicek" tidak menghalangi tutup buku harian, tetapi harus selesai sebelum bagi laba.
 - Rules masih mengizinkan pemilik menghapus satu jurnal, walaupun aplikasi hanya punya hapus massal.
+- Rules belum mengikat jurnal dengan saldo dompet: akses langsung ke Firestore bisa mengubah salah satunya saja (aplikasi selalu mengirim keduanya dalam satu batch). Arah rancangan, BELUM diuji: jurnal menyimpan perubahan per dompet, dompet menyimpan ID jurnal terakhir, rules mencocokkan dua arah dengan `get()`/`getAfter()`. Berlaku untuk semua jenis transaksi, lalu ditambah aturan khusus (bon aktif, tidak melebihi sisa). Kesulitan: beberapa jurnal untuk dompet yang sama dalam satu batch, dan batas akses dokumen.
+- Hapus massal yang terputus di tengah belum diuji: pastikan jurnal, saldo, dan ringkasan tetap cocok atau bisa dilanjutkan.
 - Sesudahnya uji di dua Android sungguhan. Untuk tab: periksa tampilan layar lebar; APK hanya arm64.
 
 ## Build #110: tutup buku, bulan lama tidak berubah (disetujui Nuril 31 Des)
