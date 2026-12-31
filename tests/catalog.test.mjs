@@ -3,23 +3,38 @@ import { test } from 'node:test';
 import {
   DEFAULT_SOURCES,
   groupProducts,
+  makerOf,
+  makerOptions,
   marginOf,
   mergeOptions,
   pickOrAdd,
-  showProvider,
-  usesProvider,
 } from '../src/lib/categories.ts';
 import { filterProducts } from '../src/lib/search.ts';
 
-test('provider muncul hanya untuk kategori pulsa & data', () => {
-  for (const c of ['Pulsa', 'Paket Data', 'Pulsa & Kuota', 'Kuota Internet', 'Perdana', 'Voucher']) assert.ok(usesProvider(c), c);
-  for (const c of ['Aksesoris', 'Servis', 'Token Listrik', 'E-Wallet', 'Rokok', 'HP']) assert.ok(!usesProvider(c), c);
+const maker = (c, t = 'goods') => makerOf(t, c)?.id ?? null;
+
+test('tiap kategori memakai pembeda yang cocok', () => {
+  for (const c of ['Pulsa', 'Paket Data', 'Pulsa & Kuota', 'Kuota Internet', 'Perdana', 'Kartu Paket', 'Voucher']) assert.equal(maker(c), 'provider', c);
+  for (const c of ['Case HP', 'Casing', 'Tempered Glass', 'Anti Gores', 'HP', 'LCD']) assert.equal(maker(c), 'phone', c);
+  for (const c of ['Aksesoris', 'Charger', 'Charger HP', 'Cas', 'Kabel Data', 'Earphone', 'Power Bank', 'Powerbank', 'Kartu Memori']) assert.equal(maker(c), 'accessory', c);
+  assert.equal(maker('Rokok'), 'cigarette');
+  assert.equal(makerOf('goods', 'Minuman').required, false);
+  assert.equal(maker('Paket Data', 'digital'), 'provider');
+  for (const c of ['Token Listrik', 'E-Wallet']) assert.equal(maker(c, 'digital'), null, c);
+  assert.equal(maker('Servis', 'service'), null);
 });
 
-test('provider yang sudah terisi tetap tampil walau kategori diganti (data tidak hilang diam-diam)', () => {
-  assert.equal(showProvider('Aksesoris', 'Telkomsel'), true);
-  assert.equal(showProvider('Aksesoris', '  '), false);
-  assert.equal(showProvider('Aksesoris', undefined), false);
+test('merek yang pernah dipakai hanya muncul di kelompoknya', () => {
+  const items = [
+    { type: 'goods', category: 'Charger', provider: 'Merek Baru' },
+    { type: 'goods', category: 'Voucher', provider: 'Provider Baru' },
+    { type: 'goods', category: 'Minuman', provider: 'Teh' },
+  ];
+  const opts = (c) => makerOptions(makerOf('goods', c), c, items);
+  assert.ok(opts('Kabel Data').includes('Merek Baru') && !opts('Kabel Data').includes('Provider Baru'));
+  assert.ok(opts('Kartu Paket').includes('Provider Baru') && !opts('Kartu Paket').includes('Merek Baru'));
+  assert.deepEqual(opts('Minuman'), ['Teh']);
+  assert.deepEqual(opts('Makanan'), []);
 });
 
 test('pilihan: bawaan dulu, lalu yang dipakai urut abjad, tanpa duplikat beda huruf', () => {

@@ -10,8 +10,14 @@ export const DEFAULT_CATEGORIES = [
   'Paket Data',
   'Token Listrik',
   'E-Wallet',
-  'Perdana',
+  'Kartu Paket',
   'Voucher',
+  'Case HP',
+  'Tempered Glass',
+  'Charger',
+  'Kabel Data',
+  'Earphone',
+  'Power Bank',
   'Aksesoris',
   'HP',
   'Rokok',
@@ -32,29 +38,54 @@ export const TYPE_LABEL: Record<ProductType, string> = {
   service: 'Jasa',
 };
 
-/** Operator seluler umum di Indonesia; yang pernah dipakai ikut muncul. */
-export const DEFAULT_PROVIDERS = ['Telkomsel', 'Indosat', 'XL', 'Axis', 'Tri', 'Smartfren', 'by.U'] as const;
-
 /** Bukan dompet, jadi tetap ditawarkan. Aplikasi server tidak ditulis di sini: tiap pemilik memakai yang berbeda. */
 export const DEFAULT_SOURCES = ['Grosir'] as const;
 
 /**
- * Provider hanya relevan untuk pulsa & data (keputusan Nuril). Kategori diketik bebas,
- * jadi dikenali dari kata kuncinya: "Pulsa", "Paket Data", "Kuota Internet", "Perdana", "Voucher 5 GB"…
+ * Pembeda di dalam kategori, disimpan di `provider`: operator untuk pulsa & data, merek untuk barang
+ * (Nuril 1 Jan: "jangan cuma berhenti di kategori saja"). Kategori boleh diketik bebas, jadi dikenali dari katanya.
  */
-const PROVIDER_WORDS = ['pulsa', 'data', 'kuota', 'paket', 'perdana', 'voucher'];
+export type Maker = {
+  id: 'provider' | 'phone' | 'accessory' | 'cigarette' | 'other';
+  label: 'Provider' | 'Merek HP' | 'Merek';
+  options: readonly string[];
+  required: boolean;
+};
 
-export function usesProvider(category: string) {
+export const NO_BRAND = 'Tanpa merek';
+
+const PROVIDER: Maker = { id: 'provider', label: 'Provider', required: true, options: ['Telkomsel', 'Indosat', 'XL', 'Axis', 'Tri', 'Smartfren', 'by.U'] };
+const PHONE: Maker = { id: 'phone', label: 'Merek HP', required: true, options: ['Samsung', 'Xiaomi', 'Oppo', 'Vivo', 'Realme', 'Infinix', 'Tecno', 'itel', 'iPhone', 'Semua HP'] };
+const ACCESSORY: Maker = { id: 'accessory', label: 'Merek', required: true, options: ['Robot', 'Olike', 'Vivan', 'Xiaomi', 'Samsung', 'Oppo', 'Vivo', 'Realme', 'Baseus', 'Anker', NO_BRAND] };
+const CIGARETTE: Maker = { id: 'cigarette', label: 'Merek', required: true, options: ['Sampoerna', 'Gudang Garam', 'Djarum', 'Marlboro', 'LA', 'Dji Sam Soe', 'Esse', 'Camel'] };
+const OTHER: Maker = { id: 'other', label: 'Merek', required: false, options: [] };
+
+const has = (...words: string[]) => new RegExp(`(^|[^a-z])(${words.join('|')})`);
+/** Urutannya penting: "Kabel Data" bukan pulsa & data, "Charger HP" bukan merek HP. */
+const RULES: [RegExp, Maker][] = [
+  [has('aksesori', 'charg', 'cas([^a-z]|$)', 'casan', 'kabel', 'adaptor', 'kepala cas', 'headset', 'handsfree', 'earphone', 'headphone', 'tws', 'power ?bank', 'speaker', 'memor[iy]', 'flash ?disk', 'holder'), ACCESSORY],
+  [has('cas[ei]', 'soft ?case', 'hard ?case', 'tempered', 'anti ?gores', 'lcd', 'hp([^a-z]|$)', 'handphone', 'smartphone'), PHONE],
+  [has('rokok', 'vape'), CIGARETTE],
+  [/pulsa|data|kuota|paket|perdana|voucher/, PROVIDER],
+];
+
+/** null = kategorinya tidak punya pembeda. Barang selalu punya; kategori barang yang tidak dikenal boleh dikosongkan. */
+export function makerOf(type: ProductType, category: string): Maker | null {
   const c = category.toLocaleLowerCase('id');
-  return PROVIDER_WORDS.some((w) => c.includes(w));
+  const m = RULES.find(([re]) => re.test(c))?.[1];
+  if (type === 'goods') return m ?? OTHER;
+  return m === PROVIDER ? m : null;
 }
 
-/**
- * Baris Provider tampil bila kategorinya pulsa/data — ATAU produk sudah punya provider,
- * supaya data lama tidak hilang diam-diam saat kategorinya diganti.
- */
-export function showProvider(category: string, provider: string | undefined) {
-  return usesProvider(category) || !!provider?.trim();
+/** Label di tengah kalimat: "provider", "merek HP". */
+export const makerText = (m: Maker) => m.label[0].toLowerCase() + m.label.slice(1);
+
+type Made = { type: ProductType; category: string; provider?: string };
+
+/** Pilihan di form: bawaan, lalu yang pernah dipakai di kelompok yang sama ("Robot" tidak muncul di Provider). */
+export function makerOptions(maker: Maker, category: string, products: Made[], added: string[] = []) {
+  const used = products.filter((p) => makerOf(p.type, p.category)?.id === maker.id && (maker.id !== 'other' || p.category === category));
+  return mergeOptions(maker.options, [...used.map((p) => p.provider), ...added]);
 }
 
 /** Bawaan dulu (urutannya tetap), lalu yang pernah dipakai, tanpa duplikat (huruf besar/kecil diabaikan). */

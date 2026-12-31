@@ -91,3 +91,13 @@ test('kategori dengan beberapa sumber dipisah per sumber; satu sumber tetap satu
   // Tanpa sumber selalu paling bawah, tidak hilang.
   assert.deepEqual(shape(bySource([shop[4], shop[0], { ...shop[4], id: 'x2', source: ' ' }])), [['DANA · 1 produk', ['d1']], ['Tanpa sumber · 2 produk', ['x1', 'x2']]]);
 });
+
+test('di dalam kategori dipisah per provider atau merek; yang belum diisi paling bawah', () => {
+  const v = (id, provider, sold, category = 'Voucher') => ({ id, name: id, category, provider, source: 'Grosir', sold, type: 'goods' });
+  const goods = [v('t1', 'Telkomsel', 9), v('b1', 'by.U', 5), v('t2', 'telkomsel', 1), v('k', undefined, 20), v('c', 'Robot', 0, 'Aksesoris')];
+  const s = pickSections(goods, '', NO_FILTER);
+  assert.deepEqual(shape(s), [['Voucher · Telkomsel', ['t1', 't2']], ['Voucher · by.U', ['b1']], ['Voucher · Lainnya', ['k']], ['Aksesoris', ['c']]]);
+  assert.equal(new Set(s.map((x) => x.key)).size, 4);
+  assert.deepEqual(shape(pickSections(goods, '', cat('Voucher'))).map(([t]) => t), ['Voucher · Telkomsel', 'Voucher · by.U', 'Voucher · Lainnya']);
+  assert.deepEqual(filterOptions(goods, cat('Aksesoris')).provider, ['Robot']);
+});

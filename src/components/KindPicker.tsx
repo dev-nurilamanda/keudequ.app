@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { kindOf, type kindChoices, type PickSection } from '../lib/search';
 import { colors, font, pressedScale, radius, type } from '../theme';
@@ -8,6 +9,8 @@ type Choice = ReturnType<typeof kindChoices>[number];
 
 /** Langkah pertama memilih produk: Produk Digital atau Produk Fisik (lihat KINDS). */
 export function KindPicker({ choices, onPick }: { choices: Choice[]; onPick: (t: Choice['type']) => void }) {
+  // Semua kartu setinggi yang tertinggi (keterangannya bisa satu atau dua baris).
+  const [tall, setTall] = useState(0);
   return (
     <View style={styles.body}>
       <Text style={[font(800, 17), styles.ask]}>Jenis produk</Text>
@@ -15,9 +18,13 @@ export function KindPicker({ choices, onPick }: { choices: Choice[]; onPick: (t:
         <Pressable
           key={k.type}
           onPress={() => onPick(k.type)}
+          onLayout={(e) => {
+            const h = Math.ceil(e.nativeEvent.layout.height);
+            setTall((t) => Math.max(t, h));
+          }}
           accessibilityRole="button"
           accessibilityLabel={`${k.label}: ${k.cats.join(', ')}`}
-          style={({ pressed }) => [styles.card, pressed && [{ backgroundColor: colors.pressed }, pressedScale]]}
+          style={({ pressed }) => [styles.card, !!tall && { minHeight: tall }, pressed && [{ backgroundColor: colors.pressed }, pressedScale]]}
         >
           <View style={styles.icon}>
             <Ionicons name={k.icon} size={24} color={colors.ink} />

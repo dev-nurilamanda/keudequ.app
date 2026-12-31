@@ -4,7 +4,7 @@ import { SheetModal, SheetPanel } from '../components/BottomSheet';
 import { Card } from '../components/Card';
 import { Chip } from '../components/Chip';
 import { PillButton } from '../components/PillButton';
-import { DEFAULT_CATEGORIES } from '../lib/categories';
+import { DEFAULT_CATEGORIES, makerOf } from '../lib/categories';
 import type { Product } from '../lib/products';
 import { filterOptions, fixFilter, matchFilter, NO_FILTER, usedCategories, type ProductFilter } from '../lib/search';
 import { font } from '../theme';
@@ -24,6 +24,7 @@ function Panel({ products, value, onApply, onClose }: Omit<Props, 'visible'>) {
   const [f, setF] = useState(value);
   const set = (change: Partial<ProductFilter>) => setF(fixFilter(products, { ...f, ...change }));
   const { provider, source } = filterOptions(products, f);
+  const makerLabel = makerOf(products.find((p) => p.category === f.category)?.type ?? 'digital', f.category ?? '')?.label ?? 'Provider';
   const count = products.filter((p) => matchFilter(p, f)).length;
   return (
     <SheetPanel
@@ -37,7 +38,7 @@ function Panel({ products, value, onApply, onClose }: Omit<Props, 'visible'>) {
       }
     >
       <Group title="Kategori" items={usedCategories(products, DEFAULT_CATEGORIES)} value={f.category} onChange={(category) => set({ category })} />
-      {provider.length ? <Group title="Provider" items={provider} value={f.provider} onChange={(v) => set({ provider: v })} /> : null}
+      {provider.length ? <Group title={makerLabel} items={provider} value={f.provider} onChange={(v) => set({ provider: v })} /> : null}
       {source.length ? <Group title="Sumber modal" items={source} value={f.source} onChange={(v) => set({ source: v })} /> : null}
     </SheetPanel>
   );

@@ -87,7 +87,7 @@ test('produk: urut nama, stok hanya untuk barang', () => {
     { id: '1', name: 'Casing', type: 'goods', category: 'Aksesoris', price: 25000, stock: 3, unit: 'pcs', active: false },
   ]);
   const [h, a, b] = lines(csv);
-  assert.equal(h, 'Nama;Jenis;Kategori;Provider;Sumber modal;Harga jual;Modal;Stok;Satuan;Terjual;Dijual');
+  assert.equal(h, 'Nama;Jenis;Kategori;Provider / merek;Sumber modal;Harga jual;Modal;Stok;Satuan;Terjual;Dijual');
   assert.equal(a, 'Casing;Barang;Aksesoris;;;25000;;3;pcs;0;Tidak');
   assert.equal(b, 'Telkomsel 10rb;Digital;Pulsa;Telkomsel;;12000;10400;;;9;Ya');
 });

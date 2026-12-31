@@ -1062,3 +1062,10 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 - Bagi laba terbuka tanggal 1 jam 01.00. Sesudah dibagi, batal dan pengganti hanya bisa masuk hari ini.
 - Yang sudah tercatat tidak berubah.
 - Batas: penjualan biasa yang lupa dicatat tetap masuk hari mencatatnya. Kunci bulan dijaga aplikasi, bukan server; tanpa internet bulan lalu belum bisa dipilih kecuali datanya sudah pasti.
+
+## Build #117: merek di dalam kategori (permintaan Nuril 1 Jan, dikerjakan)
+- Form produk mengikuti kategori: Provider (pulsa, data, voucher, Kartu Paket), Merek HP (case, tempered glass, HP), Merek (charger, kabel, earphone, power bank, aksesoris, rokok). Barang berkategori buatan sendiri: Merek boleh kosong. Token Listrik dan jasa: tidak ada.
+- Merek tersimpan di field `provider`, jadi rules dan data lama tidak berubah. Pilihan yang pernah diketik hanya muncul di kelompoknya. Ganti kategori ke kelompok lain mengosongkan mereknya.
+- Daftar Catat transaksi dan kalkulator dipisah "Voucher · by.U", "Voucher · Telkomsel". Satu merek = tetap satu bagian.
+- "Kartu Paket" menggantikan "Perdana" di pilihan; produk yang sudah memakai "Perdana" tidak berubah.
+- Kartu Jenis produk sama tinggi.

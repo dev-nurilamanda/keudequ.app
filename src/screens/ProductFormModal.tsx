@@ -11,14 +11,15 @@ import { PillButton } from '../components/PillButton';
 import { Sheet } from '../components/Sheet';
 import {
   DEFAULT_CATEGORY_FOR,
-  DEFAULT_PROVIDERS,
   DEFAULT_SOURCES,
   TYPE_LABEL,
+  makerOf,
+  makerOptions,
+  makerText,
   marginOf,
   mergeCategories,
   mergeOptions,
   pickOrAdd,
-  showProvider,
 } from '../lib/categories';
 import { formatRupiah, parseQty, qtyText } from '../lib/format';
 import { afterKeyboardHides } from '../lib/useKeyboardOpen';
@@ -73,7 +74,7 @@ const TYPE_ICON: Record<ProductType, keyof typeof Ionicons.glyphMap> = {
 
 const SHEET: Record<Field, { title: string; add: string }> = {
   category: { title: 'Pilih kategori', add: 'Kategori baru' },
-  provider: { title: 'Pilih provider', add: 'Provider baru' },
+  provider: { title: 'Pilih merek', add: 'Merek baru' },
   source: { title: 'Pilih sumber modal', add: 'Sumber baru' },
 };
 
@@ -101,14 +102,15 @@ export function ProductFormModal({ bizId, visible, product, allProducts, walletN
   // Lembar pilih yang sedang terbuka.
   const [menu, setMenu] = useState<Field | null>(null);
 
+  const maker = makerOf(kind, category);
   const options: Record<Field, string[]> = useMemo(
     () => ({
       category: mergeCategories([...allProducts.map((p) => p.category), ...added.category]),
-      provider: mergeOptions(DEFAULT_PROVIDERS, [...allProducts.map((p) => p.provider), ...added.provider]),
+      provider: maker ? makerOptions(maker, category, allProducts, added.provider) : [],
       // Nama bank/e-wallet lama ("Bank Syariah Indonesia") tampil dengan nama resmi, tidak dobel.
       source: mergeOptions([...walletNames, ...DEFAULT_SOURCES], [...allProducts.map((p) => officialName(p.source)), ...added.source]),
     }),
-    [allProducts, added, walletNames],
+    [allProducts, added, walletNames, maker, category],
   );
 
   useEffect(() => {
@@ -129,14 +131,15 @@ export function ProductFormModal({ bizId, visible, product, allProducts, walletN
     setTried(false);
   }, [visible, product, initialName]);
 
-  const withProvider = showProvider(category, provider);
+  // Data lama yang sudah terisi tetap tampil walau kategorinya tidak memakainya.
+  const withProvider = !!maker || !!provider.trim();
+  const makerLabel = maker?.label ?? 'Provider';
   const goods = tracksStock({ type: kind });
 
   const input: ProductInput = {
     name,
     type: kind,
     category,
-    // Provider tersembunyi (bukan pulsa & data) tidak disimpan.
     provider: withProvider ? provider : undefined,
     price: Number(price || 0),
     cost: cost ? Number(cost) : undefined,
@@ -152,12 +155,25 @@ export function ProductFormModal({ bizId, visible, product, allProducts, walletN
 
   // Keyboard ditutup dulu, baru lembar dibuka: kalau bersamaan, lembar sempat sempit lalu melompat (video build #35).
   const openMenu = (field: Field) => afterKeyboardHides(() => setMenu(field));
+  /** "Telkomsel" tidak ikut terbawa saat Voucher diganti Charger. */
+  const regroup = (t: ProductType, c: string) => {
+    const next = makerOf(t, c);
+    if (next?.id === maker?.id && (next?.id !== 'other' || c === category)) return;
+    setProvider('');
+    setAdded((a) => ({ ...a, provider: [] }));
+  };
   const pickType = (t: ProductType) => {
     // Kategori ikut menyesuaikan selama masih kategori bawaan jenis sebelumnya.
-    if (category === DEFAULT_CATEGORY_FOR[kind]) setCategory(DEFAULT_CATEGORY_FOR[t]);
+    const c = category === DEFAULT_CATEGORY_FOR[kind] ? DEFAULT_CATEGORY_FOR[t] : category;
+    regroup(t, c);
+    setCategory(c);
     setKind(t);
   };
-  const setters: Record<Field, (v: string) => void> = { category: setCategory, provider: setProvider, source: setSource };
+  const pickCategory = (c: string) => {
+    regroup(kind, c);
+    setCategory(c);
+  };
+  const setters: Record<Field, (v: string) => void> = { category: pickCategory, provider: setProvider, source: setSource };
   const pick = (v: string) => {
     if (menu) setters[menu](v);
     setMenu(null);
@@ -215,12 +231,12 @@ export function ProductFormModal({ bizId, visible, product, allProducts, walletN
         menu ? (
           <PickSheet
             key={menu}
-            title={SHEET[menu].title}
+            title={menu === 'provider' ? `Pilih ${maker ? makerText(maker) : 'provider'}` : SHEET[menu].title}
             options={options[menu]}
             value={{ category, provider, source }[menu]}
             onPick={pick}
             onClose={() => setMenu(null)}
-            addPlaceholder={SHEET[menu].add}
+            addPlaceholder={menu === 'provider' ? `${makerLabel} baru` : SHEET[menu].add}
             onAdd={add}
           />
         ) : null
@@ -276,8 +292,9 @@ export function ProductFormModal({ bizId, visible, product, allProducts, walletN
               <>
                 <Divider />
                 <PickerRow
-                  label="Provider"
+                  label={makerLabel}
                   value={provider}
+                  placeholder={maker?.required === false ? 'Boleh kosong' : 'Pilih'}
                   error={errors.provider}
                   onPress={() => openMenu('provider')}
                 />

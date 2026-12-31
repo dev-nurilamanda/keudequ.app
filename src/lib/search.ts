@@ -1,4 +1,3 @@
-import { usesProvider } from './categories.ts';
 import { findPlatform, platformKey } from './platforms.ts';
 
 type Searchable = { name: string; category: string; source?: string; provider?: string };
@@ -36,13 +35,13 @@ function names(values: (string | undefined)[]) {
 }
 
 /**
- * Pilihan yang punya produk saja. Provider hanya untuk kategori yang memakainya, sama dengan form produk.
+ * Pilihan yang punya produk saja. Provider/merek baru ditanya sesudah kategorinya dipilih.
  * Sumber modal mengikuti kategori dan provider yang dipilih.
  */
 export function filterOptions(items: Searchable[], f: ProductFilter) {
   const inCat = items.filter((p) => matchFilter(p, { ...NO_FILTER, category: f.category }));
   return {
-    provider: f.category && usesProvider(f.category) ? names(inCat.map((p) => p.provider)) : [],
+    provider: f.category ? names(inCat.map((p) => p.provider)) : [],
     source: names(inCat.filter((p) => matchFilter(p, { ...f, source: null })).map((p) => p.source)),
   };
 }
@@ -72,6 +71,20 @@ export function bySource<T extends Searchable>(items: T[]): { title: string; dat
   return [...m]
     .sort(([a], [b]) => Number(!a) - Number(!b))
     .map(([, g]) => ({ title: `${g.name} · ${g.data.length} produk`, data: g.data, bySource: true }));
+}
+
+/** Pecah per provider atau merek (Nuril 1 Jan), urutannya mengikuti `items`; yang belum diisi paling bawah. null = cuma satu. */
+export function byMaker<T extends Searchable>(items: T[], category: string): { title: string; data: T[] }[] | null {
+  const m = new Map<string, { name: string; data: T[] }>();
+  for (const p of items) {
+    const name = p.provider?.trim() ?? '';
+    const key = name.toLocaleLowerCase('id');
+    const g = m.get(key) ?? { name: name || 'Lainnya', data: [] };
+    g.data.push(p);
+    m.set(key, g);
+  }
+  if (m.size < 2) return null;
+  return [...m].sort(([a], [b]) => Number(!a) - Number(!b)).map(([, g]) => ({ title: `${category} · ${g.name}`, data: g.data }));
 }
 
 /** Kategori yang benar-benar dipakai, urut sesuai daftar acuan lalu abjad. */
@@ -107,8 +120,8 @@ export type PickSection<T> = { key: string; title: string; data: T[]; bySource?:
 
 /**
  * Bagian daftar di Catat transaksi dan kalkulator, terlaris dulu di tiap bagian.
- * Kategori dipilih: "<Kategori> · N produk", dipisah per sumber bila lebih dari satu.
- * Selain itu (Semua, cari, filter lain): satu bagian per kategori; jenis berbeda tidak pernah satu bagian.
+ * Kategori dipilih: "<Kategori> · N produk", dipisah per sumber bila lebih dari satu, kalau tidak per merek.
+ * Selain itu (Semua, cari, filter lain): per kategori lalu per provider/merek; jenis berbeda tidak pernah satu bagian.
  */
 export function pickSections<T extends Searchable & { id: string; type: Kind; sold?: number }>(list: T[], q: string, filter: ProductFilter, order: readonly string[]): PickSection<T>[] {
   const found = filterProducts(list, q, null)
@@ -116,11 +129,14 @@ export function pickSections<T extends Searchable & { id: string; type: Kind; so
     .sort((a, b) => (b.sold ?? 0) - (a.sold ?? 0) || a.name.localeCompare(b.name, 'id', { numeric: true }));
   if (!found.length) return [];
   if (filter.category) {
-    const split = bySource(found);
+    const split = bySource(found) ?? byMaker(found, filter.category);
     if (split) return split.map((s) => ({ ...s, key: s.title }));
     return [{ key: filter.category, title: `${filter.category} · ${found.length} produk`, data: found }];
   }
   return kindChoices(found, order).flatMap((k) =>
-    k.cats.map((c) => ({ key: `${k.type}/${c}`, title: c, kind: k.type, data: found.filter((p) => p.type === k.type && p.category === c) })),
+    k.cats.flatMap((c) => {
+      const data = found.filter((p) => p.type === k.type && p.category === c);
+      return (byMaker(data, c) ?? [{ title: c, data }]).map((g) => ({ ...g, key: `${k.type}/${g.title}`, kind: k.type }));
+    }),
   );
 }

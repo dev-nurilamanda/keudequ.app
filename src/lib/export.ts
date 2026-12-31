@@ -124,7 +124,7 @@ export function salesCsv(sales: Sale[]) {
   return csv(SALES_HEADER, rows);
 }
 
-export const PRODUCTS_HEADER = ['Nama', 'Jenis', 'Kategori', 'Provider', 'Sumber modal', 'Harga jual', 'Modal', 'Stok', 'Satuan', 'Terjual', 'Dijual'];
+export const PRODUCTS_HEADER = ['Nama', 'Jenis', 'Kategori', 'Provider / merek', 'Sumber modal', 'Harga jual', 'Modal', 'Stok', 'Satuan', 'Terjual', 'Dijual'];
 
 export function productsCsv(products: Product[]) {
   const rows = [...products]
