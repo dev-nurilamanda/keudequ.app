@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { heldTotal, type Held } from '../lib/calculator';
 import { isSource, uncutSources, type Wallet } from '../lib/wallets';
 import { Alert, BackHandler, SectionList, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '../components/Pressable';
@@ -12,8 +13,9 @@ import { ProductRow } from '../components/ProductRow';
 import { RoundButton } from '../components/RoundButton';
 import { SearchField } from '../components/SearchField';
 import { cartCount, cartTotal, newProductLine, type Cart, type CartAction, type CartLine } from '../lib/cart';
-import { formatRupiah } from '../lib/format';
+import { formatNumber, formatRupiah } from '../lib/format';
 import type { Payment, PaymentAccount } from '../lib/ledger';
+import { formatTime } from '../lib/reports';
 import type { Product } from '../lib/products';
 import { recordSale, type Down } from '../lib/sales';
 import { DEFAULT_CATEGORIES } from '../lib/categories';
@@ -39,6 +41,8 @@ type Props = {
   discounts: number[];
   cart: Cart;
   dispatch: (a: CartAction) => void;
+  /** Hitungan kalkulator yang sedang dicatat: uang pelanggan sudah terisi. */
+  from?: Held;
   onBack: () => void;
   onSaved: (message: string) => void;
 };
@@ -47,19 +51,21 @@ type SheetState = { kind: 'item'; productId: string } | { kind: 'checkout' } | n
 
 /** "Catat transaksi" (dulu "Pilih produk"): Transfer/Tarik tunai, cari, paling sering laku, lalu isi jumlah/modal/harga di lembar bawah; Pembayaran satu layar penuh. */
 export function PickProductScreen(props: Props) {
-  const { bizId, uid, products, accounts, wallets, tariff, discounts, cart, dispatch, onBack, onSaved } = props;
+  const { bizId, uid, products, accounts, wallets, tariff, discounts, cart, dispatch, from, onBack, onSaved } = props;
   const insets = useSafeAreaInsets();
   const [q, setQ] = useState('');
   // Kosong lagi setiap layar ini dibuka, supaya tidak ada produk yang terasa hilang.
   const [picked, setPicked] = useState<ProductFilter>(NO_FILTER);
   const [filtering, setFiltering] = useState(false);
-  const [sheet, setSheet] = useState<SheetState>(null);
+  const [sheet, setSheet] = useState<SheetState>(from && cart.length && !from.typed.length ? { kind: 'checkout' } : null);
   const closeSheet = useCallback(() => setSheet(null), []);
-  const [draft, setDraft] = useState<CheckoutDraft>(EMPTY_CHECKOUT);
+  // Uang dari kalkulator benar-benar sudah diterima, jadi tidak ikut kosong saat barangnya diubah.
+  const paidFirst = from ? String(from.paid) : '';
+  const [draft, setDraft] = useState<CheckoutDraft>({ ...EMPTY_CHECKOUT, paid: paidFirst });
   // Totalnya berubah → uang diterima diisi ulang supaya kembaliannya tidak salah; isian lain tetap.
   const upsert = (line: CartLine) => {
     dispatch({ type: 'upsert', line });
-    setDraft((d) => ({ ...d, paid: '', restTo: undefined }));
+    setDraft((d) => ({ ...d, paid: paidFirst, restTo: undefined }));
   };
   const [trx, setTrx] = useState<TrxKind | null>(null);
   // Tambah produk cepat (Nuril 21 Des): null = tertutup; string = nama awal (teks pencarian).
@@ -90,6 +96,15 @@ export function PickProductScreen(props: Props) {
   const total = cartTotal(cart);
 
   type PayInput = { payment: Payment; paid: number; note: string; discount: number; down?: Down };
+  // Kembaliannya sudah telanjur diberikan menurut kalkulator: catatan yang berbeda membuat laci selisih.
+  const check = (cartNow: Cart, input: PayInput) => {
+    const now = cartTotal(cartNow) - input.discount;
+    if (!from || now === heldTotal(from)) return save(cartNow, input);
+    Alert.alert('Berbeda dengan kalkulator', `Di kalkulator belanjanya ${formatRupiah(heldTotal(from))}, di sini ${formatRupiah(now)}. Kalau kembaliannya sudah diberikan, laci akan selisih.`, [
+      { text: 'Periksa lagi', style: 'cancel' },
+      { text: 'Tetap simpan', onPress: () => save(cartNow, input) },
+    ]);
+  };
   // Modal digital wajib memotong dompet server; kalau tidak bisa, kasir diberi tahu dulu (tidak diblokir: pelanggan menunggu).
   const save = (cartNow: Cart, input: PayInput) => {
     const uncut = wallets ? uncutSources(cartNow, wallets) : [];
@@ -142,6 +157,11 @@ export function PickProductScreen(props: Props) {
         <Text style={[type.navTitle, styles.title]} accessibilityRole="header">Catat transaksi</Text>
         <RoundButton name="add" label="Tambah produk" onPress={() => setAdding(q.trim())} />
       </View>
+      {from ? (
+        <Text style={[type.caption, styles.from]}>
+          Dari kalkulator {formatTime(from.at)}: belanja {formatNumber(heldTotal(from))}, dibayar {formatNumber(from.paid)}
+        </Text>
+      ) : null}
       <View style={styles.search}>
         <SearchField value={q} onChangeText={setQ} placeholder="Cari produk" style={styles.searchField} />
         {list.length ? (
@@ -162,7 +182,7 @@ export function PickProductScreen(props: Props) {
         ) : null}
       </View>
       {/* Jasa agen: bukan produk, punya halaman sendiri. Disembunyikan saat mencari supaya hasil lebih lega. */}
-      {q.trim() ? null : (
+      {q.trim() || from ? null : (
         <View style={styles.trxRow}>
           <TrxButton icon="arrow-up" label="Transfer" onPress={() => setTrx('transfer')} />
           <TrxButton icon="arrow-down" label="Tarik tunai" onPress={() => setTrx('withdraw')} />
@@ -306,7 +326,7 @@ export function PickProductScreen(props: Props) {
             }}
             onRemove={() => {
               dispatch({ type: 'remove', productId: sheetProduct.id });
-              setDraft((d) => (cart.length > 1 ? { ...d, paid: '', restTo: undefined } : EMPTY_CHECKOUT));
+              setDraft((d) => (cart.length > 1 ? { ...d, paid: paidFirst, restTo: undefined } : { ...EMPTY_CHECKOUT, paid: paidFirst }));
               setSheet(cart.length > 1 ? { kind: 'checkout' } : null);
             }}
           />
@@ -323,7 +343,7 @@ export function PickProductScreen(props: Props) {
           discounts={discounts}
           onClose={closeSheet}
           onEditLine={(productId) => (byId(productId) ? setSheet({ kind: 'item', productId }) : undefined)}
-          onSave={(p) => save(cart, p)}
+          onSave={(p) => check(cart, p)}
         />
       ) : null}
     </View>
@@ -346,6 +366,7 @@ function TrxButton({ icon, label, onPress }: { icon: 'arrow-up' | 'arrow-down'; 
 const styles = StyleSheet.create({
   trxRow: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingTop: 12 },
   chips: { paddingTop: 12 },
+  from: { textAlign: 'center', paddingHorizontal: 16, paddingBottom: 10 },
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 },
   searchField: { flex: 1, marginHorizontal: 0 },
   badge: { position: 'absolute', top: -4, right: -4, minWidth: 19, height: 19, borderRadius: 10, backgroundColor: colors.mint, alignItems: 'center', justifyContent: 'center' },

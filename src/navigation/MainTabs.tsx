@@ -1,11 +1,13 @@
 import type { User } from '@react-native-firebase/auth';
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { StatusBar } from 'expo-status-bar';
 import { TabBar } from '../components/TabBar';
 import type { Business } from '../lib/business';
+import { calcReducer, EMPTY_CALC, toHeld, waiting, type Held } from '../lib/calculator';
 import { cartCount, cartReducer } from '../lib/cart';
+import { useHeld } from '../lib/heldStore';
 import type { PaymentAccount, Sale } from '../lib/ledger';
 import { asBooked, closedBefore } from '../lib/closing';
 import { monthRange } from '../lib/day';
@@ -18,6 +20,7 @@ import { useEvent } from '../lib/useEvent';
 import { useSyncStatus } from '../lib/sync';
 import { createDefaultWallets, renameWallets, saveCodes, useExpenseJournal, useJournalSince, useSettlements, useWallets } from '../lib/walletStore';
 import { isSource, walletRenames, type Wallet } from '../lib/wallets';
+import { CalculatorScreen } from '../screens/CalculatorScreen';
 import { ExpensePage } from '../screens/ExpenseScreens';
 import { PickProductScreen } from '../screens/PickProductScreen';
 import { ProductsScreen } from '../screens/ProductsScreen';
@@ -77,6 +80,11 @@ export function MainTabs({ user, business, onReady }: { user: User; business: Bu
     if (run) progress.value = withTiming(1, SLIDE);
   }, [run, progress]);
   const [picking, setPicking] = useState(false);
+  // Kalkulator kembalian: hitungan yang belum selesai tetap ada saat ditutup.
+  const [calculating, setCalculating] = useState(false);
+  const [calc, calcDispatch] = useReducer(calcReducer, EMPTY_CALC);
+  const held = useHeld(business.id);
+  const [recording, setRecording] = useState<Held | null>(null);
   const [walletRequest, setWalletRequest] = useState<{ id: string } | null>(null);
   const [settling, setSettling] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
@@ -121,6 +129,8 @@ export function MainTabs({ user, business, onReady }: { user: User; business: Bu
   const [notesRequest, setNotesRequest] = useState<object | null>(null);
   useNoteReminder(notes.notes, () => {
     setPicking(false);
+    setCalculating(false);
+    setRecording(null);
     setSettling(false);
     setDetailId(null);
     setNotesRequest({});
@@ -186,6 +196,21 @@ export function MainTabs({ user, business, onReady }: { user: User; business: Bu
     setToast('');
     setPicking(true);
   }, []);
+  const openCalc = useCallback(() => {
+    setToast('');
+    setCalculating(true);
+  }, []);
+  const finishCalc = () => {
+    const at = Date.now();
+    const done = toHeld(calc, `h${at}`, at);
+    if (done) held.add(done);
+    calcDispatch({ type: 'reset' });
+  };
+  const closeCalc = () => {
+    if (toHeld(calc, '', 0)) finishCalc();
+    setCalculating(false);
+  };
+  const closeRecording = useCallback(() => setRecording(null), []);
   const startSettling = useCallback(() => {
     setToast('');
     setSettling(true);
@@ -199,6 +224,21 @@ export function MainTabs({ user, business, onReady }: { user: User; business: Bu
     setWalletRequest({ id });
     go('wallets');
   });
+
+  const selling = {
+    bizId: business.id,
+    uid: user.uid,
+    products,
+    accounts: payAccounts,
+    wallets,
+    tariff: business.adminTariff,
+    discounts: business.discounts,
+  };
+  const saved = (msg: string) => {
+    go('sales');
+    setDay(today); // penjualan baru selalu tercatat hari ini
+    say(msg);
+  };
 
   const renderTab = (t: Tab) =>
     t === 'sales' ? (
@@ -217,6 +257,8 @@ export function MainTabs({ user, business, onReady }: { user: User; business: Bu
         toast={toast}
         onStart={startPicking}
         onSettle={startSettling}
+        onCalc={openCalc}
+        held={waiting(held.list)}
         onOpenSale={setDetailId}
       />
     ) : t === 'products' ? (
@@ -258,7 +300,7 @@ export function MainTabs({ user, business, onReady }: { user: User; business: Bu
   return (
     <View style={styles.root}>
       {/* Penjualan berkepala hitam: jam & baterai HP harus putih di sana. */}
-      <StatusBar style={tab === 'sales' && !picking ? 'light' : 'dark'} />
+      <StatusBar style={tab === 'sales' && !picking && !calculating ? 'light' : 'dark'} />
       <View style={styles.stage}>
         {visited.map((t) => (
           <TabPage
@@ -342,27 +384,55 @@ export function MainTabs({ user, business, onReady }: { user: User; business: Bu
       {picking ? (
         <View style={StyleSheet.absoluteFill}>
           <PickProductScreen
-            bizId={business.id}
-            uid={user.uid}
-            products={products}
-            accounts={payAccounts}
-            wallets={wallets}
-            tariff={business.adminTariff}
-            discounts={business.discounts}
+            {...selling}
             cart={cart}
             dispatch={dispatch}
             onBack={closePick}
             onSaved={(msg) => {
               setPicking(false);
-              go('sales');
-              setDay(today); // penjualan baru selalu tercatat hari ini
-              say(msg);
+              saved(msg);
+            }}
+          />
+        </View>
+      ) : null}
+      {calculating ? (
+        <View style={StyleSheet.absoluteFill}>
+          <CalculatorScreen
+            products={products}
+            calc={calc}
+            dispatch={calcDispatch}
+            held={held.list}
+            onFinish={finishCalc}
+            onRecord={setRecording}
+            onRemove={held.remove}
+            onClose={closeCalc}
+          />
+        </View>
+      ) : null}
+      {recording ? (
+        <View style={StyleSheet.absoluteFill}>
+          <HeldSale
+            key={recording.id}
+            {...selling}
+            from={recording}
+            onBack={closeRecording}
+            onSaved={(msg) => {
+              held.done(recording.id);
+              setRecording(null);
+              setCalculating(false);
+              saved(msg);
             }}
           />
         </View>
       ) : null}
     </View>
   );
+}
+
+/** Mencatat hitungan kalkulator: keranjangnya sendiri, jadi "Lanjutkan (2 barang)" yang belum disimpan tidak tertimpa. */
+function HeldSale({ from, ...rest }: Omit<ComponentProps<typeof PickProductScreen>, 'cart' | 'dispatch' | 'from'> & { from: Held }) {
+  const [cart, dispatch] = useReducer(cartReducer, from.cart);
+  return <PickProductScreen {...rest} from={from} cart={cart} dispatch={dispatch} />;
 }
 
 /** Satu tab: posisinya dihitung di UI thread. Tab yang tidak terlibat menunggu di luar layar. */

@@ -3,6 +3,7 @@ import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-nativ
 import { Pressable } from '../components/Pressable';
 import { BottomEdge, RISE } from '../components/BottomEdge';
 import { DayPicker } from '../components/DayPicker';
+import { CalculatorButton } from '../components/CalculatorButton';
 import { InfoLabel } from '../components/InfoTip';
 import { PillButton } from '../components/PillButton';
 import { SaleCard, SettlementCard } from '../components/SaleCard';
@@ -34,6 +35,9 @@ type Props = {
   toast: string;
   onStart: () => void;
   onSettle: () => void;
+  /** Kalkulator kembalian; `held` = hitungan yang belum dicatat. */
+  onCalc: () => void;
+  held: number;
   onOpenSale: (saleId: string) => void;
 };
 
@@ -48,7 +52,7 @@ const STICKY = [1];
  * Judul dan tombol diam; untungnya ikut naik, lalu baris "Transaksi" menempel di bawah judul.
  * ‹ › di kepala membuka hari lain (riwayat); penjualan baru selalu tercatat hari ini.
  */
-export const SalesScreen = memo(function SalesScreen({ day, today, onChangeDay, sales, booked, settled, paidBons, walletName, error, sync, cartCount, toast, onStart, onSettle, onOpenSale }: Props) {
+export const SalesScreen = memo(function SalesScreen({ day, today, onChangeDay, sales, booked, settled, paidBons, walletName, error, sync, cartCount, toast, onStart, onSettle, onCalc, held, onOpenSale }: Props) {
   const { sum, rows } = useMemo(() => {
     const list = error ? [] : (sales ?? []);
     const all: Row[] = [
@@ -122,6 +126,7 @@ export const SalesScreen = memo(function SalesScreen({ day, today, onChangeDay, 
         <>
           <DayPicker day={day} today={today} onChange={onChangeDay} dark />
           <SyncBadge status={sync} compact quiet />
+          <CalculatorButton count={held} onPress={onCalc} />
         </>
       }
     >

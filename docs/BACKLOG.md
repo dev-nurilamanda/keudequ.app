@@ -1033,3 +1033,11 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 ## Build #112: produk dipisah per sumber (permintaan Nuril 31 Des, dikerjakan)
 - Kategori dipilih dan sumbernya lebih dari satu: daftar dipisah "<Sumber> · N produk", di tab Produk dan Catat transaksi. Satu sumber = tetap satu bagian. "Semua" tidak berubah.
 - Catat transaksi: terlaris dulu, di dalam sumber dan antar sumber. Tab Produk: urut nama. "Tanpa sumber" dan "Tidak dijual" di bawah.
+
+## Build #113: kalkulator kembalian (permintaan Nuril 31 Des, dikerjakan)
+- Kenapa: kembalian di Pembayaran baru muncul setelah produk dipilih, padahal Nuril mencatat setelah pelanggan pulang.
+- Ikon di kepala Penjualan → Belanja (pilih produk dengan jumlah, atau ketik; + untuk barang lain) → Dibayar → Kembalian dan pecahannya.
+- "Hitung baru" atau menutup kalkulator memindahkan hitungan yang uangnya cukup ke "Belum dicatat". Catat membuka Pembayaran dengan produk dan uang sudah terisi, keranjangnya terpisah dari "Lanjutkan (n barang)".
+- Given hitungan 22.000 dibayar 50.000, When dicatat sebagai 17.000, Then ada peringatan sebelum disimpan (kembaliannya sudah telanjur diberikan).
+- Yang dicatat hilang besoknya; yang belum tetap ada. Penanda "Dicatat" otomatis setelah disimpan.
+- Batas: daftar hanya di HP ini (berkas `belum-dicatat-<usaha>.json`), hilang bila aplikasi dihapus; tidak masuk laporan. Tanggal penjualan = hari mencatat, bukan hari menghitung. Hitungan yang belum di-"Hitung baru" hilang bila aplikasi dimatikan paksa.
