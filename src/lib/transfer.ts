@@ -9,7 +9,7 @@
  * (Laci tunai dan satu dompet bank/e-wallet).
  */
 import { formatNumber } from './format.ts';
-import { norm, type Platform, type PlatformKind } from './platforms.ts';
+import { QRIS, norm, type Platform, type PlatformKind } from './platforms.ts';
 import { CASH_WALLET, mergeLines, wacc, type Line, type Wallet } from './wallets.ts';
 
 // Daftar bank & e-wallet pindah ke platforms.ts (satu sumber nama resmi); diekspor ulang untuk kode lama.
@@ -53,6 +53,7 @@ export function adminFor(nominal: number, kind: PlatformKind | undefined, t: Adm
 /**
  * Biaya bank otomatis:
  *  - platform sama → 0;
+ *  - QRIS → 0, atau biaya terakhir;
  *  - bank kita → bank lain → 2.500 (batas BI-FAST);
  *  - pasangan lain (bank ↔ e-wallet) → biaya terakhir untuk pasangan yang sama (`remembered`), atau 0.
  * Tarik tunai: uang MASUK ke dompet kita, biasanya tanpa biaya → 0, kecuali pernah diisi untuk pasangan itu.
@@ -60,6 +61,7 @@ export function adminFor(nominal: number, kind: PlatformKind | undefined, t: Adm
 export function defaultFee(kind: TrxKind, wallet: Pick<Wallet, 'name' | 'kind'>, p: Platform, remembered?: number) {
   if (samePlatform(wallet, p)) return 0;
   if (remembered !== undefined) return remembered;
+  if (p.name === QRIS.name) return 0; // yang membayar QRIS tidak dipungut biaya
   if (kind === 'transfer' && wallet.kind === 'bank' && p.kind === 'bank') return BIFAST_FEE;
   return 0;
 }
@@ -77,6 +79,8 @@ export type TrxInput = {
   walletId: string;
   /** Diskon atas admin (pengurang pendapatan); 0/undefined = tanpa diskon. */
   discount?: number;
+  /** Cashback yang langsung cair ke dompet pengirim. Hanya transfer; masuk pendapatan transfer itu. */
+  cashback?: number;
   /** Transfer yang dibayar nanti: nama yang berutang. undefined = dibayar tunai. Tarik tunai tidak punya utang. */
   debtor?: string;
   /** Admin dibayar terpisah: dompet yang menerima adminnya (Laci tunai atau dompet lain). `cut` diabaikan. */
@@ -98,7 +102,7 @@ export const isOwed = (t: Pick<TrxInput, 'kind' | 'debtor'>) => t.kind === 'tran
  *   Tarik,    ditambah:  pelanggan kirim nominal + admin ke dompet kita, terima tunai nominal.
  *   Tarik,    dipotong:  pelanggan kirim nominal, terima tunai nominal − admin.
  *   Tarik,    terpisah:  pelanggan kirim nominal, terima tunai nominal, admin masuk ke `adminTo` (Nuril 25 Des).
- * Biaya bank selalu keluar dari dompet kita.
+ * Biaya bank selalu keluar dari dompet kita; cashback masuk ke dompet yang sama.
  */
 export function trxMoney(t: TrxInput) {
   const discount = Math.max(0, Math.min(t.discount ?? 0, t.admin));
@@ -108,8 +112,10 @@ export function trxMoney(t: TrxInput) {
   const customerGets = t.cut && !apart ? t.nominal - charged : t.nominal; // uang yang diterima pelanggan / penerima
   const adminCash = apart && t.adminTo === CASH_WALLET ? charged : 0;
   const cash = t.kind === 'transfer' ? customerPays : adminCash - customerGets; // transfer: tanpa admin terpisah, karena bisa jadi bon
-  const wallet = t.kind === 'transfer' ? -(customerGets + t.fee) : customerPays - t.fee;
-  return { customerPays, customerGets, cash, wallet, discount, charged, profit: charged - t.fee };
+  const cashback = t.kind === 'transfer' ? (t.cashback ?? 0) : 0;
+  const wallet = t.kind === 'transfer' ? cashback - (customerGets + t.fee) : customerPays - t.fee;
+  const income = charged + cashback;
+  return { customerPays, customerGets, cash, wallet, discount, charged, cashback, income, profit: income - t.fee };
 }
 
 /**
@@ -125,7 +131,7 @@ export function trxLines(t: TrxInput): Line[] {
     { acc: wacc(t.walletId), amt: m.wallet },
     { acc: wacc(t.adminTo ?? CASH_WALLET), amt: isApart(t) ? m.charged : 0 },
     { acc: 'discount', amt: m.discount },
-    { acc: 'revenue', amt: -t.admin },
+    { acc: 'revenue', amt: -(t.admin + m.cashback) },
     { acc: 'cogs', amt: t.fee },
   ]);
 }
@@ -137,6 +143,7 @@ export function validateTrx(t: TrxInput, platform: Platform | null): string | nu
   if (!platform) return t.kind === 'transfer' ? 'Pilih tujuan.' : 'Pilih asal uang pelanggan.';
   if (isOwed(t) && !t.debtor?.trim()) return 'Tulis nama yang berutang.';
   if (t.admin < 0 || t.fee < 0) return 'Angka tidak boleh minus.';
+  if ((t.cashback ?? 0) < 0 || (t.cashback ?? 0) >= t.nominal) return 'Cashback harus lebih kecil dari nominal.';
   if ((t.discount ?? 0) > t.admin) return 'Diskon tidak boleh lebih besar dari admin.';
   if (t.cut && !isApart(t) && t.admin >= t.nominal) return 'Admin yang dipotong harus lebih kecil dari nominal.';
   return null;
@@ -149,7 +156,7 @@ export function validateTrx(t: TrxInput, platform: Platform | null): string | nu
 export function shortage(t: TrxInput, wallet: Pick<Wallet, 'name' | 'balance'> | undefined, cash: Pick<Wallet, 'name' | 'balance'> | undefined) {
   const m = trxMoney(t);
   const w = t.kind === 'transfer' ? wallet : cash;
-  const out = t.kind === 'transfer' ? -m.wallet : -m.cash;
+  const out = t.kind === 'transfer' ? m.cashback - m.wallet : -m.cash; // cashback baru datang sesudahnya
   if (!w || !(t.nominal > 0) || out <= w.balance) return null;
   return { name: w.name, balance: w.balance };
 }

@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { memo, useEffect, useState } from 'react';
-import { ActivityIndicator, BackHandler, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, BackHandler, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomEdge, RISE } from '../components/BottomEdge';
@@ -15,7 +15,7 @@ import { formatDay } from '../lib/reports';
 import { calendarKey, dayKey } from '../lib/day';
 import type { ShareRule } from '../lib/profitShare';
 import type { SyncStatus } from '../lib/sync';
-import { useOwnerJournal, useWalletJournal } from '../lib/walletStore';
+import { useOwnerJournal, useWalletJournal, voidIncome } from '../lib/walletStore';
 import {
   KIND_HINT,
   canSetOpening,
@@ -31,7 +31,7 @@ import {
 import { useTabActive } from '../navigation/tabActive';
 import { colors, font, pressedBg, pressedScale, radius, type } from '../theme';
 import { OwnerMoneySheet } from './OwnerMoneySheet';
-import { KIND_ICON, MoveSheet, OpeningSheet, WalletFormSheet } from './WalletSheets';
+import { IncomeSheet, KIND_ICON, MoveSheet, OpeningSheet, WalletFormSheet } from './WalletSheets';
 
 type Props = {
   bizId: string;
@@ -53,6 +53,7 @@ type SheetState =
   | { kind: 'edit'; wallet: Wallet }
   | { kind: 'opening'; wallet: Wallet }
   | { kind: 'move'; from?: string }
+  | { kind: 'income'; walletId: string }
   | { kind: 'owner'; walletId?: string }
   | null;
 
@@ -126,6 +127,14 @@ export const WalletsScreen = memo(function WalletsScreen({ bizId, uid, isOwner, 
         onClose={() => setSheet(null)}
         onDone={done}
       />
+      <IncomeSheet
+        visible={sheet?.kind === 'income'}
+        bizId={bizId}
+        uid={uid}
+        wallet={sheet?.kind === 'income' ? (list.find((w) => w.id === sheet.walletId) ?? null) : null}
+        onClose={() => setSheet(null)}
+        onDone={done}
+      />
       <OwnerMoneySheet
         visible={sheet?.kind === 'owner'}
         bizId={bizId}
@@ -168,6 +177,11 @@ export const WalletsScreen = memo(function WalletsScreen({ bizId, uid, isOwner, 
           onEdit={() => setSheet({ kind: 'edit', wallet: open })}
           onOpening={() => setSheet({ kind: 'opening', wallet: open })}
           onMove={() => setSheet({ kind: 'move', from: open.id })}
+          onIncome={() => setSheet({ kind: 'income', walletId: open.id })}
+          onUndo={(j) => {
+            voidIncome(bizId, uid, j).catch((e: Error) => Alert.alert('Server menolak perubahan', e.message));
+            done(`${j.note} dibatalkan`);
+          }}
           onOwner={() => setSheet({ kind: 'owner', walletId: open.id })}
         />
         {sheets}
@@ -356,6 +370,8 @@ function WalletDetail({
   onEdit,
   onOpening,
   onMove,
+  onIncome,
+  onUndo,
   onOwner,
 }: {
   bizId: string;
@@ -366,11 +382,22 @@ function WalletDetail({
   onEdit: () => void;
   onOpening: () => void;
   onMove: () => void;
+  onIncome: () => void;
+  /** Batalkan bunga/cashback yang salah catat. */
+  onUndo: (j: Journal) => void;
   onOwner: () => void;
 }) {
   const insets = useSafeAreaInsets();
   const { journals, error } = useWalletJournal(bizId, w.id);
   const rows = journals ? walletRows(journals, w.id, w.balance) : null;
+  // Saldo awal harus ada dulu: tanpa itu seluruh saldonya terhitung sebagai bunga.
+  const canIncome = isOwner && w.active && (w.kind === 'bank' || w.kind === 'ewallet') && !!rows && !canSetOpening(w, rows.length);
+  const undone = new Set(journals?.filter((j) => j.meta?.act === 'unincome').map((j) => j.ref));
+  const askUndo = (j: Journal, amount: number) =>
+    Alert.alert(`Batalkan ${j.note.toLowerCase()} ${formatRupiah(amount)}?`, `Saldo ${w.name} berkurang lagi dan untungnya dikoreksi hari ini. Catatannya tetap terlihat.`, [
+      { text: 'Jangan', style: 'cancel' },
+      { text: 'Batalkan', style: 'destructive', onPress: () => onUndo(j) },
+    ]);
   const today = dayKey();
   const groups: { day: string; rows: NonNullable<typeof rows> }[] = [];
   for (const r of rows ?? []) {
@@ -411,6 +438,18 @@ function WalletDetail({
               </Text>
             </View>
 
+            {canIncome ? (
+              <Card>
+                <Pressable onPress={onIncome} accessibilityRole="button" style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.pressed }]}>
+                  <View style={styles.icon}>
+                    <Ionicons name="trending-up-outline" size={19} color={colors.ink} />
+                  </View>
+                  <Text style={[font(600, 14.5), styles.flex]}>Catat bunga / cashback</Text>
+                  <Ionicons name="chevron-forward" size={17} color={colors.muted} />
+                </Pressable>
+              </Card>
+            ) : null}
+
             {isOwner && canSetOpening(w, rows ? rows.length : null) ? (
               <Card style={styles.openCard}>
                 <InfoLabel
@@ -440,10 +479,16 @@ function WalletDetail({
                       const { title, sub } = describe(r.j, w.id, r.amount);
                       const inn = r.amount > 0;
                       const c = inn ? colors.profit : colors.loss;
+                      const income = isOwner && r.j.meta?.act === 'income';
+                      const off = undone.has(r.j.id);
                       return (
                         <View key={r.j.id}>
                           {i ? <Divider /> : null}
-                          <View style={styles.mut}>
+                          <Pressable
+                            disabled={!income || off}
+                            onPress={() => askUndo(r.j, r.amount)}
+                            style={({ pressed }) => [styles.mut, pressed && { backgroundColor: colors.pressed }]}
+                          >
                             <View style={[styles.mutIcon, { backgroundColor: inn ? '#E3F6EC' : '#FDECEA' }]}>
                               <Ionicons name={inn ? 'arrow-down' : 'arrow-up'} size={16} color={c} />
                             </View>
@@ -452,6 +497,7 @@ function WalletDetail({
                               <Text style={font(500, 12, colors.muted)} numberOfLines={2}>
                                 {TIME.format(new Date(r.j.at))}
                                 {sub ? ` · ${sub}` : ''}
+                                {income ? (off ? ' · sudah dibatalkan' : ' · ketuk untuk batalkan') : ''}
                                 {r.j.pending ? ' · belum terkirim' : ''}
                               </Text>
                             </View>
@@ -459,7 +505,7 @@ function WalletDetail({
                               <Text style={font(700, 14.5, c)}>{(inn ? '+' : '−') + formatNumber(Math.abs(r.amount))}</Text>
                               <Text style={font(500, 12, colors.muted)}>saldo {formatNumber(r.after)}</Text>
                             </View>
-                          </View>
+                          </Pressable>
                         </View>
                       );
                     })}

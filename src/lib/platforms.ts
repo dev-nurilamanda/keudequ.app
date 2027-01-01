@@ -71,6 +71,9 @@ export const PLATFORMS: Platform[] = [
 ];
 
 
+/** Hanya tujuan Transfer (Nuril 1 Jan): bukan nama dompet, jadi di luar PLATFORMS. Admin memakai tarif yang sama dengan bank. */
+export const QRIS: Platform = { name: 'QRIS', short: 'QRIS', kind: 'bank' };
+
 /** Cari platform: cocok di nama lengkap atau singkatan, tanpa peduli huruf besar. */
 export function searchPlatforms(q: string, list: Platform[] = PLATFORMS): Platform[] {
   const n = norm(q);

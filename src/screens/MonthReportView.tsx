@@ -64,6 +64,7 @@ export function MonthReportView({ bizId, uid, month, isOwner, ended, bons, walle
           <Stat label="HPP" value={r.cost} />
           <Stat label="Pengeluaran" value={r.expense} />
         </View>
+        {r.income ? <Text style={[font(500, 12.5, colors.heroMuted), styles.diff]}>Termasuk pendapatan lain {r.income > 0 ? '+' : '−'}{formatNumber(Math.abs(r.income))}</Text> : null}
         {r.lateNet ? (
           <Text style={[font(500, 12.5, colors.heroMuted), styles.diff]}>
             Termasuk batal penjualan hari lain {r.lateNet > 0 ? '+' : '−'}{formatNumber(Math.abs(r.lateNet))}
@@ -94,6 +95,7 @@ export function MonthReportView({ bizId, uid, month, isOwner, ended, bons, walle
         />
       ) : null}
       <Parts title="Untung per sumber" total={r.revenue - r.cost} parts={r.sources} empty="Belum ada penjualan" />
+      {r.incomes.length ? <Parts title="Pendapatan lain" total={r.income} parts={r.incomes} empty="" /> : null}
       <Parts title="Pengeluaran per jenis" total={r.expense} parts={r.expenses} empty="Tidak ada pengeluaran" />
       {isOwner ? <Drawn drawn={drawn} net={net} other={r.drawnShare} next={r.drawnNext} /> : null}
 

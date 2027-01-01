@@ -5,13 +5,17 @@ import { Pressable } from '../components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Divider } from '../components/Card';
 import { RoundButton } from '../components/RoundButton';
-import { customPlatform, findPlatform, searchPlatforms, type Platform } from '../lib/platforms';
+import { customPlatform, findPlatform, norm, searchPlatforms, type Platform } from '../lib/platforms';
 import { useKeyboardOpen } from '../lib/useKeyboardOpen';
 import { colors, font, radius, type } from '../theme';
+
+const NONE: Platform[] = [];
 
 type Props = {
   title: string;
   value: Platform | null;
+  /** Pilihan tambahan paling atas (QRIS, hanya untuk tujuan transfer). */
+  extra?: Platform[];
   onPick: (p: Platform) => void;
   onClose: () => void;
 };
@@ -21,7 +25,7 @@ type Props = {
  * (tanpa logo, keputusan Nuril). Digambar DI DALAM halaman Transfer, bukan Modal kedua
  * (Modal bertumpuk mencuri fokus dan menutup keyboard).
  */
-export function PlatformSheet({ title, value, onPick, onClose }: Props) {
+export function PlatformSheet({ title, value, extra = NONE, onPick, onClose }: Props) {
   const insets = useSafeAreaInsets();
   const kb = useKeyboardOpen();
   const [q, setQ] = useState('');
@@ -32,12 +36,13 @@ export function PlatformSheet({ title, value, onPick, onClose }: Props) {
 
   const found = useMemo(() => searchPlatforms(q), [q]);
   const sections = [
+    { title: '', data: searchPlatforms(q, extra) },
     { title: 'E-wallet', data: found.filter((p) => p.kind === 'ewallet') },
     { title: 'Bank', data: found.filter((p) => p.kind === 'bank') },
   ].filter((s) => s.data.length);
   const typed = q.trim();
   // "Pakai …" hanya untuk nama yang benar-benar tidak ada di daftar resmi (cegah "Bank Syariah Indonesia" ganda).
-  const exact = !!findPlatform(typed);
+  const exact = !!findPlatform(typed) || extra.some((p) => norm(p.name) === norm(typed));
 
   const row = (p: Platform, i: number) => {
     const on = !!value && value.name === p.name;
@@ -70,7 +75,7 @@ export function PlatformSheet({ title, value, onPick, onClose }: Props) {
           <TextInput
             value={q}
             onChangeText={setQ}
-            placeholder="Cari bank atau e-wallet"
+            placeholder={extra.length ? 'Cari QRIS, bank, atau e-wallet' : 'Cari bank atau e-wallet'}
             placeholderTextColor={colors.muted}
             maxLength={40}
             returnKeyType="done"
@@ -88,7 +93,7 @@ export function PlatformSheet({ title, value, onPick, onClose }: Props) {
           ) : null}
           {sections.map((s) => (
             <View key={s.title} style={styles.section}>
-              <Text style={[type.section, styles.sectionTitle]}>{s.title}</Text>
+              {s.title ? <Text style={[type.section, styles.sectionTitle]}>{s.title}</Text> : null}
               <View style={styles.card}>{s.data.map(row)}</View>
             </View>
           ))}

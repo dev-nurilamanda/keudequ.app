@@ -13,11 +13,13 @@ import { WalletSelect } from '../components/WalletSelect';
 import { downError } from '../lib/bon';
 import { discountOf, discountOptions, fromKey } from '../lib/discount';
 import { formatNumber, formatRupiah } from '../lib/format';
+import { QRIS } from '../lib/platforms';
 import { useKeyboardOpen } from '../lib/useKeyboardOpen';
 import { lastPairFee, recordTransfer, type Placed } from '../lib/sales';
 import {
   adminFor,
   defaultFee,
+  findPlatform,
   isApart,
   isOwed,
   pairKey,
@@ -70,6 +72,8 @@ const MODE_OPTIONS: { value: AdminMode; label: string }[] = [
   { value: 'apart', label: 'Terpisah' },
 ];
 
+const TRANSFER_ONLY = [QRIS];
+
 type Pay = 'cash' | 'debt';
 const PAY_OPTIONS: { value: Pay; label: string }[] = [
   { value: 'cash', label: 'Tunai' },
@@ -92,6 +96,7 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
   const [walletId, setWalletId] = useState('');
   const [platform, setPlatform] = useState<Platform | null>(null);
   const [fee, setFee] = useState('');
+  const [cashback, setCashback] = useState('');
   const [note, setNote] = useState('');
   const [pay, setPay] = useState<Pay>('cash');
   const [debtor, setDebtor] = useState('');
@@ -123,6 +128,7 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
     setAdminPick(CASH_WALLET);
     setPlatform(null);
     setFee('');
+    setCashback('');
     setNote('');
     setPay('cash');
     setDebtor('');
@@ -179,7 +185,7 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
   }, [pair]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const discount = discountOf(fromKey(discKey), num(admin));
-  const input: TrxInput = { kind, nominal: n, admin: num(admin), cut: mode === 'cut', fee: num(fee), walletId: wallet?.id ?? '', discount, ...(kind === 'transfer' && pay === 'debt' ? { debtor } : {}), ...(mode === 'apart' ? { adminTo } : {}) };
+  const input: TrxInput = { kind, nominal: n, admin: num(admin), cut: mode === 'cut', fee: num(fee), walletId: wallet?.id ?? '', discount, ...(kind === 'transfer' && cashback ? { cashback: num(cashback) } : {}), ...(kind === 'transfer' && pay === 'debt' ? { debtor } : {}), ...(mode === 'apart' ? { adminTo } : {}) };
   const owed = isOwed(input);
   const apart = isApart(input);
   const money = trxMoney(input);
@@ -196,7 +202,7 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
       extra: [downNum ? `+ dibayar ${formatNumber(downNum)}` : '', apart ? `+ admin ${formatNumber(money.charged)}` : '', !transfer && bankFee ? `− biaya ${formatNumber(bankFee)}` : ''],
     },
     { label: transfer ? 'Kamu kirim' : 'Kamu serahkan', value: money.customerGets, extra: [transfer && bankFee ? `+ biaya ${formatNumber(bankFee)}` : ''] },
-    { label: money.profit < 0 ? 'Rugi' : 'Untung', value: Math.abs(money.profit), color: money.profit < 0 ? colors.loss : colors.profit, extra: [] },
+    { label: money.profit < 0 ? 'Rugi' : 'Untung', value: Math.abs(money.profit), color: money.profit < 0 ? colors.loss : colors.profit, extra: [money.cashback ? `+ cashback ${formatNumber(money.cashback)}` : ''] },
   ];
   const tight = keyboard && height < 700; // HP kecil: keyboard terbuka, isian didahulukan
   const extras = [note.trim(), discount ? `diskon ${formatNumber(discount)}` : ''].filter(Boolean).join(' · ');
@@ -242,6 +248,7 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
           <PlatformSheet
             title={transfer ? 'Pilih tujuan' : 'Pilih asal uang'}
             value={platform}
+            extra={transfer ? TRANSFER_ONLY : undefined}
             onPick={(p) => {
               setPlatform(p);
               setPicking(false);
@@ -317,7 +324,7 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
           <Divider />
           <FormRow
             label="Biaya bank"
-            info="Biaya yang dipotong bank atau e-wallet dari dompetmu. Terisi otomatis: sesama platform 0, antarbank 2.500 (BI-FAST), selain itu biaya terakhir untuk pasangan yang sama. Mengurangi untung."
+            info="Biaya yang dipotong bank atau e-wallet dari dompetmu. Terisi otomatis: sesama platform dan QRIS 0, antarbank 2.500 (BI-FAST), selain itu biaya terakhir untuk pasangan yang sama. Mengurangi untung."
           >
             <MoneyInput
               value={fee}
@@ -330,6 +337,14 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
           </FormRow>
           {transfer ? (
             <>
+              <Divider />
+              <FormRow
+                label="Cashback"
+                sub={wallet ? `Masuk ke ${findPlatform(wallet.name)?.short ?? wallet.name}` : undefined}
+                info="Cashback yang langsung masuk ke saldo saat transfer. Menambah untung transfer ini. Koin atau poin jangan dicatat. Kalau cairnya belakangan, catat di Dompet, Catat bunga / cashback."
+              >
+                <MoneyInput value={cashback} onChangeText={setCashback} accessibilityLabel="Cashback" />
+              </FormRow>
               <Divider />
               <FormRow label="Pelanggan bayar">
                 <Mini options={PAY_OPTIONS} value={pay} onChange={setPay} style={styles.pays} />

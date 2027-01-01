@@ -1,6 +1,7 @@
 import type { Sale } from './ledger.ts';
 import { paymentLabel, saleTitle } from './ledger.ts';
 import { settlementsOn } from './bon.ts';
+import { isIncome } from './income.ts';
 import { LOAN_ACTS } from './loans.ts';
 import { walletAccount } from './journalSheet.ts';
 import { formatNumber } from './format.ts';
@@ -13,7 +14,7 @@ import { CASH_WALLET, OWNER_KINDS, moveNote, walletDeltas, walletOf, type Journa
  */
 export const HISTORY_GROUPS = ['Penjualan', 'Piutang', 'Pengeluaran', 'Dompet'];
 
-export type HistoryIcon = 'sale' | 'debt' | 'transfer' | 'withdraw' | 'void' | 'expense' | 'settle' | 'count' | 'move' | 'owner';
+export type HistoryIcon = 'sale' | 'debt' | 'transfer' | 'withdraw' | 'void' | 'expense' | 'settle' | 'count' | 'move' | 'owner' | 'income';
 
 export type HistoryEvent = {
   id: string;
@@ -50,6 +51,7 @@ export function accountName(acc: string, trx: 'transfer' | 'withdraw' | undefine
     return w ? walletAccount(w) : 'Dompet terhapus';
   }
   if (acc.startsWith('expense:') || acc === 'fee') return 'Pengeluaran';
+  if (isIncome(acc)) return 'Pendapatan Lain-lain';
   switch (acc) {
     case 'revenue':
       return trx === 'transfer' ? 'Pendapatan Transfer' : trx === 'withdraw' ? 'Pendapatan Tarik Tunai' : 'Penjualan';
@@ -129,7 +131,7 @@ export function historyEvents(input: {
         // Baris pertama jurnal penjualan = tempat uangnya masuk (lihat saleLines).
         const paidTo = walletOf(j.lines[0]?.acc ?? '');
         const where = trx
-          ? join('pendapatan admin', debt && `bon ${s?.debtor ?? ''} ${formatNumber(Math.abs(sum(j.lines, 'receivable')))}`.replace(/\s+/g, ' '))
+          ? join(s?.trx?.cashback ? 'admin dan cashback' : 'pendapatan admin', debt && `bon ${s?.debtor ?? ''} ${formatNumber(Math.abs(sum(j.lines, 'receivable')))}`.replace(/\s+/g, ' '))
           : debt
             ? `bon ${s?.debtor ?? ''}`.trim()
             : !!paidTo && `${j.kind === 'void' ? 'keluar dari' : 'masuk'} ${short(paidTo)}`;
@@ -213,6 +215,19 @@ export function historyEvents(input: {
             amount,
             tone: direction(amount),
             facts: [['Siapa', who], [way, w], ...(note ? [['Untuk apa', note] as [string, string]] : []), ...by],
+          });
+        } else if (act === 'income' || act === 'unincome') {
+          const amount = Object.values(walletDeltas(j.lines)).reduce((a, b) => a + b, 0);
+          const w = short(walletWhere(j.lines, () => true));
+          const back = act === 'unincome';
+          add({
+            groups: ['Dompet'],
+            icon: back ? 'void' : 'income',
+            title: back ? `Batal: ${note}` : note,
+            sub: join(`${back ? 'keluar dari' : 'masuk'} ${w}`, 'pendapatan lain'),
+            amount,
+            tone: direction(amount),
+            facts: [[back ? 'Keluar dari' : 'Masuk ke', w], ...by],
           });
         } else if (act === 'count') {
           const diff = walletDeltas(j.lines)[CASH_WALLET] ?? 0;

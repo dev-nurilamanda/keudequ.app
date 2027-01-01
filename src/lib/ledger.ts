@@ -52,7 +52,7 @@ export type Sale = {
   recordedAt?: number;
   /** Hari terakhir kali dibatalkan atau dipulihkan; kosong = belum pernah. */
   toggledOn?: string;
-  /** Ada = transaksi Transfer / Tarik tunai (jasa agen): total = admin, profit = admin − biaya bank. */
+  /** Ada = transaksi Transfer / Tarik tunai (jasa agen): total = admin + cashback, profit = total − biaya bank. */
   trx?: SaleTrx;
   /** Baris jurnal double entry penjualan ini (sejak Dompet); batal = jurnal kebalikannya. */
   journal?: { acc: string; amt: number }[];
@@ -70,6 +70,8 @@ export type SaleTrx = {
   adminTo?: string;
   adminToName?: string;
   fee: number;
+  /** Cashback yang cair ke dompet pengirim; sudah termasuk di `total`, tidak ditagih ke pelanggan. */
+  cashback?: number;
   /** Diskon atas admin. */
   discount?: number;
   walletId: string;
@@ -89,11 +91,11 @@ export const saleCost = (s: Pick<Sale, 'items'>) =>
 
 /**
  * Yang harus dibayar pelanggan = nilai bonnya bila utang. Penjualan biasa: total.
- * Transfer: `total` hanya admin (pendapatan), sedangkan talangannya juga ditagih.
+ * Transfer: `total` hanya pendapatan (admin + cashback), sedangkan talangannya juga ditagih dan cashback tidak.
  * Admin terpisah sudah dibayar sendiri, jadi tidak ikut bon.
  */
 export const owedOf = (s: Pick<Sale, 'total'> & Partial<Pick<Sale, 'trx'>>) =>
-  s.trx?.kind === 'transfer' ? s.trx.nominal + (s.trx.cut || s.trx.adminTo ? 0 : s.total) : s.total;
+  s.trx?.kind === 'transfer' ? s.trx.nominal + (s.trx.cut || s.trx.adminTo ? 0 : s.total - (s.trx.cashback ?? 0)) : s.total;
 
 /** Kunci di dailySummary.byMethod. Akun pakai ID (nama boleh diganti, ID tetap). */
 export function methodKey(s: Pick<SaleLike, 'paymentMethod' | 'accountId'>) {

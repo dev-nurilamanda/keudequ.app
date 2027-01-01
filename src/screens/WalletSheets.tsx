@@ -9,9 +9,11 @@ import { InfoLabel } from '../components/InfoTip';
 import { PlatformSelect } from '../components/PlatformSelect';
 import { WalletSelect } from '../components/WalletSelect';
 import { PillButton } from '../components/PillButton';
+import { SegmentedControl } from '../components/SegmentedControl';
 import { formatNumber, formatRupiah } from '../lib/format';
+import { INCOME_TYPES, incomeError, type IncomeType } from '../lib/income';
 import { findPlatform } from '../lib/platforms';
-import { addWallet, deleteWallet, moveBalance, setOpening, updateWallet } from '../lib/walletStore';
+import { addWallet, deleteWallet, moveBalance, recordIncome, setOpening, updateWallet } from '../lib/walletStore';
 import { KIND_LABEL, STOCK_WALLET, feeTaker, validateMove, validateWallet, type Wallet, type WalletKind } from '../lib/wallets';
 import { colors, font, type } from '../theme';
 
@@ -289,6 +291,47 @@ export function OpeningSheet({ visible, bizId, uid, wallet, onClose }: { visible
   );
 }
 
+/** Catat bunga / cashback (Nuril 1 Jan): cukup ketik saldo aslinya, selisihnya dihitung sendiri. */
+export function IncomeSheet({ visible, bizId, uid, wallet, onClose, onDone }: { visible: boolean; bizId: string; uid: string; wallet: Wallet | null; onClose: () => void; onDone: (msg: string) => void }) {
+  const [kind, setKind] = useState<IncomeType>('bunga');
+  const [real, setReal] = useState('');
+  useEffect(() => {
+    if (!visible) return;
+    setKind('bunga');
+    setReal('');
+  }, [visible]);
+
+  const book = wallet?.balance ?? 0;
+  const diff = real ? Number(real) - book : 0;
+  const label = INCOME_TYPES.find((t) => t.value === kind)!.label;
+  const save = () => {
+    const err = incomeError(real, book);
+    if (err || !wallet) return Alert.alert('Periksa lagi', err ?? 'Dompet tidak ditemukan.');
+    recordIncome(bizId, uid, wallet, kind, diff).catch(warn(`Gagal mencatat ${label.toLowerCase()}`));
+    onDone(`${label} ${formatRupiah(diff)} tercatat`);
+  };
+
+  return (
+    <BottomSheet visible={visible} title="Catat bunga / cashback" onClose={onClose} footer={<PillButton title={diff > 0 ? `Simpan ${label.toLowerCase()} ${formatRupiah(diff)}` : 'Simpan'} onPress={save} />}>
+      <SegmentedControl options={INCOME_TYPES} value={kind} onChange={setKind} />
+      <Card>
+        <FormRow label="Saldo di catatan">
+          <Text style={font(700, 16, colors.muted)}>{formatNumber(book)}</Text>
+        </FormRow>
+        <Divider />
+        <FormRow label="Saldo asli">
+          <MoneyInput value={real} onChangeText={setReal} accessibilityLabel="Saldo asli" />
+        </FormRow>
+        <Divider />
+        <FormRow label={diff < 0 ? 'Kurang' : label}>
+          <Text style={font(800, 18, diff < 0 ? colors.loss : diff ? colors.profit : colors.muted)}>{diff > 0 ? '+' : diff < 0 ? '−' : ''}{formatNumber(Math.abs(diff))}</Text>
+        </FormRow>
+      </Card>
+      <Text style={[type.caption, styles.caption]}>Pastikan semua uang masuk dan keluar {wallet?.name ?? 'dompet ini'} sudah dicatat. Yang terlewat akan dikira {label.toLowerCase()}.</Text>
+    </BottomSheet>
+  );
+}
+
 /** Pindah saldo antar-dompet (docs/design/dompet/3-pindah-saldo.png). */
 export function MoveSheet({
   visible,
@@ -398,6 +441,7 @@ export function MoveSheet({
 }
 
 const styles = StyleSheet.create({
+  caption: { paddingHorizontal: 16 },
   warn: { paddingHorizontal: 16, paddingBottom: 14 },
   noteInput: { height: 52, borderRadius: 26, backgroundColor: colors.card, paddingHorizontal: 20, paddingVertical: 0 },
   flex: { flex: 1, gap: 2 },

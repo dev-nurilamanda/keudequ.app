@@ -185,7 +185,7 @@ export type RecordTransferInput = TrxInput & {
 
 /**
  * Transfer / Tarik tunai = penjualan JASA (tampil di daftar Penjualan, bisa dibatalkan seperti biasa):
- *   total = admin (pendapatan), profit = admin − biaya bank, item tunggal tanpa produk.
+ *   total = admin + cashback (pendapatan), profit = total − biaya bank, item tunggal tanpa produk.
  * Nominal pelanggan hanya lewat jurnal (Laci tunai ↔ dompet), bukan pendapatan.
  * Satu batch: penjualan + jurnal + saldo dompet + ringkasan harian. Aman offline.
  */
@@ -210,6 +210,7 @@ export function recordTransfer(input: RecordTransferInput) {
     cut: t.cut,
     ...(adminWallet ? { adminTo: adminWallet.id, adminToName: adminWallet.name } : {}),
     fee: t.fee,
+    ...(money.cashback ? { cashback: money.cashback } : {}),
     ...(money.discount ? { discount: money.discount } : {}),
     walletId: wallet.id,
     walletName: wallet.name,
@@ -224,8 +225,8 @@ export function recordTransfer(input: RecordTransferInput) {
       ? { paymentMethod: 'debt', debtor: (t.debtor ?? '').trim() }
       : adminIn.id === CASH_WALLET ? { paymentMethod: 'cash' } : { paymentMethod: 'account', accountId: adminIn.id, accountName: adminIn.name };
   const sale: Record<string, unknown> = {
-    items: [{ productId: `trx_${t.kind}`, name: title, type: 'service', price: t.admin, cost: t.fee, qty: 1 }],
-    total: money.charged,
+    items: [{ productId: `trx_${t.kind}`, name: title, type: 'service', price: t.admin + money.cashback, cost: t.fee, qty: 1 }],
+    total: money.income,
     profit: money.profit,
     ...(money.discount ? { discount: money.discount } : {}),
     ...pay,
@@ -259,10 +260,10 @@ export function recordTransfer(input: RecordTransferInput) {
   batch.set(
     doc(db, `${biz}/dailySummary/${day}`),
     {
-      total: increment(money.charged),
+      total: increment(money.income),
       count: increment(1),
       profit: increment(money.profit),
-      byMethod: { [key]: increment(money.charged) },
+      byMethod: { [key]: increment(money.income) },
       ...(money.discount ? { discount: increment(money.discount) } : {}),
     },
     { merge: true },

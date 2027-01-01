@@ -68,9 +68,10 @@ export function changePercents(rule: ShareRule, p: Percents, month: string): Sha
 
 /**
  * Untung satu bon yang belum berupa uang. Cicilan menutup modalnya dulu, untungnya diterima paling akhir.
+ * Cashback sudah masuk dompet, jadi tidak ikut tertahan.
  * Admin terpisah sudah dibayar sendiri saat bon dibuat, jadi tidak ada untung yang ditahan.
  */
-const heldProfit = ({ sale, remaining }: Bon) => (sale.trx?.adminTo ? 0 : Math.max(0, Math.min(remaining, sale.profit)));
+const heldProfit = ({ sale, remaining }: Bon) => (sale.trx?.adminTo ? 0 : Math.max(0, Math.min(remaining, sale.profit - (sale.trx?.cashback ?? 0))));
 
 /** Untung dari bon bulan itu yang belum dibayar. Modalnya tidak ikut: tidak pernah dihitung sebagai untung (Nuril 30 Des). */
 export const unpaidIn = (month: string, bons: Bon[]) =>

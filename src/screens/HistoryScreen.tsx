@@ -47,6 +47,7 @@ const ICON: Record<HistoryIcon, keyof typeof Ionicons.glyphMap> = {
   count: 'checkmark',
   move: 'swap-horizontal',
   owner: 'person-outline',
+  income: 'trending-up-outline',
 };
 const TONE = { in: colors.profit, out: colors.loss, debt: colors.debt, flat: colors.ink } as const;
 

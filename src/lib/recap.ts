@@ -1,4 +1,5 @@
 import { lateOn, type Late } from './closing.ts';
+import { incomeOn } from './income.ts';
 import { owedOf, saleCost, type Sale } from './ledger.ts';
 import type { Journal, Wallet, WalletKind } from './wallets.ts';
 import { CASH_WALLET, walletDeltas } from './wallets.ts';
@@ -6,7 +7,7 @@ import { CASH_WALLET, walletDeltas } from './wallets.ts';
 /**
  * Rekap tutup kios untuk layar Laporan (Nuril 21 Des). Salinan ke Google Sheet: lihat journalSheet.ts.
  *
- *   Untung bersih = penjualan produk + admin jasa − HPP − pengeluaran + selisih laci
+ *   Untung bersih = penjualan produk + admin jasa − HPP − pengeluaran + selisih laci + pendapatan lain
  *
  * Nominal transfer/tarik tunai titipan pelanggan, bukan pendapatan. Pelunasan bon menambah uang,
  * bukan untung (sudah dihitung saat bon dibuat). Biaya bank diambil dari angka yang tercatat di
@@ -132,6 +133,8 @@ export type Recap = {
   /** Saldo laci di catatan pada akhir hari (= hitungan + sesudahnya). */
   drawerBalance: number;
   drawerDiff: number;
+  /** Bunga dan cashback di luar transaksi (income.ts). */
+  income: number;
   netProfit: number;
   /** Batal/pulih penjualan hari lain yang masuk hari itu; sudah termasuk di pendapatan, HPP, dan biaya bank. */
   late: Late[];
@@ -171,6 +174,7 @@ export function buildRecap(day: string, sales: RecapSale[], journals: Journal[],
   const bankFee = sum(services, (s) => s.trx?.fee ?? 0) + sum(lateServices, (l) => l.cost);
   const expense = expenseOn(journals, day) + bankFee;
 
+  const income = incomeOn(journals, day);
   const count = cashCountOn(journals, day);
   const drawerDiff = count?.diff ?? 0;
   const bal = (f: (w: RecapWallet) => boolean) => sum(wallets.filter(f), (w) => w.balance);
@@ -196,7 +200,8 @@ export function buildRecap(day: string, sales: RecapSale[], journals: Journal[],
     drawerAfter,
     drawerBalance,
     drawerDiff,
-    netProfit: productRevenue + serviceRevenue - cost - expense + drawerDiff,
+    income,
+    netProfit: productRevenue + serviceRevenue - cost - expense + drawerDiff + income,
     late,
     lateNet: sum(late, (l) => l.revenue - l.cost),
     ...ownerOn(journals, day),

@@ -17,6 +17,8 @@ export const ACCOUNT_CODE = {
   sales: 4101,
   transfer: 4102,
   withdraw: 4103,
+  /** Bunga bank dan cashback. */
+  income: 4201,
   cogs: 5101,
   expense: 6101,
   cashdiff: 6201,

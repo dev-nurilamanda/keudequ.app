@@ -19,6 +19,7 @@ import {
 } from '@react-native-firebase/firestore';
 import { useEffect, useState } from 'react';
 import { EXPENSE_KINDS, expenseLines, unexpenseLines, type ExpenseType } from './expenses';
+import { INCOME_TYPES, incomeLines, unincomeLines, type IncomeType } from './income';
 import type { PaymentAccount } from './ledger';
 import { nextCode, withCodes } from './accountCodes';
 import { unsettleLines } from './bon';
@@ -392,6 +393,21 @@ export function settleBons(bizId: string, uid: string, wallet: Pick<Wallet, 'id'
 export function unsettleBon(bizId: string, uid: string, saleId: string, journals: Journal[], note: string) {
   const batch = writeBatch(getFirestore());
   addJournal(batch, bizId, uid, { kind: 'move', note, lines: unsettleLines(journals, saleId), ref: saleId, meta: { act: 'unsettle' } });
+  return batch.commit();
+}
+
+/** Bunga atau cashback yang masuk sendiri (hanya pemilik): saldo dompet naik, masuk Pendapatan lain. */
+export function recordIncome(bizId: string, uid: string, wallet: Pick<Wallet, 'id' | 'name'>, type: IncomeType, amount: number) {
+  const batch = writeBatch(getFirestore());
+  const label = INCOME_TYPES.find((t) => t.value === type)!.label;
+  addJournal(batch, bizId, uid, { kind: 'move', note: label, lines: incomeLines(type, wallet.id, amount), meta: { act: 'income', to: wallet.name } });
+  return batch.commit();
+}
+
+/** Batalkan bunga/cashback yang salah catat: jurnal balik, catatan lama tetap ada. */
+export function voidIncome(bizId: string, uid: string, j: Journal) {
+  const batch = writeBatch(getFirestore());
+  addJournal(batch, bizId, uid, { kind: 'move', note: j.note, lines: unincomeLines(j), ref: j.id, meta: { act: 'unincome', ...(j.meta?.to ? { to: j.meta.to } : {}) } });
   return batch.commit();
 }
 

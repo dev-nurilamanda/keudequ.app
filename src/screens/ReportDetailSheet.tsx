@@ -73,11 +73,12 @@ export function ReportDetailSheet({ detail, day, isToday, isOwner, recap: r, dra
         <Lines
           rows={[
             ['Penjualan produk', formatNumber(r.productRevenue)],
-            ['Pendapatan jasa', formatNumber(r.serviceRevenue), 'Admin transfer dan tarik tunai'],
+            ['Pendapatan jasa', formatNumber(r.serviceRevenue), 'Admin dan cashback transfer, admin tarik tunai'],
             ['Total pendapatan', formatNumber(r.revenue), countText(sales.count, 0), true],
             ['HPP (modal terjual)', minus(r.cost)],
             ['Pengeluaran', minus(r.expense), r.bankFee ? `Termasuk biaya bank transfer ${formatNumber(r.bankFee)}` : undefined],
             ['Selisih laci', signed(r.drawerDiff), r.counted ? undefined : 'Laci belum dihitung'],
+            ...(r.income ? [['Pendapatan lain', signed(r.income), 'Bunga dan cashback'] as LineRow] : []),
             ['Untung bersih', formatNumber(r.netProfit), r.late.length ? `Termasuk batal penjualan hari lain ${signed(r.lateNet)}` : undefined, true, r.netProfit < 0 ? colors.loss : colors.profit],
           ]}
         />

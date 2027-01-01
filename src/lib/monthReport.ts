@@ -1,10 +1,11 @@
 import { asBooked } from './closing.ts';
 import { dayKey, shiftMonth } from './day.ts';
 import { EXPENSE_TYPES, FEE_TYPE, OTHER_TYPE } from './expenses.ts';
+import { incomeName, isIncome } from './income.ts';
 import { saleCost, type Sale } from './ledger.ts';
 import { borrowed, sharedDrawn } from './profitShare.ts';
 import { buildRecap } from './recap.ts';
-import type { Journal } from './wallets.ts';
+import { walletOf, type Journal } from './wallets.ts';
 
 /** Satu baris berbatang: "Tarik tunai 96.000". */
 export type Part = { id: string; name: string; amount: number };
@@ -14,6 +15,8 @@ export type MonthReport = {
   cost: number;
   expense: number;
   drawerDiff: number;
+  /** Bunga dan cashback di luar transaksi; sudah termasuk di `netProfit`. */
+  income: number;
   netProfit: number;
   /** Batal/pulih penjualan bulan lain, sudah termasuk di `netProfit`. */
   lateNet: number;
@@ -25,6 +28,8 @@ export type MonthReport = {
   drawnNext: number;
   /** Pendapatan − HPP per sumber; jumlahnya selalu revenue − cost. */
   sources: Part[];
+  /** Jumlahnya selalu `income`: "Bunga Superbank". */
+  incomes: Part[];
   /** Jumlahnya selalu `expense`. */
   expenses: Part[];
   /** Hari yang ada catatannya, terbaru dulu. `count` = penjualan sah, sama dengan hitungan di tab Penjualan. */
@@ -61,14 +66,16 @@ export function monthReport(month: string, sales: MonthSale[], journals: Journal
     at(j.day).journals.push(other ? { ...j, meta: { ...j.meta, of: '?' } } : j);
   }
 
-  const r: MonthReport = { revenue: 0, cost: 0, expense: 0, drawerDiff: 0, netProfit: 0, lateNet: 0, drawn: 0, drawnShare: 0, drawnNext: borrowed(shiftMonth(month, 1), journals.filter((j) => j.day.startsWith(month))), sources: [], expenses: [], days: [] };
+  const r: MonthReport = { revenue: 0, cost: 0, expense: 0, drawerDiff: 0, income: 0, netProfit: 0, lateNet: 0, drawn: 0, drawnShare: 0, drawnNext: borrowed(shiftMonth(month, 1), journals.filter((j) => j.day.startsWith(month))), sources: [], incomes: [], expenses: [], days: [] };
   const src: Record<'product' | 'transfer' | 'withdraw', number> = { product: 0, transfer: 0, withdraw: 0 };
   const exp = new Map<string, Part>();
-  const spend = (id: string, name: string, amount: number) => {
-    const p = exp.get(id) ?? { id, name, amount: 0 };
+  const inc = new Map<string, Part>();
+  const put = (to: Map<string, Part>, id: string, name: string, amount: number) => {
+    const p = to.get(id) ?? { id, name, amount: 0 };
     p.amount += amount;
-    exp.set(id, p);
+    to.set(id, p);
   };
+  const spend = (id: string, name: string, amount: number) => put(exp, id, name, amount);
 
   for (const [day, d] of byDay) {
     const c = buildRecap(day, d.sales, d.journals, []); // saldo dompet tidak dipakai di sini
@@ -76,10 +83,11 @@ export function monthReport(month: string, sales: MonthSale[], journals: Journal
     r.cost += c.cost;
     r.expense += c.expense;
     r.drawerDiff += c.drawerDiff;
+    r.income += c.income;
     r.netProfit += c.netProfit;
     r.lateNet += c.lateNet;
     r.drawn += c.drawn;
-    if (c.count || c.expense || c.drawerDiff || c.late.length) r.days.push({ day, net: c.netProfit, count: c.count });
+    if (c.count || c.expense || c.drawerDiff || c.income || c.late.length) r.days.push({ day, net: c.netProfit, count: c.count });
     for (const s of d.sales) src[s.trx?.kind ?? 'product'] += s.trx ? s.total : s.total - saleCost(s);
     for (const l of c.late) src[l.kind] += l.kind === 'product' ? l.revenue - l.cost : l.revenue;
     if (c.bankFee) spend(BANK_FEE.id, BANK_FEE.name, c.bankFee);
@@ -88,6 +96,7 @@ export function monthReport(month: string, sales: MonthSale[], journals: Journal
       r.drawn -= shared;
       r.drawnShare += shared;
       for (const l of j.lines) {
+        if (isIncome(l.acc)) put(inc, `${l.acc}/${j.lines.map((x) => walletOf(x.acc)).find(Boolean)}`, `${incomeName(l.acc)} ${j.meta?.to ?? ''}`.trim(), -l.amt);
         const id = l.acc === 'fee' ? FEE_TYPE.id : l.acc.startsWith('expense:') ? l.acc.slice('expense:'.length) : null;
         if (id) spend(id, BUILTIN.find((t) => t.id === id)?.name ?? j.meta?.cat ?? 'Pengeluaran', l.amt);
       }
@@ -100,6 +109,7 @@ export function monthReport(month: string, sales: MonthSale[], journals: Journal
     { id: 'transfer', name: 'Transfer', amount: src.transfer },
     { id: 'withdraw', name: 'Tarik tunai', amount: src.withdraw },
   ]);
+  r.incomes = sorted([...inc.values()]);
   r.expenses = sorted([...exp.values()]);
   r.days.sort((a, b) => (a.day < b.day ? 1 : -1));
   return r;

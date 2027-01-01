@@ -1,4 +1,5 @@
 import { ACCOUNT_CODE } from './accountCodes.ts';
+import { incomeName, isIncome } from './income.ts';
 import type { Sale } from './ledger.ts';
 import { findPlatform } from './platforms.ts';
 import { CASH_WALLET, STOCK_WALLET, walletOf, type Journal, type Wallet, type WalletKind } from './wallets.ts';
@@ -74,6 +75,7 @@ export function journalRows(
   put('sales', ACCOUNT_CODE.sales, 'Penjualan', 'Penjualan');
   put('transfer', ACCOUNT_CODE.transfer, 'Pendapatan Transfer', 'Pendapatan Transfer');
   put('withdraw', ACCOUNT_CODE.withdraw, 'Pendapatan Tarik Tunai', 'Pendapatan Tarik Tunai');
+  for (const key of [...sum.keys()].filter(isIncome).sort()) put(key, ACCOUNT_CODE.income, 'Pendapatan Lain-lain', incomeName(key));
   put('cogs', ACCOUNT_CODE.cogs, 'HPP', 'Modal Penjualan');
   putWallets(['server', 'goods']);
   // Nama akun sama = nomor sama: ikut dompet Persediaan bila ada.

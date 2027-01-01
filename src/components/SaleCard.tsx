@@ -52,7 +52,7 @@ export const SaleCard = memo(function SaleCard({ sale, late, paid, onOpen }: { s
       <Pressable
         onPress={() => onOpen(sale.id)}
         accessibilityRole="button"
-        accessibilityLabel={`${title}, ${listTime(sale.clientCreatedAt, sale.recordedAt)}, ${debt ? 'Utang' : method}${pending}, ${trx ? 'admin' : 'jual'} ${formatNumber(sale.total)}, ${loss ? 'rugi' : 'untung'} ${formatNumber(Math.abs(sale.profit))}`}
+        accessibilityLabel={`${title}, ${listTime(sale.clientCreatedAt, sale.recordedAt)}, ${debt ? 'Utang' : method}${pending}, ${trx ? (trx.cashback ? 'pendapatan' : 'admin') : 'jual'} ${formatNumber(sale.total)}, ${loss ? 'rugi' : 'untung'} ${formatNumber(Math.abs(sale.profit))}`}
         style={({ pressed }) => [styles.card, debt && styles.debtCard, pressed && { backgroundColor: debt ? DEBT_PRESSED : colors.pressed }]}
       >
         <Text style={[font(600, 15, ink), strike]} numberOfLines={2}>
@@ -61,7 +61,7 @@ export const SaleCard = memo(function SaleCard({ sale, late, paid, onOpen }: { s
         <View style={styles.rule} />
         <View style={styles.cols}>
           <Col label={trx ? 'Biaya' : 'Modal'} value={cost} color={ink} strike={off} />
-          <Col label={trx ? 'Admin' : 'Jual'} value={sale.total} color={ink} strike={off} />
+          <Col label={trx ? (trx.cashback ? 'Pendapatan' : 'Admin') : 'Jual'} value={sale.total} color={ink} strike={off} />
           <Col label={loss ? 'Rugi' : 'Untung'} value={sale.profit} color={profitColor} strike={off} />
         </View>
       </Pressable>

@@ -41,9 +41,10 @@ export type JournalKind = 'opening' | 'sale' | 'void' | 'unvoid' | 'move' | 'cap
 /**
  * Mutasi khusus di jurnal `move` (hanya pemilik, dijaga rules):
  *   settle/unsettle = pelunasan bon & pembatalannya (ref = penjualan), count = hitung fisik laci,
- *   lend/repay/unlend = piutang lain: dipinjamkan, dibayar kembali, dibatalkan (ref = ID piutang).
+ *   lend/repay/unlend = piutang lain: dipinjamkan, dibayar kembali, dibatalkan (ref = ID piutang),
+ *   income/unincome = bunga atau cashback, dan pembatalannya (income.ts; ref = jurnal asal).
  */
-export type MoveAct = 'settle' | 'unsettle' | 'count' | 'lend' | 'repay' | 'unlend';
+export type MoveAct = 'settle' | 'unsettle' | 'count' | 'lend' | 'repay' | 'unlend' | 'income' | 'unincome';
 export type Line = { acc: string; amt: number };
 
 export type Journal = {
@@ -318,6 +319,8 @@ export function describe(j: Journal, walletId: string, amount: number): { title:
       if (j.meta?.act === 'lend') return { title: `Dipinjamkan ke ${j.meta.who ?? 'orang lain'}`, sub: j.note };
       if (j.meta?.act === 'repay') return { title: `${j.meta.who ?? 'Piutang'} membayar kembali`, sub: j.note };
       if (j.meta?.act === 'unlend') return { title: `Piutang ${j.meta.who ?? ''} dibatalkan`.replace('  ', ' '), sub: j.note };
+      if (j.meta?.act === 'income') return { title: j.note, sub: 'Pendapatan lain' };
+      if (j.meta?.act === 'unincome') return { title: `${j.note} dibatalkan`, sub: 'Pendapatan lain' };
       // Catatan pemilik (Nuril 21 Des) menggantikan "Pindah saldo".
       const what = moveNote(j) || 'Pindah saldo';
       const fee = amount < 0 ? j.lines.reduce((s, l) => s + (l.acc === 'fee' ? l.amt : 0), 0) : 0;

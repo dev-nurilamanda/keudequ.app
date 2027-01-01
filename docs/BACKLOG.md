@@ -1076,3 +1076,9 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 ## Build #119: pembagian laba dari laci dibulatkan (keputusan Nuril 1 Jan, dikerjakan)
 - Ambil pribadi dan Dana cadangan yang diambil dari Laci tunai dibulatkan ke bawah ke 1.000; sisanya masuk Tanam modal. Dari rekening atau e-wallet tetap pas.
 - Dua-duanya di bawah 1.000 dan dari laci: tidak dicatat, diminta memakai rekening.
+
+## Build #120: bunga, cashback, tujuan QRIS (keputusan Nuril 1 Jan, dikerjakan)
+- Dompet → rekening/e-wallet → Catat bunga / cashback (hanya pemilik): ketik saldo asli, selisihnya dicatat. Akun 4201 Pendapatan Lain-lain, baris sendiri di Laporan, ikut dibagi 50/30/20. Ketuk barisnya untuk membatalkan.
+- Transfer: baris Cashback. Masuk ke dompet pengirim dan ke pendapatan transfer itu; tidak ditagih ke pelanggan.
+- Transfer: QRIS paling atas di Pilih tujuan. Biaya bank bawaan 0, admin sama dengan bank.
+- Ditunda (draf saja): untung per produk, Tambah stok dari Tanam modal. Ditinjau akhir Januari.

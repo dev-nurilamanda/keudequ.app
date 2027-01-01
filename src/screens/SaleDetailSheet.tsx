@@ -70,6 +70,7 @@ export function SaleDetailPanel({ bizId, uid, sale, productExists, onClose, onDo
         [t.kind === 'transfer' ? 'Tujuan' : 'Dari', t.platform],
         ...(sale.discount ? [['Diskon', `−${formatRupiah(sale.discount)}`] as [string, string]] : []),
         ['Biaya bank', formatRupiah(t.fee)],
+        ...(t.cashback ? [['Cashback', `+${formatRupiah(t.cashback)}`] as [string, string]] : []),
         ...(debt ? [['Cara bayar', paymentLabel(sale)] as [string, string], ...bonRow] : []),
         [sale.profit < 0 ? 'Rugi' : 'Untung', formatRupiah(Math.abs(sale.profit))],
         ...(sale.note ? [[t.kind === 'transfer' ? 'Penerima' : 'Catatan', sale.note] as [string, string]] : []),
