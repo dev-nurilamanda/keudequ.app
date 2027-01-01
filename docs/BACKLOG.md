@@ -1082,3 +1082,9 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 - Transfer: baris Cashback. Masuk ke dompet pengirim dan ke pendapatan transfer itu; tidak ditagih ke pelanggan.
 - Transfer: QRIS paling atas di Pilih tujuan. Biaya bank bawaan 0, admin sama dengan bank.
 - Ditunda (draf saja): untung per produk, Tambah stok dari Tanam modal. Ditinjau akhir Januari.
+
+## Build #121: Transfer & Tarik tunai pakai keypad berkalkulator (desain Nuril 1 Jan, dikerjakan)
+- Urutan mengikuti jalannya uang: Dari, Nominal, Ke (Tarik tunai: Dari, Nominal, Masuk ke). Admin, Biaya bank, Cashback satu kartu. Ditambah/Dipotong/Terpisah, Tunai/Utang, nama, diskon dilipat di "Pilihan lain", isinya tetap terbaca.
+- Keypad sendiri dengan ×, −, +, =. Perkalian didahulukan, tanpa bagi. Simpan mati selama hitungan belum selesai, minus, atau terlalu besar.
+- Kolom yang baru disentuh: angka mengganti isi lama, tanda hitung melanjutkannya. Tahan ⌫ mengosongkan.
+- Batas: nama dan "Dibayar sekarang" tetap memakai keyboard HP. Kalkulator kembalian masih bersusunan 7-8-9 di atas, keypad ini 1-2-3 di atas sesuai draf.

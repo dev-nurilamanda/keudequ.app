@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type ViewStyle } from 'react-native';
+import { Alert, Keyboard, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
 import { Pressable } from '../components/Pressable';
-import { Card, Divider } from '../components/Card';
+import { Card } from '../components/Card';
 import { DownPayment } from '../components/DownPayment';
-import { FormRow, MoneyInput } from '../components/FormRow';
+import { InfoLabel } from '../components/InfoTip';
+import { Keypad, SumBar } from '../components/Keypad';
 import { PillButton } from '../components/PillButton';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { Select } from '../components/Select';
@@ -13,13 +14,13 @@ import { WalletSelect } from '../components/WalletSelect';
 import { downError } from '../lib/bon';
 import { discountOf, discountOptions, fromKey } from '../lib/discount';
 import { formatNumber, formatRupiah } from '../lib/format';
+import { hasOp, pressPad, solve, sumValue, type PadKey } from '../lib/keypad';
 import { QRIS } from '../lib/platforms';
 import { useKeyboardOpen } from '../lib/useKeyboardOpen';
 import { lastPairFee, recordTransfer, type Placed } from '../lib/sales';
 import {
   adminFor,
   defaultFee,
-  findPlatform,
   isApart,
   isOwed,
   pairKey,
@@ -80,6 +81,18 @@ const PAY_OPTIONS: { value: Pay; label: string }[] = [
   { value: 'debt', label: 'Utang' },
 ];
 
+/** Kolom yang sedang diisi keypad. */
+type Field = 'nominal' | 'admin' | 'fee' | 'cashback';
+
+const AMOUNTS: { field: Field; label: string }[] = [
+  { field: 'admin', label: 'Admin' },
+  { field: 'fee', label: 'Biaya bank' },
+  { field: 'cashback', label: 'Cashback' },
+];
+
+const FEE_INFO = 'Biaya yang dipotong bank atau e-wallet dari dompetmu. Terisi otomatis: sesama platform dan QRIS 0, antarbank 2.500 (BI-FAST), selain itu biaya terakhir untuk pasangan yang sama. Mengurangi untung.';
+const CASHBACK_INFO = 'Cashback yang langsung masuk ke saldo saat transfer. Menambah untung transfer ini. Koin atau poin jangan dicatat. Kalau cairnya belakangan, catat di Dompet, Catat bunga / cashback.';
+
 const num = (s: string) => Number(s || 0);
 
 /**
@@ -105,6 +118,12 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
   const [discKey, setDiscKey] = useState('none');
   const [picking, setPicking] = useState(false);
   const [more, setMore] = useState(false);
+  const [field, setField] = useState<Field>('nominal');
+  // null = kolom baru disentuh, belum diketik (lihat pressPad).
+  const [sum, setSum] = useState<string | null>(null);
+  // HP pendek: kolom yang diisi digulir sampai terlihat di atas keypad.
+  const scroll = useRef<ScrollViewInstance>(null);
+  const at = useRef({ view: 0, nominal: 0, amountsTop: 0, amounts: 0, opening: false });
   const keyboard = useKeyboardOpen();
   const { height } = useWindowDimensions();
   // Diubah tangan = jangan ditimpa angka otomatis.
@@ -137,6 +156,8 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
     setDiscKey('none');
     setPicking(false);
     setMore(false);
+    setField('nominal');
+    setSum(null);
     adminTouched.current = false;
     feeTouched.current = false;
   }, [initialKind]);
@@ -205,10 +226,57 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
     { label: money.profit < 0 ? 'Rugi' : 'Untung', value: Math.abs(money.profit), color: money.profit < 0 ? colors.loss : colors.profit, extra: [money.cashback ? `+ cashback ${formatNumber(money.cashback)}` : ''] },
   ];
   const tight = keyboard && height < 700; // HP kecil: keyboard terbuka, isian didahulukan
-  const extras = [note.trim(), discount ? `diskon ${formatNumber(discount)}` : ''].filter(Boolean).join(' · ');
+  const extras = [
+    MODE_OPTIONS.find((m) => m.value === mode)!.label,
+    transfer ? (owed ? `Utang ${debtor.trim()}`.trim() : 'Tunai') : '',
+    discount ? `diskon ${formatNumber(discount)}` : '',
+    note.trim(),
+  ].filter(Boolean).join(' · ');
+
+  const values: Record<Field, string> = { nominal, admin, fee, cashback };
+  const active: Field = !transfer && field === 'cashback' ? 'nominal' : field;
+  const counting = sum !== null && hasOp(sum);
+  const blocked = counting && !!solve(sum).problem;
+  const put = (f: Field, v: string) => {
+    if (f === 'nominal') return setNominal(v);
+    if (f === 'cashback') return setCashback(v);
+    if (f === 'admin') {
+      adminTouched.current = true;
+      return setAdmin(v);
+    }
+    feeTouched.current = true;
+    setFee(v);
+  };
+  const onKey = (k: PadKey) => {
+    const next = pressPad(sum, values[active], k);
+    setSum(next);
+    if (next !== null) put(active, sumValue(next));
+  };
+  const focus = (f: Field) => {
+    Keyboard.dismiss();
+    setMore(false);
+    setSum(null);
+    setField(f);
+  };
+  const reveal = () => {
+    const p = at.current;
+    if (more && !p.opening) return; // mengetik nama: jangan digeser
+    p.opening = false;
+    const y = more ? p.amountsTop : (active === 'nominal' ? p.nominal : p.amounts) - p.view;
+    scroll.current?.scrollTo({ y: Math.max(0, y), animated: true });
+  };
+  useEffect(reveal, [active, more]);
+  const toggleMore = () => {
+    Keyboard.dismiss();
+    setSum(null);
+    at.current.opening = !more;
+    setMore((o) => !o);
+  };
 
   const save = () => {
     const err = validateTrx(input, platform) ?? downError(money.customerPays, downNum, downWallet?.id);
+    // Nama yang berutang ada di kartu terlipat: dibuka supaya langsung terlihat.
+    if (err && owed && !debtor.trim()) setMore(true);
     if (err || !platform || !wallets) return Alert.alert('Periksa lagi', err ?? 'Dompet belum dimuat.');
     try {
       const res = recordTransfer({ ...placed, ...input, businessId: bizId, cashierUid: uid, platform, pair, note, wallets, ...(downNum && downWallet ? { down: { amount: downNum, wallet: downWallet } } : {}) });
@@ -220,6 +288,51 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
     }
   };
 
+  const ourWallet = (
+    <Card>
+      {choices.length ? (
+        <WalletSelect
+          label={transfer ? 'Dari' : 'Masuk ke'}
+          wallets={choices}
+          value={walletId}
+          onChange={(id) => {
+            setSum(null);
+            setWalletId(id);
+          }}
+          compact
+          short={transfer && !!short}
+        />
+      ) : (
+        <Text style={[font(500, 13.5, colors.loss), styles.warn, styles.empty]}>Belum ada dompet bank atau e-wallet. Tambahkan di tab Dompet.</Text>
+      )}
+      {short && !transfer ? (
+        <Text style={[font(600, 13, colors.loss), styles.warn]}>
+          Saldo {short.name} tidak cukup · sisa {formatRupiah(short.balance)}
+        </Text>
+      ) : null}
+    </Card>
+  );
+  const theirs = (
+    <Card>
+      <Pressable
+        onPress={() => {
+          Keyboard.dismiss();
+          setSum(null);
+          setPicking(true);
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={transfer ? 'Pilih tujuan' : 'Pilih asal uang'}
+        style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.pressed }]}
+      >
+        <Text style={font(600, 15)}>{transfer ? 'Ke' : 'Dari'}</Text>
+        <Text style={[font(platform ? 700 : 500, 15, platform ? colors.ink : colors.muted), styles.rowValue]} numberOfLines={1}>
+          {platform?.name ?? 'Pilih'}
+        </Text>
+        <Ionicons name="chevron-expand" size={20} color={colors.muted} />
+      </Pressable>
+    </Card>
+  );
+
   return (
     <Sheet
       visible={visible}
@@ -227,7 +340,7 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
       onClose={picking ? () => setPicking(false) : onClose}
       footer={
         <>
-          {tight ? null : (
+          {counting ? <SumBar sum={sum} /> : tight ? null : (
             <View style={styles.strip} accessibilityLiveRegion="polite">
               {check.map((c) => (
                 <View key={c.label} style={styles.flex}>
@@ -240,7 +353,8 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
               ))}
             </View>
           )}
-          <PillButton title="Simpan" onPress={save} disabled={!choices.length} />
+          {more || keyboard ? null : <Keypad onKey={onKey} height={height >= 780 ? 44 : height >= 680 ? 42 : 38} />}
+          <PillButton title="Simpan" onPress={save} disabled={!choices.length || blocked} />
         </>
       }
       overlay={
@@ -258,164 +372,153 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
         ) : null
       }
     >
-      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-        <SegmentedControl options={KIND_OPTIONS} value={kind} onChange={setKind} />
+      <ScrollView
+        ref={scroll}
+        contentContainerStyle={styles.body}
+        keyboardShouldPersistTaps="handled"
+        onLayout={(e) => {
+          at.current.view = e.nativeEvent.layout.height;
+          reveal();
+        }}
+      >
+        <SegmentedControl
+          compact
+          options={KIND_OPTIONS}
+          value={kind}
+          onChange={(k) => {
+            setSum(null);
+            setKind(k);
+          }}
+        />
         {dayChoice}
 
-        <Card>
-          <FormRow label="Nominal">
-            <MoneyInput value={nominal} onChangeText={setNominal} accessibilityLabel="Nominal" />
-          </FormRow>
-          <Divider />
-          <View style={styles.block}>
-            <FormRow
-              label="Admin"
-              info={`Tarif jasamu, terisi otomatis dari tarif di Pengaturan. Ditambah: pelanggan membayar nominal + admin. Dipotong: admin diambil dari nominal. Terpisah: ${transfer ? 'pelanggan membayar pas nominalnya, kamu mengirim pas' : 'yang dikirim dan diterima sama-sama pas'}, admin dibayar sendiri.`}
-            >
-              <MoneyInput
-                value={admin}
-                onChangeText={(t) => {
-                  adminTouched.current = true;
-                  setAdmin(t);
-                }}
-                accessibilityLabel="Admin"
-              />
-            </FormRow>
-            <Mini options={MODE_OPTIONS} value={mode} onChange={setMode} style={styles.modes} />
+        {/* Urutan = jalannya uang: dari mana, berapa, ke mana (Nuril 1 Jan). */}
+        {transfer ? ourWallet : theirs}
+        <Pressable
+          onPress={() => focus('nominal')}
+          onLayout={({ nativeEvent: { layout: l } }) => (at.current.nominal = l.y + l.height)}
+          accessibilityRole="button"
+          accessibilityState={{ selected: !more && active === 'nominal' }}
+          accessibilityLabel={`Nominal ${formatRupiah(n)}`}
+          style={[styles.nominal, !more && active === 'nominal' && styles.on]}
+        >
+          <Text style={font(500, 13, colors.muted)}>Nominal</Text>
+          <View style={styles.line}>
+            <Text style={font(700, 18, colors.muted)}>Rp </Text>
+            <Text style={font(800, 30, n ? colors.ink : colors.muted)} numberOfLines={1}>{formatNumber(n)}</Text>
+            {!more && active === 'nominal' ? <View style={styles.caret} /> : null}
           </View>
-          {apart ? (
-            <>
-              <Divider />
-              <Select
-                label="Admin masuk ke"
-                options={adminWallets.map((w) => ({ value: w.id, title: w.name, sub: w.id === CASH_WALLET ? undefined : `saldo ${formatNumber(w.balance)}` }))}
-                value={adminTo}
-                onChange={setAdminPick}
-              />
-            </>
-          ) : null}
-          <Divider />
-          {choices.length ? (
-            <WalletSelect label={transfer ? 'Transfer dari' : 'Masuk ke'} wallets={choices} value={walletId} onChange={setWalletId} />
-          ) : (
-            <Text style={[font(500, 13.5, colors.loss), styles.warn]}>Belum ada dompet bank atau e-wallet. Tambahkan di tab Dompet.</Text>
-          )}
-          {short ? (
-            <Text style={[font(600, 13, colors.loss), styles.warn]}>
-              Saldo {short.name} tidak cukup · sisa {formatRupiah(short.balance)}
-            </Text>
-          ) : null}
-          <Divider />
-          <Pressable
-            onPress={() => setPicking(true)}
-            accessibilityRole="button"
-            accessibilityLabel={transfer ? 'Pilih tujuan' : 'Pilih asal uang'}
-            style={({ pressed }) => [styles.platformRow, pressed && { backgroundColor: colors.pressed }]}
-          >
-            <Text style={font(600, 15)}>{transfer ? 'Tujuan' : 'Dari'}</Text>
-            <Text
-              style={[font(platform ? 700 : 500, 15, platform ? colors.ink : colors.muted), styles.platformValue]}
-              numberOfLines={1}
-            >
-              {platform?.name ?? 'Pilih'}
-            </Text>
-            <Ionicons name="chevron-expand" size={20} color={colors.muted} />
-          </Pressable>
-          <Divider />
-          <FormRow
-            label="Biaya bank"
-            info="Biaya yang dipotong bank atau e-wallet dari dompetmu. Terisi otomatis: sesama platform dan QRIS 0, antarbank 2.500 (BI-FAST), selain itu biaya terakhir untuk pasangan yang sama. Mengurangi untung."
-          >
-            <MoneyInput
-              value={fee}
-              onChangeText={(t) => {
-                feeTouched.current = true;
-                setFee(t);
-              }}
-              accessibilityLabel="Biaya bank"
-            />
-          </FormRow>
-          {transfer ? (
-            <>
-              <Divider />
-              <FormRow
-                label="Cashback"
-                sub={wallet ? `Masuk ke ${findPlatform(wallet.name)?.short ?? wallet.name}` : undefined}
-                info="Cashback yang langsung masuk ke saldo saat transfer. Menambah untung transfer ini. Koin atau poin jangan dicatat. Kalau cairnya belakangan, catat di Dompet, Catat bunga / cashback."
-              >
-                <MoneyInput value={cashback} onChangeText={setCashback} accessibilityLabel="Cashback" />
-              </FormRow>
-              <Divider />
-              <FormRow label="Pelanggan bayar">
-                <Mini options={PAY_OPTIONS} value={pay} onChange={setPay} style={styles.pays} />
-              </FormRow>
-            </>
-          ) : null}
-        </Card>
+        </Pressable>
+        {transfer ? theirs : ourWallet}
 
-        {transfer ? (
-          <>
-            {owed ? (
-              <TextInput
-                value={debtor}
-                onChangeText={setDebtor}
-                placeholder="Nama yang berutang"
-                placeholderTextColor={colors.muted}
-                accessibilityLabel="Nama yang berutang"
-                maxLength={60}
-                autoCapitalize="words"
-                style={[font(500, 15), styles.note]}
-              />
-            ) : null}
-            {owed && wallets ? (
-              <DownPayment owed={money.customerPays} value={down} onChange={setDown} walletId={downTo} onWallet={setDownTo} wallets={wallets} />
-            ) : null}
-          </>
-        ) : null}
+        <View
+          style={styles.amounts}
+          onLayout={({ nativeEvent: { layout: l } }) => {
+            at.current.amountsTop = l.y;
+            at.current.amounts = l.y + l.height;
+          }}
+        >
+          {(transfer ? AMOUNTS : AMOUNTS.slice(0, 2)).map((a) => {
+            const on = !more && active === a.field;
+            return (
+              <Pressable
+                key={a.field}
+                onPress={() => focus(a.field)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={`${a.label} ${formatRupiah(num(values[a.field]))}`}
+                style={styles.amount}
+              >
+                <Text style={font(500, 12.5, colors.muted)} numberOfLines={1}>{a.label}</Text>
+                <View style={[styles.box, on && styles.on]}>
+                  <Text style={[font(700, 16, num(values[a.field]) ? colors.ink : colors.muted), styles.boxText]} numberOfLines={1} adjustsFontSizeToFit>{formatNumber(num(values[a.field]))}</Text>
+                  {on ? <View style={[styles.caret, styles.caretSmall]} /> : null}
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
 
         <Card>
           <Pressable
-            onPress={() => setMore((o) => !o)}
+            onPress={toggleMore}
             accessibilityRole="button"
             accessibilityState={{ expanded: more }}
-            style={({ pressed }) => [styles.platformRow, pressed && { backgroundColor: colors.pressed }]}
+            style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.pressed }]}
           >
-            <Text style={font(600, 15)}>{owed ? 'Catatan bon, diskon' : transfer ? 'Nama penerima, diskon' : 'Catatan, diskon'}</Text>
+            <Text style={font(600, 15)}>Pilihan lain</Text>
             {/* Terlipat tetapi terisi: isinya tetap terlihat. */}
-            <Text style={[font(600, 13.5, colors.muted), styles.platformValue]} numberOfLines={1}>{more ? '' : extras}</Text>
+            <Text style={[font(600, 13.5, colors.muted), styles.rowValue]} numberOfLines={1}>{more ? '' : extras}</Text>
             <Ionicons name={more ? 'chevron-up' : 'chevron-down'} size={20} color={colors.muted} />
           </Pressable>
-        </Card>
-        {more ? (
-          <>
-            <TextInput
-              value={note}
-              onChangeText={setNote}
-              placeholder={owed ? 'Penerima, janji bayar (opsional)' : transfer ? 'Nama penerima (opsional)' : 'Catatan (opsional)'}
-              placeholderTextColor={colors.muted}
-              maxLength={200}
-              style={[font(500, 15), styles.note]}
-            />
-
-            <Card>
+          {more ? (
+            <View style={styles.open}>
+              <View style={styles.block}>
+                <InfoLabel
+                  label="Admin"
+                  info={`Ditambah: pelanggan membayar nominal + admin. Dipotong: admin diambil dari nominal. Terpisah: ${transfer ? 'pelanggan membayar pas nominalnya, kamu mengirim pas' : 'yang dikirim dan diterima sama-sama pas'}, admin dibayar sendiri.`}
+                />
+                <Mini options={MODE_OPTIONS} value={mode} onChange={setMode} />
+              </View>
+              {apart ? (
+                <Select
+                  label="Admin masuk ke"
+                  options={adminWallets.map((w) => ({ value: w.id, title: w.name, sub: w.id === CASH_WALLET ? undefined : `saldo ${formatNumber(w.balance)}` }))}
+                  value={adminTo}
+                  onChange={setAdminPick}
+                />
+              ) : null}
+              {transfer ? (
+                <View style={styles.block}>
+                  <Text style={font(600, 15)}>Pelanggan bayar</Text>
+                  <Mini options={PAY_OPTIONS} value={pay} onChange={setPay} />
+                </View>
+              ) : null}
+              {owed ? (
+                <TextInput
+                  value={debtor}
+                  onChangeText={setDebtor}
+                  placeholder="Nama yang berutang"
+                  placeholderTextColor={colors.muted}
+                  accessibilityLabel="Nama yang berutang"
+                  maxLength={60}
+                  autoCapitalize="words"
+                  style={[font(500, 15), styles.note]}
+                />
+              ) : null}
+              {owed && wallets ? (
+                <DownPayment owed={money.customerPays} value={down} onChange={setDown} walletId={downTo} onWallet={setDownTo} wallets={wallets} />
+              ) : null}
+              <TextInput
+                value={note}
+                onChangeText={setNote}
+                placeholder={owed ? 'Penerima, janji bayar (opsional)' : transfer ? 'Nama penerima (opsional)' : 'Catatan (opsional)'}
+                placeholderTextColor={colors.muted}
+                maxLength={200}
+                style={[font(500, 15), styles.note]}
+              />
               <Select label="Diskon" options={discountOptions(discounts, true)} value={discKey} onChange={setDiscKey} />
               {discount ? (
                 <Text style={[font(500, 12.5, colors.muted), styles.discNote]}>
                   Admin {formatNumber(num(admin))} − diskon {formatNumber(discount)} = {formatNumber(money.charged)}
                 </Text>
               ) : null}
-            </Card>
-          </>
-        ) : null}
+              <View style={styles.about}>
+                <InfoLabel label="Tentang Biaya bank" style={font(500, 13.5, colors.muted)} info={FEE_INFO} />
+                {transfer ? <InfoLabel label="Tentang Cashback" style={font(500, 13.5, colors.muted)} info={CASHBACK_INFO} /> : null}
+              </View>
+            </View>
+          ) : null}
+        </Card>
       </ScrollView>
     </Sheet>
   );
 }
 
 /** Pilihan kecil di dalam kartu: Ditambah | Dipotong | Terpisah, dan Tunai | Utang. */
-function Mini<T extends string>({ options, value, onChange, style }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; style: ViewStyle }) {
+function Mini<T extends string>({ options, value, onChange }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void }) {
   return (
-    <View style={[styles.mini, style]} accessibilityRole="radiogroup">
+    <View style={styles.mini} accessibilityRole="radiogroup">
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -435,18 +538,28 @@ function Mini<T extends string>({ options, value, onChange, style }: { options: 
 }
 
 const styles = StyleSheet.create({
-  body: { paddingHorizontal: 16, paddingBottom: 6, gap: 12 },
-  block: { paddingBottom: 14, gap: 2 },
-  discNote: { paddingHorizontal: 16, paddingBottom: 14, textAlign: 'right' },
+  body: { paddingHorizontal: 16, paddingBottom: 6, gap: 8 },
   warn: { paddingHorizontal: 16, paddingBottom: 14 },
-  platformRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, minHeight: 60 },
-  platformValue: { flex: 1, textAlign: 'right' },
-  note: { height: 52, borderRadius: 26, backgroundColor: colors.card, paddingHorizontal: 20, paddingVertical: 0 },
+  empty: { paddingTop: 14 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, minHeight: 50 },
+  rowValue: { flex: 1, textAlign: 'right' },
+  nominal: { backgroundColor: colors.card, borderRadius: 24, paddingHorizontal: 16, paddingVertical: 2, borderWidth: 2, borderColor: colors.card },
+  on: { borderColor: colors.ink },
+  line: { flexDirection: 'row', alignItems: 'center' },
+  caret: { width: 2, height: 30, marginLeft: 2, borderRadius: 1, backgroundColor: colors.profit },
+  caretSmall: { height: 18 },
+  amounts: { backgroundColor: colors.card, borderRadius: radius.card, flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingTop: 9, paddingBottom: 12 },
+  amount: { flex: 1, gap: 4 },
+  box: { flexDirection: 'row', alignItems: 'center', height: 42, borderRadius: 21, backgroundColor: colors.field, paddingHorizontal: 12, borderWidth: 2, borderColor: colors.field },
+  boxText: { flex: 1, textAlign: 'right' },
+  open: { paddingBottom: 14, gap: 10 },
+  block: { paddingHorizontal: 16, gap: 8 },
+  about: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, paddingHorizontal: 16 },
+  discNote: { paddingHorizontal: 16, textAlign: 'right' },
+  note: { height: 50, borderRadius: 25, marginHorizontal: 16, backgroundColor: colors.field, paddingHorizontal: 18, paddingVertical: 0 },
   flex: { flex: 1 },
-  strip: { flexDirection: 'row', gap: 10, backgroundColor: colors.card, borderRadius: 24, paddingHorizontal: 18, paddingVertical: 11 },
+  strip: { flexDirection: 'row', gap: 8, paddingHorizontal: 6, minHeight: 44 },
   mini: { flexDirection: 'row', backgroundColor: colors.field, borderRadius: radius.pill, padding: 3, gap: 3 },
-  modes: { marginHorizontal: 16 },
-  pays: { width: 184 },
   miniItem: { flex: 1, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   miniOn: { backgroundColor: colors.card },
 });
