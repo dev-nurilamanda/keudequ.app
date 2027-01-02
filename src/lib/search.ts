@@ -100,10 +100,11 @@ export function usedCategories(items: Searchable[], order: readonly string[]) {
 
 type Kind = 'goods' | 'digital' | 'service';
 
-/**
- * Pertanyaan pertama di Catat transaksi (Nuril 1 Jan): voucher fisik dan paket data bernama & berharga mirip
- * pernah tertukar, jadi keduanya tidak tampil di layar yang sama.
- */
+/** '' = sumbernya belum diisi. */
+export const sourceKey = (p: { source?: string }) => (p.source?.trim() ? platformKey(p.source) : '');
+export const inSource = (p: Searchable, key: string) => sourceKey(p) === key;
+
+/** Jenis produk: urutan bagian di daftar, dan ikon kartu sumber. */
 export const KINDS = [
   { type: 'digital', label: 'Produk Digital', icon: 'phone-portrait-outline' },
   { type: 'goods', label: 'Produk Fisik', icon: 'cube-outline' },
@@ -116,7 +117,38 @@ export function kindChoices<T extends Searchable & { type: Kind }>(list: T[], or
   return KINDS.map((k) => ({ ...k, cats: usedCategories(list.filter((p) => p.type === k.type), order) })).filter((k) => k.cats.length);
 }
 
-export type PickSection<T> = { key: string; title: string; data: T[]; bySource?: boolean; /** Judulnya kategori, dengan tanda jenis di kanan. */ kind?: Kind };
+/**
+ * Kartu pertama di Catat transaksi (Nuril 2 Jan, menggantikan Digital/Fisik/Jasa): satu per sumber modal yang punya produk.
+ * Urut menurut `saved` (diatur pemilik); yang belum diatur menyusul, terlaris dulu, tanpa sumber paling akhir.
+ */
+export function sourceChoices<T extends Searchable & { type: Kind; sold?: number }>(list: T[], saved: readonly string[], order: readonly string[]) {
+  const m = new Map<string, T[]>();
+  for (const p of list) {
+    const g = m.get(sourceKey(p));
+    if (g) g.push(p);
+    else m.set(sourceKey(p), [p]);
+  }
+  const at = (key: string) => (saved.includes(key) ? saved.indexOf(key) : saved.length);
+  const sold = (ps: T[]) => ps.reduce((a, p) => a + (p.sold ?? 0), 0);
+  return [...m]
+    .sort(([a, x], [b, y]) => at(a) - at(b) || Number(!a) - Number(!b) || sold(y) - sold(x))
+    .map(([key, ps]) => {
+      const raw = ps[0].source?.trim() ?? '';
+      const type = ps.every((p) => p.type === ps[0].type) ? ps[0].type : 'digital';
+      return { key, label: raw ? (findPlatform(raw)?.name ?? raw) : 'Lainnya', count: ps.length, cats: usedCategories(ps, order), icon: kindOf(type).icon };
+    });
+}
+
+/** Geser satu kartu. Sumber yang sedang tidak punya produk tetap diingat di belakang. */
+export function moveSource(saved: readonly string[], shown: readonly string[], i: number, by: -1 | 1): string[] {
+  const next = [...shown];
+  if (i + by >= 0 && i + by < next.length) [next[i], next[i + by]] = [next[i + by], next[i]];
+  return [...next, ...saved.filter((k) => !next.includes(k))];
+}
+/** Isi dokumen usaha tidak dipercaya begitu saja. */
+export const readSourceOrder = (v: unknown): string[] => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string'))].slice(0, 100) : []);
+
+export type PickSection<T> = { key: string; title: string; data: T[]; bySource?: boolean; /** Judulnya kategori. */ kind?: Kind };
 
 /**
  * Bagian daftar di Catat transaksi dan kalkulator, terlaris dulu di tiap bagian.

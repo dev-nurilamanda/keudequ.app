@@ -1,10 +1,10 @@
 import type { User } from '@react-native-firebase/auth';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ComponentProps, type ReactNode } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Alert, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { StatusBar } from 'expo-status-bar';
 import { TabBar } from '../components/TabBar';
-import type { Business } from '../lib/business';
+import { setSourceOrder, type Business } from '../lib/business';
 import { calcReducer, EMPTY_CALC, toHeld, waiting, type Held } from '../lib/calculator';
 import { cartCount, cartReducer } from '../lib/cart';
 import { useHeld } from '../lib/heldStore';
@@ -30,7 +30,7 @@ import { SettleFlow } from '../screens/SettleFlow';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import { WalletsScreen } from '../screens/WalletsScreen';
 import { colors } from '../theme';
-import { TabActive } from './tabActive';
+import { HideTabBar, TabActive } from './tabActive';
 
 type Tab = 'sales' | 'products' | 'wallets' | 'expenses' | 'settings';
 const NO_WALLETS: Wallet[] = [];
@@ -63,6 +63,9 @@ export function MainTabs({ user, business, onReady }: { user: User; business: Bu
   const toIdx = useSharedValue(0);
   const dir = useSharedValue(1);
   const [run, setRun] = useState(0);
+  // Tab yang sedang membuka halaman dalam: menunya ditutup.
+  const [inSub, setInSub] = useState<Partial<Record<Tab, boolean>>>({});
+  const onSub = useCallback((t: Tab, on: boolean) => setInSub((s) => ({ ...s, [t]: on })), []);
   const go = useEvent((t: Tab) => {
     if (t === tab) return;
     const a = TAB_ORDER.indexOf(tab);
@@ -232,6 +235,7 @@ export function MainTabs({ user, business, onReady }: { user: User; business: Bu
     go('wallets');
   });
 
+  const onOrder = isOwner ? (order: string[]) => void setSourceOrder(business.id, order).catch((e: Error) => Alert.alert('Urutan gagal disimpan', e.message)) : undefined;
   const selling = {
     bizId: business.id,
     uid: user.uid,
@@ -240,6 +244,8 @@ export function MainTabs({ user, business, onReady }: { user: User; business: Bu
     wallets,
     tariff: business.adminTariff,
     discounts: business.discounts,
+    sourceOrder: business.sourceOrder,
+    onOrder,
   };
   const saved = (msg: string, on: string) => {
     go('sales');
@@ -272,6 +278,7 @@ export function MainTabs({ user, business, onReady }: { user: User; business: Bu
       <ProductsScreen
         bizId={business.id}
         products={products}
+        sourceOrder={business.sourceOrder}
         error={error}
         walletNames={walletNames}
       />
@@ -313,6 +320,8 @@ export function MainTabs({ user, business, onReady }: { user: User; business: Bu
         {visited.map((t) => (
           <TabPage
             key={t}
+            tab={t}
+            onSub={onSub}
             index={TAB_ORDER.indexOf(t)}
             active={t === tab}
             width={width}
@@ -362,6 +371,7 @@ export function MainTabs({ user, business, onReady }: { user: User; business: Bu
         active={tab}
         onChange={go}
         onWhite={tab === 'sales'}
+        hidden={!!inSub[tab]}
       />
       <SaleDetailSheet
         bizId={business.id}
@@ -415,6 +425,8 @@ export function MainTabs({ user, business, onReady }: { user: User; business: Bu
             calc={calc}
             dispatch={calcDispatch}
             held={held.list}
+            sourceOrder={business.sourceOrder}
+            onOrder={onOrder}
             onFinish={finishCalc}
             onRecord={setRecording}
             onRemove={held.remove}
@@ -464,6 +476,8 @@ function OwnCartSale(props: Omit<ComponentProps<typeof PickProductScreen>, 'cart
 
 /** Satu tab: posisinya dihitung di UI thread. Tab yang tidak terlibat menunggu di luar layar. */
 function TabPage({
+  tab,
+  onSub,
   index,
   active,
   width,
@@ -473,6 +487,8 @@ function TabPage({
   dir,
   children,
 }: {
+  tab: Tab;
+  onSub: (tab: Tab, on: boolean) => void;
   index: number;
   active: boolean;
   width: number;
@@ -489,13 +505,16 @@ function TabPage({
     else if (index === fromIdx.value && p < 1) x = -dir.value * width * p;
     return { transform: [{ translateX: x }] };
   });
+  const hide = useCallback((on: boolean) => onSub(tab, on), [onSub, tab]);
   return (
     <Animated.View
       style={[styles.page, style]}
       pointerEvents={active ? 'auto' : 'none'}
       importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}
     >
-      <TabActive.Provider value={active}>{children}</TabActive.Provider>
+      <HideTabBar.Provider value={hide}>
+        <TabActive.Provider value={active}>{children}</TabActive.Provider>
+      </HideTabBar.Provider>
     </Animated.View>
   );
 }

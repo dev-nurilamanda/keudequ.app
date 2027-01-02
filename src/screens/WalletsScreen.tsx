@@ -4,6 +4,7 @@ import { ActivityIndicator, Alert, BackHandler, ScrollView, StyleSheet, Text, Vi
 import { Pressable } from '../components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomEdge, RISE } from '../components/BottomEdge';
+import { DOTS, EyeButton, useEye, type Eye } from '../components/EyeButton';
 import { InfoLabel } from '../components/InfoTip';
 import { Card, Divider } from '../components/Card';
 import { PillButton } from '../components/PillButton';
@@ -28,7 +29,7 @@ import {
   type Journal,
   type Wallet,
 } from '../lib/wallets';
-import { useTabActive } from '../navigation/tabActive';
+import { SubPage, useTabActive } from '../navigation/tabActive';
 import { colors, font, pressedBg, pressedScale, radius, type } from '../theme';
 import { OwnerMoneySheet } from './OwnerMoneySheet';
 import { IncomeSheet, KIND_ICON, MoveSheet, OpeningSheet, WalletFormSheet } from './WalletSheets';
@@ -67,6 +68,7 @@ export const WalletsScreen = memo(function WalletsScreen({ bizId, uid, isOwner, 
   const ownerNow = owner.journals ? ownerSummary(owner.journals, thisMonth) : null;
   const [sheet, setSheet] = useState<SheetState>(null);
   const [toast, setToast] = useState('');
+  const eye = useEye();
   const list = wallets ?? [];
   const open = list.find((w) => w.id === openId) ?? null;
 
@@ -151,7 +153,7 @@ export const WalletsScreen = memo(function WalletsScreen({ bizId, uid, isOwner, 
 
   if (ownerOpen && isOwner) {
     return (
-      <>
+      <SubPage>
         <OwnerDetail
           journals={owner.journals}
           error={owner.error}
@@ -161,16 +163,17 @@ export const WalletsScreen = memo(function WalletsScreen({ bizId, uid, isOwner, 
           onOwner={() => setSheet({ kind: 'owner' })}
         />
         {sheets}
-      </>
+      </SubPage>
     );
   }
 
   if (open) {
     return (
-      <>
+      <SubPage>
         <WalletDetail
           bizId={bizId}
           wallet={open}
+          eye={eye}
           isOwner={isOwner}
           toast={toast}
           onBack={() => setOpenId(null)}
@@ -185,7 +188,7 @@ export const WalletsScreen = memo(function WalletsScreen({ bizId, uid, isOwner, 
           onOwner={() => setSheet({ kind: 'owner', walletId: open.id })}
         />
         {sheets}
-      </>
+      </SubPage>
     );
   }
 
@@ -225,10 +228,10 @@ export const WalletsScreen = memo(function WalletsScreen({ bizId, uid, isOwner, 
                 <View style={styles.hero}>
                   <View style={styles.heroTop}>
                     <Text style={font(500, 14, '#FFFFFF')}>{active.some((w) => w.kind === 'server') ? 'Uang + deposit' : 'Total uang'}</Text>
-                    <Text style={font(500, 12.5, colors.heroMuted)}>{active.length} dompet</Text>
+                    <EyeButton eye={eye} color="#FFFFFF" />
                   </View>
                   <Text style={[font(800, 28, '#FFFFFF'), styles.tight]} numberOfLines={1} adjustsFontSizeToFit>
-                    {formatRupiah(totalBalance(list))}
+                    {eye.see ? formatRupiah(totalBalance(list)) : DOTS}
                   </Text>
                 </View>
 
@@ -246,7 +249,7 @@ export const WalletsScreen = memo(function WalletsScreen({ bizId, uid, isOwner, 
                     {active.map((w, i) => (
                       <View key={w.id}>
                         {i ? <Divider /> : null}
-                        <WalletRow wallet={w} onPress={() => setOpenId(w.id)} />
+                        <WalletRow wallet={w} see={eye.see} onPress={() => setOpenId(w.id)} />
                       </View>
                     ))}
                   </Card>
@@ -261,7 +264,7 @@ export const WalletsScreen = memo(function WalletsScreen({ bizId, uid, isOwner, 
                       {goods.map((w, i) => (
                         <View key={w.id}>
                           {i ? <Divider /> : null}
-                          <WalletRow wallet={w} onPress={() => setOpenId(w.id)} />
+                          <WalletRow wallet={w} see={eye.see} onPress={() => setOpenId(w.id)} />
                         </View>
                       ))}
                     </Card>
@@ -275,7 +278,7 @@ export const WalletsScreen = memo(function WalletsScreen({ bizId, uid, isOwner, 
                       {inactive.map((w, i) => (
                         <View key={w.id}>
                           {i ? <Divider /> : null}
-                          <WalletRow wallet={w} dim onPress={() => setOpenId(w.id)} />
+                          <WalletRow wallet={w} see={eye.see} dim onPress={() => setOpenId(w.id)} />
                         </View>
                       ))}
                     </Card>
@@ -321,14 +324,14 @@ export const WalletsScreen = memo(function WalletsScreen({ bizId, uid, isOwner, 
   );
 });
 
-function WalletRow({ wallet: w, onPress, dim }: { wallet: Wallet; onPress: () => void; dim?: boolean }) {
+function WalletRow({ wallet: w, see, onPress, dim }: { wallet: Wallet; see: boolean; onPress: () => void; dim?: boolean }) {
   const low = isLow(w);
   const sub = `${!w.opened ? 'Saldo awal belum diisi' : low ? 'Saldo menipis' : KIND_HINT[w.kind]} · ${w.code}`;
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${w.name}, saldo ${formatNumber(w.balance)}, ${sub}`}
+      accessibilityLabel={`${w.name}, saldo ${see ? formatNumber(w.balance) : 'disembunyikan'}, ${sub}`}
       style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.pressed }, dim && { opacity: 0.55 }]}
     >
       <View style={styles.icon}>
@@ -338,7 +341,7 @@ function WalletRow({ wallet: w, onPress, dim }: { wallet: Wallet; onPress: () =>
         <Text style={font(600, 14.5)} numberOfLines={1}>{w.name}</Text>
         <Text style={font(500, 12, low ? colors.loss : !w.opened ? colors.debt : colors.muted)} numberOfLines={1}>{sub}</Text>
       </View>
-      <Text style={font(700, 15)} numberOfLines={1}>{formatRupiah(w.balance)}</Text>
+      <Text style={font(700, 15)} numberOfLines={1}>{see ? formatRupiah(w.balance) : DOTS}</Text>
       <Ionicons name="chevron-forward" size={17} color={colors.muted} />
     </Pressable>
   );
@@ -364,6 +367,7 @@ const TIME = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digi
 function WalletDetail({
   bizId,
   wallet: w,
+  eye,
   isOwner,
   toast,
   onBack,
@@ -376,6 +380,7 @@ function WalletDetail({
 }: {
   bizId: string;
   wallet: Wallet;
+  eye: Eye;
   isOwner: boolean;
   toast: string;
   onBack: () => void;
@@ -428,9 +433,12 @@ function WalletDetail({
         {(space) => (
           <ScrollView contentContainerStyle={[styles.content, { paddingBottom: space + RISE }]}>
             <View style={styles.hero}>
-              <Text style={font(500, 14, '#FFFFFF')}>Saldo saat ini</Text>
+              <View style={styles.heroTop}>
+                <Text style={font(500, 14, '#FFFFFF')}>Saldo saat ini</Text>
+                <EyeButton eye={eye} color="#FFFFFF" />
+              </View>
               <Text style={[font(800, 28, '#FFFFFF'), styles.tight]} numberOfLines={1} adjustsFontSizeToFit>
-                {formatRupiah(w.balance)}
+                {eye.see ? formatRupiah(w.balance) : DOTS}
               </Text>
               <Text style={font(500, 12.5, colors.heroMuted)}>
                 {KIND_HINT[w.kind]} · {w.code}
@@ -503,7 +511,7 @@ function WalletDetail({
                             </View>
                             <View style={styles.right}>
                               <Text style={font(700, 14.5, c)}>{(inn ? '+' : '−') + formatNumber(Math.abs(r.amount))}</Text>
-                              <Text style={font(500, 12, colors.muted)}>saldo {formatNumber(r.after)}</Text>
+                              <Text style={font(500, 12, colors.muted)}>saldo {eye.see ? formatNumber(r.after) : DOTS}</Text>
                             </View>
                           </Pressable>
                         </View>

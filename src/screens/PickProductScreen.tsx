@@ -10,7 +10,7 @@ import { Card } from '../components/Card';
 import { ChipRow } from '../components/Chip';
 import { PillButton } from '../components/PillButton';
 import { DayChoice } from '../components/DayChoice';
-import { KindPicker, PickSectionTitle } from '../components/KindPicker';
+import { PickSectionTitle, SourcePicker } from '../components/SourcePicker';
 import { ProductRow } from '../components/ProductRow';
 import { RoundButton } from '../components/RoundButton';
 import { SearchField } from '../components/SearchField';
@@ -20,10 +20,10 @@ import type { Payment, PaymentAccount } from '../lib/ledger';
 import { dayKey } from '../lib/day';
 import { formatShortDay, formatTime } from '../lib/reports';
 import { useDayLock } from '../lib/walletStore';
-import type { Product, ProductType } from '../lib/products';
+import type { Product } from '../lib/products';
 import { recordSale, type Down } from '../lib/sales';
 import { DEFAULT_CATEGORIES } from '../lib/categories';
-import { fixFilter, kindChoices, kindOf, NO_FILTER, pickSections, usedCategories, type ProductFilter } from '../lib/search';
+import { fixFilter, inSource, moveSource, sourceKey, NO_FILTER, pickSections, sourceChoices, usedCategories, type ProductFilter } from '../lib/search';
 import type { AdminTariff, TrxKind } from '../lib/transfer';
 import { colors, font, pressedBg, pressedScale, radius, type } from '../theme';
 import { CheckoutPanel, EMPTY_CHECKOUT, type CheckoutDraft } from './CheckoutPanel';
@@ -44,6 +44,9 @@ type Props = {
   tariff: AdminTariff;
   /** Daftar diskon siap pakai (Pengaturan → Diskon). */
   discounts: number[];
+  /** Urutan kartu sumber modal; onOrder ada = boleh mengaturnya (pemilik). */
+  sourceOrder: string[];
+  onOrder?: (order: string[]) => void;
   cart: Cart;
   dispatch: (a: CartAction) => void;
   /** Hitungan kalkulator yang sedang dicatat: uang pelanggan sudah terisi. */
@@ -58,7 +61,7 @@ type SheetState = { kind: 'item'; productId: string } | { kind: 'checkout' } | n
 
 /** "Catat transaksi" (dulu "Pilih produk"): Transfer/Tarik tunai, cari, paling sering laku, lalu isi jumlah/modal/harga di lembar bawah; Pembayaran satu layar penuh. */
 export function PickProductScreen(props: Props) {
-  const { bizId, uid, products, accounts, wallets, tariff, discounts, cart, dispatch, from, replace, onBack, onSaved } = props;
+  const { bizId, uid, products, accounts, wallets, tariff, discounts, sourceOrder, onOrder, cart, dispatch, from, replace, onBack, onSaved } = props;
   const today = dayKey();
   const oldDay = replace && replace.day < today ? replace.day : null;
   const lock = useDayLock(bizId, oldDay);
@@ -74,10 +77,10 @@ export function PickProductScreen(props: Props) {
   // Kosong lagi setiap layar ini dibuka, supaya tidak ada produk yang terasa hilang.
   const [picked, setPicked] = useState<ProductFilter>(NO_FILTER);
   const [filtering, setFiltering] = useState(false);
-  // Digital atau fisik ditanya dulu, dan ditanya lagi untuk barang berikutnya.
-  const [kind, setKind] = useState<ProductType | null>(null);
+  // Sumber modal ditanya dulu, dan ditanya lagi untuk barang berikutnya. '' = Lainnya.
+  const [source, setSource] = useState<string | null>(null);
   const restart = useCallback(() => {
-    setKind(null);
+    setSource(null);
     setPicked(NO_FILTER);
     setQ('');
   }, []);
@@ -95,8 +98,8 @@ export function PickProductScreen(props: Props) {
   // Tambah produk cepat (Nuril 21 Des): null = tertutup; string = nama awal (teks pencarian).
   const [adding, setAdding] = useState<string | null>(null);
 
-  // Kembali: dari daftar ke pilihan jenis, lalu menutup layar ini (bukan keluar aplikasi).
-  const back = useCallback(() => (kind ? restart() : onBack()), [kind, restart, onBack]);
+  // Kembali: dari daftar ke pilihan sumber, lalu menutup layar ini (bukan keluar aplikasi).
+  const back = useCallback(() => (source !== null ? restart() : onBack()), [source, restart, onBack]);
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       back();
@@ -108,8 +111,9 @@ export function PickProductScreen(props: Props) {
   const all = products ?? [];
   // Produk yang dimatikan ("Masih dijual" = off) tidak ditawarkan di kasir.
   const selling = useMemo(() => all.filter((p) => p.active !== false), [all]);
-  const kinds = useMemo(() => kindChoices(selling, DEFAULT_CATEGORIES), [selling]);
-  const list = useMemo(() => (kind ? selling.filter((p) => p.type === kind) : selling), [selling, kind]);
+  const sources = useMemo(() => sourceChoices(selling, sourceOrder, DEFAULT_CATEGORIES), [selling, sourceOrder]);
+  const chosen = sources.find((s) => s.key === source);
+  const list = useMemo(() => (source !== null ? selling.filter((p) => inSource(p, source)) : selling), [selling, source]);
   const cats = useMemo(() => usedCategories(list, DEFAULT_CATEGORIES), [list]);
   // Pilihan yang tidak lagi punya produk (kategori diganti, produk terakhirnya dimatikan) lepas sendiri.
   const filter = useMemo(() => fixFilter(list, picked), [list, picked]);
@@ -117,8 +121,8 @@ export function PickProductScreen(props: Props) {
   // Kategori sudah terlihat di deretan chip, jadi tidak ikut dihitung.
   const extra = (['provider', 'source'] as const).filter((k) => filter[k]);
 
-  // Mencari atau memakai filter langsung menampilkan daftar; di sana jenisnya dipisah per bagian.
-  const asking = !kind && kinds.length > 1 && !q.trim() && !filter.category && !extra.length;
+  // Mencari atau memakai filter langsung menampilkan daftar; di sana jenis dan kategorinya dipisah per bagian.
+  const asking = source === null && sources.length > 1 && !q.trim() && !filter.category && !extra.length;
 
   const qtyOf = (id: string) => cart.find((l) => l.productId === id)?.qty;
   const byId = (id: string) => all.find((p) => p.id === id);
@@ -185,8 +189,8 @@ export function PickProductScreen(props: Props) {
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <View style={styles.header}>
-        <RoundButton name="chevron-back" label={kind ? 'Kembali ke jenis produk' : 'Kembali ke penjualan'} onPress={back} />
-        <Text style={[type.navTitle, styles.title]} accessibilityRole="header">{kind ? kindOf(kind).label : 'Catat transaksi'}</Text>
+        <RoundButton name="chevron-back" label={source !== null ? 'Kembali ke sumber modal' : 'Kembali ke penjualan'} onPress={back} />
+        <Text style={[type.navTitle, styles.title]} accessibilityRole="header">{source !== null ? (chosen?.label ?? 'Produk') : 'Catat transaksi'}</Text>
         <RoundButton name="add" label="Tambah produk" onPress={() => setAdding(q.trim())} />
       </View>
       {from ? (
@@ -219,7 +223,7 @@ export function PickProductScreen(props: Props) {
         ) : null}
       </View>
       {/* Jasa agen: bukan produk, punya halaman sendiri. Disembunyikan saat mencari supaya hasil lebih lega. */}
-      {q.trim() || from || kind ? null : (
+      {q.trim() || from || source !== null ? null : (
         <View style={styles.trxRow}>
           <TrxButton icon="arrow-up" label="Transfer" onPress={() => setTrx('transfer')} />
           <TrxButton icon="arrow-down" label="Tarik tunai" onPress={() => setTrx('withdraw')} />
@@ -250,7 +254,7 @@ export function PickProductScreen(props: Props) {
 
       {asking ? (
         <ScrollView style={styles.flex} keyboardShouldPersistTaps="handled">
-          <KindPicker choices={kinds} onPick={setKind} />
+          <SourcePicker choices={sources} onPick={setSource} onMove={onOrder ? (i, by) => onOrder(moveSource(sourceOrder, sources.map((s) => s.key), i, by)) : undefined} />
         </ScrollView>
       ) : list.length === 0 ? (
         <View style={styles.pad}>
@@ -281,7 +285,7 @@ export function PickProductScreen(props: Props) {
                 product={item}
                 first={index === 0}
                 inCart={qtyOf(item.id)}
-                bySource={section.bySource}
+                bySource={section.bySource || source !== null}
                 byCategory={!!section.kind}
                 onPress={() => setSheet({ kind: 'item', productId: item.id })}
               />
@@ -336,7 +340,7 @@ export function PickProductScreen(props: Props) {
           // Langsung masuk keranjang (jumlah 1); pencarian & filter dikosongkan supaya produknya terlihat.
           upsert(newProductLine(id, p));
           restart();
-          setKind(p.type);
+          setSource(sourceKey(p));
         }}
         onClose={() => setAdding(null)}
       />

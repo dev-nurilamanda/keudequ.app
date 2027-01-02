@@ -1,3 +1,4 @@
+import { readSourceOrder } from './search';
 import { doc, getFirestore, onSnapshot, serverTimestamp, setDoc, updateDoc } from '@react-native-firebase/firestore';
 import { useEffect, useState } from 'react';
 import { readAvatar, type AvatarId } from './avatars';
@@ -28,6 +29,8 @@ export type Business = {
   ownerAvatar: AvatarId | '';
   /** Pembagian laba bersih (persen), diatur pemilik di Lainnya → Pembagian laba. */
   profitShare: ShareRule;
+  /** Urutan kartu sumber modal di Catat transaksi (kunci nama sumber). */
+  sourceOrder: string[];
   /** Hasil cek terakhir di Lainnya → Rekonsiliasi. */
   recon: ReconState;
 };
@@ -65,7 +68,7 @@ export function useBusiness(uid: string): BusinessState & { retry: () => void } 
         const d = snap.data() as Omit<Business, 'id'>;
         setState({
           status: 'ready',
-          business: { ...d, id: snap.id, paymentAccounts: d.paymentAccounts ?? [], adminTariff: readTariff(d.adminTariff), discounts: readDiscounts(d.discounts), expenseTypes: readExpenseTypes(d.expenseTypes), ownerProfile: readOwnerProfile(d.ownerProfile), ownerAvatar: readAvatar(d.ownerAvatar), profitShare: readShare(d.profitShare), recon: readRecon(d.recon) },
+          business: { ...d, id: snap.id, paymentAccounts: d.paymentAccounts ?? [], adminTariff: readTariff(d.adminTariff), discounts: readDiscounts(d.discounts), expenseTypes: readExpenseTypes(d.expenseTypes), ownerProfile: readOwnerProfile(d.ownerProfile), ownerAvatar: readAvatar(d.ownerAvatar), profitShare: readShare(d.profitShare), recon: readRecon(d.recon), sourceOrder: readSourceOrder(d.sourceOrder) },
         });
       },
       (e) =>
@@ -117,6 +120,10 @@ export function setDiscounts(bizId: string, discounts: number[]) {
 
 export function setExpenseTypes(bizId: string, list: ExpenseType[]) {
   return updateDoc(doc(getFirestore(), `businesses/${bizId}`), { expenseTypes: readExpenseTypes(list) });
+}
+
+export function setSourceOrder(bizId: string, sourceOrder: string[]) {
+  return updateDoc(doc(getFirestore(), `businesses/${bizId}`), { sourceOrder });
 }
 
 export function setOwnerProfile(bizId: string, p: OwnerProfile) {

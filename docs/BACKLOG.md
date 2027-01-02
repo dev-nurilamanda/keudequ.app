@@ -1093,3 +1093,13 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 - Halaman pertama: Transfer / Tarik tunai, lalu daftar tujuan (QRIS, E-wallet, Bank) atau asal uang pelanggan (tanpa QRIS). Ketuk satu, lanjut ke nominal.
 - Halaman kedua: nama tujuan di atas nominal dengan "Ganti", lalu Dari (Tarik tunai: Dari di atas, Masuk ke di bawah). Selebihnya sama dengan #121.
 - Kembali dari halaman kedua ke halaman pertama; isian tidak hilang. Mengganti Transfer ↔ Tarik tunai mengosongkan tujuannya saja.
+
+## Build #123: sumber modal, pilihan dari bawah, ikon mata, halaman dalam tanpa menu (Nuril 2 Jan, dikerjakan)
+- Catat transaksi dan Pilih produk di kalkulator: kartu per sumber modal menggantikan Produk Digital / Fisik / Jasa (#115). Kartu muncul dari data produk; tanpa sumber = Lainnya. "Atur urutan" (pemilik) tersimpan di `businesses.sourceOrder`.
+- Voucher fisik dan paket data tetap terpisah selama sumber modalnya berbeda. Di hasil cari, sumbernya tertulis di tiap baris.
+- Tab Produk: dropdown Sumber modal dengan jumlah produk; kategori ikut menyempit.
+- Semua dropdown (Select, WalletSelect, PlatformSelect) membuka lembar dari bawah (`PopMenu`), layar tidak bergeser. Tombol kembali HP menutup pilihannya dulu.
+- Transfer & Tarik tunai: "Pilihan lain" jadi lembar dari bawah dengan tombol Selesai.
+- Laporan: Total harta tidak menunggu laci dihitung (pemilik), dengan keterangan "Laci belum dihitung". Kotak Laci tunai tetap tertutup sampai dihitung.
+- Ikon mata: saldo ••••••  di Laporan, Dompet, dan mutasi; tertutup lagi saat pindah tab atau keluar aplikasi. Bukan kunci, hanya penutup.
+- Halaman dalam (mutasi dompet, Uang pemilik, semua halaman Lainnya): menu tab menyingkir, blur bawah menipis di garis geser.

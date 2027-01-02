@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Alert, Keyboard, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
 import { Pressable } from '../components/Pressable';
+import { BottomPanel } from '../components/BottomPanel';
 import { Card } from '../components/Card';
 import { DownPayment } from '../components/DownPayment';
 import { InfoLabel } from '../components/InfoTip';
@@ -124,7 +125,7 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
   const [sum, setSum] = useState<string | null>(null);
   // HP pendek: kolom yang diisi digulir sampai terlihat di atas keypad.
   const scroll = useRef<ScrollViewInstance>(null);
-  const at = useRef({ view: 0, nominal: 0, amountsTop: 0, amounts: 0, opening: false });
+  const at = useRef({ view: 0, nominal: 0, amounts: 0 });
   const keyboard = useKeyboardOpen();
   const { height } = useWindowDimensions();
   // Diubah tangan = jangan ditimpa angka otomatis.
@@ -255,28 +256,23 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
   };
   const focus = (f: Field) => {
     Keyboard.dismiss();
-    setMore(false);
     setSum(null);
     setField(f);
   };
   const reveal = () => {
     const p = at.current;
-    if (more && !p.opening) return; // mengetik nama: jangan digeser
-    p.opening = false;
-    const y = more ? p.amountsTop : (active === 'nominal' ? p.nominal : p.amounts) - p.view;
-    scroll.current?.scrollTo({ y: Math.max(0, y), animated: true });
+    scroll.current?.scrollTo({ y: Math.max(0, (active === 'nominal' ? p.nominal : p.amounts) - p.view), animated: true });
   };
-  useEffect(reveal, [active, more]);
-  const toggleMore = () => {
+  useEffect(reveal, [active]);
+  // "Pilihan lain" naik sebagai lembar; angka dan keypad di belakangnya tetap di tempat (Nuril 2 Jan).
+  const closeMore = () => {
     Keyboard.dismiss();
-    setSum(null);
-    at.current.opening = !more;
-    setMore((o) => !o);
+    setMore(false);
   };
 
   const save = () => {
     const err = validateTrx(input, platform) ?? downError(money.customerPays, downNum, downWallet?.id);
-    // Nama yang berutang ada di kartu terlipat: dibuka supaya langsung terlihat.
+    // Nama yang berutang ada di Pilihan lain: dibuka supaya langsung terlihat.
     if (err && owed && !debtor.trim()) setMore(true);
     if (err || !platform || !wallets) return Alert.alert('Periksa lagi', err ?? 'Dompet belum dimuat.');
     try {
@@ -331,7 +327,71 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
     <Sheet
       visible={visible}
       title={picking ? 'Transfer & tarik tunai' : transfer ? 'Transfer' : 'Tarik tunai'}
-      onClose={picking ? onClose : repick}
+      onClose={more ? closeMore : picking ? onClose : repick}
+      overlay={more ? (
+        <BottomPanel
+          title="Pilihan lain"
+          onClose={closeMore}
+          footer={<PillButton title="Selesai" onPress={closeMore} style={styles.doneMore} />}
+        >
+          <View style={styles.open}>
+            <View style={styles.block}>
+              <InfoLabel
+                label="Admin"
+                info={`Ditambah: pelanggan membayar nominal + admin. Dipotong: admin diambil dari nominal. Terpisah: ${transfer ? 'pelanggan membayar pas nominalnya, kamu mengirim pas' : 'yang dikirim dan diterima sama-sama pas'}, admin dibayar sendiri.`}
+              />
+              <Mini options={MODE_OPTIONS} value={mode} onChange={setMode} />
+            </View>
+            {apart ? (
+              <Select
+                label="Admin masuk ke"
+                options={adminWallets.map((w) => ({ value: w.id, title: w.name, sub: w.id === CASH_WALLET ? undefined : `saldo ${formatNumber(w.balance)}` }))}
+                value={adminTo}
+                onChange={setAdminPick}
+              />
+            ) : null}
+            {transfer ? (
+              <View style={styles.block}>
+                <Text style={font(600, 15)}>Pelanggan bayar</Text>
+                <Mini options={PAY_OPTIONS} value={pay} onChange={setPay} />
+              </View>
+            ) : null}
+            {owed ? (
+              <TextInput
+                value={debtor}
+                onChangeText={setDebtor}
+                placeholder="Nama yang berutang"
+                placeholderTextColor={colors.muted}
+                accessibilityLabel="Nama yang berutang"
+                maxLength={60}
+                autoCapitalize="words"
+                style={[font(500, 15), styles.note]}
+              />
+            ) : null}
+            {owed && wallets ? (
+              <DownPayment owed={money.customerPays} value={down} onChange={setDown} walletId={downTo} onWallet={setDownTo} wallets={wallets} />
+            ) : null}
+            <TextInput
+              value={note}
+              onChangeText={setNote}
+              placeholder={owed ? 'Penerima, janji bayar (opsional)' : transfer ? 'Nama penerima (opsional)' : 'Catatan (opsional)'}
+              placeholderTextColor={colors.muted}
+              maxLength={200}
+              style={[font(500, 15), styles.note]}
+            />
+            <Select label="Diskon" options={discountOptions(discounts, true)} value={discKey} onChange={setDiscKey} />
+            {discount ? (
+              <Text style={[font(500, 12.5, colors.muted), styles.discNote]}>
+                Admin {formatNumber(num(admin))} − diskon {formatNumber(discount)} = {formatNumber(money.charged)}
+              </Text>
+            ) : null}
+            <View style={styles.about}>
+              <InfoLabel label="Tentang Biaya bank" style={font(500, 13.5, colors.muted)} info={FEE_INFO} />
+              {transfer ? <InfoLabel label="Tentang Cashback" style={font(500, 13.5, colors.muted)} info={CASHBACK_INFO} /> : null}
+            </View>
+          </View>
+        </BottomPanel>
+      ) : undefined}
       footer={picking ? undefined : (
         <>
           {counting ? <SumBar sum={sum} /> : tight ? null : (
@@ -347,7 +407,7 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
               ))}
             </View>
           )}
-          {more || keyboard ? null : <Keypad onKey={onKey} height={height >= 780 ? 44 : height >= 680 ? 42 : 38} />}
+          {keyboard ? null : <Keypad onKey={onKey} height={height >= 780 ? 44 : height >= 680 ? 42 : 38} />}
           <PillButton title="Simpan" onPress={save} disabled={!choices.length || blocked} />
         </>
       )}
@@ -383,9 +443,9 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
             onPress={() => focus('nominal')}
             onLayout={({ nativeEvent: { layout: l } }) => (at.current.nominal = l.y + l.height)}
             accessibilityRole="button"
-            accessibilityState={{ selected: !more && active === 'nominal' }}
+            accessibilityState={{ selected: active === 'nominal' }}
             accessibilityLabel={`Nominal ${formatRupiah(n)}`}
-            style={[styles.nominal, height >= 700 && styles.nominalTall, !more && active === 'nominal' && styles.on]}
+            style={[styles.nominal, height >= 700 && styles.nominalTall, active === 'nominal' && styles.on]}
           >
             <View style={styles.party}>
               <Text style={font(500, 14, colors.muted)}>{transfer ? 'Ke' : 'Dari'}</Text>
@@ -397,7 +457,7 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
             <View style={styles.line}>
               <Text style={font(700, 18, colors.muted)}>Rp </Text>
               <Text style={font(800, 34, n ? colors.ink : colors.muted)} numberOfLines={1}>{formatNumber(n)}</Text>
-              {!more && active === 'nominal' ? <View style={styles.caret} /> : null}
+              {active === 'nominal' ? <View style={styles.caret} /> : null}
             </View>
           </Pressable>
           {ourWallet}
@@ -405,12 +465,11 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
           <View
             style={styles.amounts}
             onLayout={({ nativeEvent: { layout: l } }) => {
-              at.current.amountsTop = l.y;
               at.current.amounts = l.y + l.height;
             }}
           >
             {(transfer ? AMOUNTS : AMOUNTS.slice(0, 2)).map((a) => {
-              const on = !more && active === a.field;
+              const on = active === a.field;
               return (
                 <Pressable
                   key={a.field}
@@ -432,74 +491,18 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
 
           <Card>
             <Pressable
-              onPress={toggleMore}
+              onPress={() => {
+                setSum(null);
+                setMore(true);
+              }}
               accessibilityRole="button"
-              accessibilityState={{ expanded: more }}
               style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.pressed }]}
             >
               <Text style={font(600, 15)}>Pilihan lain</Text>
-              {/* Terlipat tetapi terisi: isinya tetap terlihat. */}
-              <Text style={[font(600, 13.5, colors.muted), styles.rowValue]} numberOfLines={1}>{more ? '' : extras}</Text>
-              <Ionicons name={more ? 'chevron-up' : 'chevron-down'} size={20} color={colors.muted} />
+              {/* Yang sudah dipilih tetap terlihat. */}
+              <Text style={[font(600, 13.5, colors.muted), styles.rowValue]} numberOfLines={1}>{extras}</Text>
+              <Ionicons name="chevron-expand" size={20} color={colors.muted} />
             </Pressable>
-            {more ? (
-              <View style={styles.open}>
-                <View style={styles.block}>
-                  <InfoLabel
-                    label="Admin"
-                    info={`Ditambah: pelanggan membayar nominal + admin. Dipotong: admin diambil dari nominal. Terpisah: ${transfer ? 'pelanggan membayar pas nominalnya, kamu mengirim pas' : 'yang dikirim dan diterima sama-sama pas'}, admin dibayar sendiri.`}
-                  />
-                  <Mini options={MODE_OPTIONS} value={mode} onChange={setMode} />
-                </View>
-                {apart ? (
-                  <Select
-                    label="Admin masuk ke"
-                    options={adminWallets.map((w) => ({ value: w.id, title: w.name, sub: w.id === CASH_WALLET ? undefined : `saldo ${formatNumber(w.balance)}` }))}
-                    value={adminTo}
-                    onChange={setAdminPick}
-                  />
-                ) : null}
-                {transfer ? (
-                  <View style={styles.block}>
-                    <Text style={font(600, 15)}>Pelanggan bayar</Text>
-                    <Mini options={PAY_OPTIONS} value={pay} onChange={setPay} />
-                  </View>
-                ) : null}
-                {owed ? (
-                  <TextInput
-                    value={debtor}
-                    onChangeText={setDebtor}
-                    placeholder="Nama yang berutang"
-                    placeholderTextColor={colors.muted}
-                    accessibilityLabel="Nama yang berutang"
-                    maxLength={60}
-                    autoCapitalize="words"
-                    style={[font(500, 15), styles.note]}
-                  />
-                ) : null}
-                {owed && wallets ? (
-                  <DownPayment owed={money.customerPays} value={down} onChange={setDown} walletId={downTo} onWallet={setDownTo} wallets={wallets} />
-                ) : null}
-                <TextInput
-                  value={note}
-                  onChangeText={setNote}
-                  placeholder={owed ? 'Penerima, janji bayar (opsional)' : transfer ? 'Nama penerima (opsional)' : 'Catatan (opsional)'}
-                  placeholderTextColor={colors.muted}
-                  maxLength={200}
-                  style={[font(500, 15), styles.note]}
-                />
-                <Select label="Diskon" options={discountOptions(discounts, true)} value={discKey} onChange={setDiscKey} />
-                {discount ? (
-                  <Text style={[font(500, 12.5, colors.muted), styles.discNote]}>
-                    Admin {formatNumber(num(admin))} − diskon {formatNumber(discount)} = {formatNumber(money.charged)}
-                  </Text>
-                ) : null}
-                <View style={styles.about}>
-                  <InfoLabel label="Tentang Biaya bank" style={font(500, 13.5, colors.muted)} info={FEE_INFO} />
-                  {transfer ? <InfoLabel label="Tentang Cashback" style={font(500, 13.5, colors.muted)} info={CASHBACK_INFO} /> : null}
-                </View>
-              </View>
-            ) : null}
           </Card>
         </ScrollView>
       )}
@@ -550,6 +553,7 @@ const styles = StyleSheet.create({
   boxText: { flex: 1, textAlign: 'right' },
   open: { paddingBottom: 14, gap: 10 },
   block: { paddingHorizontal: 16, gap: 8 },
+  doneMore: { marginHorizontal: 16, marginTop: 6 },
   about: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, paddingHorizontal: 16 },
   discNote: { paddingHorizontal: 16, textAlign: 'right' },
   note: { height: 50, borderRadius: 25, marginHorizontal: 16, backgroundColor: colors.field, paddingHorizontal: 18, paddingVertical: 0 },

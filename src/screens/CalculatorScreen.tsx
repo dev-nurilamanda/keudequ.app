@@ -4,7 +4,7 @@ import { Alert, BackHandler, ScrollView, SectionList, StyleSheet, Text, View, us
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Card } from '../components/Card';
 import { Chip, ChipRow } from '../components/Chip';
-import { KindPicker, PickSectionTitle } from '../components/KindPicker';
+import { PickSectionTitle, SourcePicker } from '../components/SourcePicker';
 import { PillButton } from '../components/PillButton';
 import { Pressable } from '../components/Pressable';
 import { RoundButton } from '../components/RoundButton';
@@ -16,9 +16,9 @@ import { cartCount, newProductLine } from '../lib/cart';
 import { DEFAULT_CATEGORIES } from '../lib/categories';
 import { dayKey } from '../lib/day';
 import { formatNumber, formatRupiah } from '../lib/format';
-import type { Product, ProductType } from '../lib/products';
+import type { Product } from '../lib/products';
 import { formatDay, formatTime } from '../lib/reports';
-import { fixFilter, kindChoices, kindOf, NO_FILTER, pickSections, usedCategories } from '../lib/search';
+import { fixFilter, inSource, moveSource, NO_FILTER, pickSections, sourceChoices, usedCategories } from '../lib/search';
 import { useEvent } from '../lib/useEvent';
 import { colors, font, pressedBg, pressedScale, radius, type } from '../theme';
 
@@ -30,6 +30,9 @@ type Props = {
   calc: Calc;
   dispatch: Dispatch<CalcAction>;
   held: Held[];
+  sourceOrder: string[];
+  /** Ada = boleh mengatur urutan kartu sumber (pemilik). */
+  onOrder?: (order: string[]) => void;
   /** Hitungan selesai: masuk "Belum dicatat" bila uangnya cukup, lalu kosong lagi. */
   onFinish: () => void;
   onRecord: (h: Held) => void;
@@ -38,7 +41,7 @@ type Props = {
 };
 
 /** Kembalian: pilih produk atau ketik harga, lalu uang pelanggan. Mencatatnya nanti, dari daftar "Belum dicatat". */
-export function CalculatorScreen({ products, calc, dispatch, held, onFinish, onRecord, onRemove, onClose }: Props) {
+export function CalculatorScreen({ products, calc, dispatch, held, sourceOrder, onOrder, onFinish, onRecord, onRemove, onClose }: Props) {
   const [view, setView] = useState<'calc' | 'pick' | 'held'>('calc');
   const toCalc = () => setView('calc');
   const back = useEvent(() => {
@@ -50,7 +53,7 @@ export function CalculatorScreen({ products, calc, dispatch, held, onFinish, onR
     const sub = BackHandler.addEventListener('hardwareBackPress', back);
     return () => sub.remove();
   }, [back]);
-  if (view === 'pick') return <PickView products={products ?? []} calc={calc} dispatch={dispatch} onDone={toCalc} />;
+  if (view === 'pick') return <PickView products={products ?? []} calc={calc} dispatch={dispatch} sourceOrder={sourceOrder} onOrder={onOrder} onDone={toCalc} />;
   if (view === 'held') return <HeldView held={held} onRecord={onRecord} onRemove={onRemove} onBack={toCalc} />;
   return <CalcView calc={calc} dispatch={dispatch} count={waiting(held)} onPick={() => setView('pick')} onHeld={() => setView('held')} onFinish={onFinish} onClose={onClose} />;
 }
@@ -141,36 +144,36 @@ function Field({ label, value, sub, on, onPress }: { label: string; value: numbe
   );
 }
 
-function PickView({ products, calc, dispatch, onDone }: { products: Product[]; calc: Calc; dispatch: Dispatch<CalcAction>; onDone: () => void }) {
+function PickView({ products, calc, dispatch, sourceOrder, onOrder, onDone }: Pick<Props, 'calc' | 'dispatch' | 'sourceOrder' | 'onOrder'> & { products: Product[]; onDone: () => void }) {
   const insets = useSafeAreaInsets();
   const [q, setQ] = useState('');
   const [category, setCategory] = useState<string | null>(null);
-  // Sama dengan Catat transaksi: digital atau fisik dulu, supaya yang namanya mirip tidak tertukar.
-  const [kind, setKind] = useState<ProductType | null>(null);
+  // Sama dengan Catat transaksi: sumber modalnya dulu. '' = Lainnya.
+  const [source, setSource] = useState<string | null>(null);
   const selling = useMemo(() => products.filter((p) => p.active !== false), [products]);
-  const kinds = useMemo(() => kindChoices(selling, DEFAULT_CATEGORIES), [selling]);
-  const list = useMemo(() => (kind ? selling.filter((p) => p.type === kind) : selling), [selling, kind]);
-  const asking = !kind && kinds.length > 1 && !q.trim();
+  const sources = useMemo(() => sourceChoices(selling, sourceOrder, DEFAULT_CATEGORIES), [selling, sourceOrder]);
+  const list = useMemo(() => (source !== null ? selling.filter((p) => inSource(p, source)) : selling), [selling, source]);
+  const asking = source === null && sources.length > 1 && !q.trim();
   const back = useEvent(() => {
-    if (!kind) return onDone();
-    setKind(null);
+    if (source === null) return onDone();
+    setSource(null);
     setCategory(null);
     setQ('');
   });
   // Terdaftar sesudah milik layar induk, jadi dipanggil lebih dulu.
   useEffect(() => {
-    if (!kind) return;
+    if (source === null) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       back();
       return true;
     });
     return () => sub.remove();
-  }, [kind, back]);
+  }, [source, back]);
   const cats = useMemo(() => usedCategories(list, DEFAULT_CATEGORIES), [list]);
   const sections = useMemo(() => pickSections(list, q, fixFilter(list, { ...NO_FILTER, category }), DEFAULT_CATEGORIES), [list, q, category]);
   const count = cartCount(calc.cart);
   return (
-    <Screen title={kind ? kindOf(kind).label : 'Pilih produk'} onBack={back}>
+    <Screen title={source !== null ? (sources.find((s) => s.key === source)?.label ?? 'Produk') : 'Pilih produk'} onBack={back}>
       <SearchField value={q} onChangeText={setQ} placeholder="Cari produk" />
       {cats.length > 1 && !asking ? (
         <View style={styles.cats}>
@@ -179,7 +182,7 @@ function PickView({ products, calc, dispatch, onDone }: { products: Product[]; c
       ) : null}
       {asking ? (
         <ScrollView style={styles.flex} keyboardShouldPersistTaps="handled">
-          <KindPicker choices={kinds} onPick={setKind} />
+          <SourcePicker choices={sources} onPick={setSource} onMove={onOrder ? (i, by) => onOrder(moveSource(sourceOrder, sources.map((s) => s.key), i, by)) : undefined} />
         </ScrollView>
       ) : (
       <SectionList
@@ -199,7 +202,7 @@ function PickView({ products, calc, dispatch, onDone }: { products: Product[]; c
             <View style={[styles.row, index === 0 ? styles.top : styles.border, index === section.data.length - 1 && styles.bottom]}>
               <Pressable onPress={() => set(qty + 1)} accessibilityRole="button" accessibilityLabel={`${item.name}, ${formatRupiah(item.price)}${qty ? `, dipilih ${qty}` : ''}`} style={({ pressed }) => [styles.name, pressed && { backgroundColor: colors.pressed }]}>
                 <Text style={[font(600, 15), styles.nameText]} numberOfLines={2}>{item.name}</Text>
-                <Text style={type.caption} numberOfLines={1}>{[formatNumber(item.price), section.bySource ? '' : item.source].filter(Boolean).join(' · ')}</Text>
+                <Text style={type.caption} numberOfLines={1}>{[formatNumber(item.price), section.bySource || source !== null ? '' : item.source].filter(Boolean).join(' · ')}</Text>
               </Pressable>
               {qty ? <Stepper value={qty} min={0} onChange={set} name={item.name} /> : <RoundButton name="add" label={`Tambah ${item.name}`} bg={colors.mint} onPress={() => set(1)} />}
             </View>

@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode, type Ref } from 'react';
 import { Modal, StyleSheet, Text, View } from 'react-native';
+import { MenuHost, type MenuHandle } from './PopMenu';
 import { Pressable } from './Pressable';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { colors, font, radius } from '../theme';
@@ -16,13 +17,13 @@ import { colors, font, radius } from '../theme';
 type Tip = { title: string; text: string };
 const HostCtx = createContext<((t: Tip | null) => void) | null>(null);
 
-/** Wadah kartu ⓘ: bungkus isi sebuah Modal/layar dengan ini (mengisi penuh induknya). */
-export function InfoHost({ children }: { children: ReactNode }) {
+/** Wadah kartu ⓘ dan pilihan dropdown: bungkus isi sebuah Modal/layar dengan ini (mengisi penuh induknya). */
+export function InfoHost({ menu, children }: { /** Untuk tombol kembali HP di dalam Modal. */ menu?: Ref<MenuHandle>; children: ReactNode }) {
   const [tip, setTip] = useState<Tip | null>(null);
   return (
     <HostCtx.Provider value={setTip}>
       <View style={styles.host}>
-        {children}
+        <MenuHost handle={menu}>{children}</MenuHost>
         {tip ? (
           <Animated.View entering={FadeIn.duration(140)} exiting={FadeOut.duration(120)} style={[StyleSheet.absoluteFill, styles.backdrop]}>
             <Pressable style={StyleSheet.absoluteFill} onPress={() => setTip(null)} accessibilityLabel="Tutup info" />

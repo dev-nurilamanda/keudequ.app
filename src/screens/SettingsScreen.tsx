@@ -25,7 +25,7 @@ import type { Product } from '../lib/products';
 import type { Wallet } from '../lib/wallets';
 import { BUILD } from '../lib/currentBuild';
 import type { SyncStatus } from '../lib/sync';
-import { useTabActive } from '../navigation/tabActive';
+import { SubPage, useTabActive } from '../navigation/tabActive';
 import { colors, font, pressedScale, type } from '../theme';
 import { AvatarSheet } from './AvatarSheet';
 import { MoneyCountSheet } from './MoneyCountSheet';
@@ -121,62 +121,67 @@ export const SettingsScreen = memo(function SettingsScreen({ user, business, syn
     ]);
   };
 
-  if (page === 'account') {
-    return <AccountPage user={user} business={business} isOwner={isOwner} title={title} onSignOut={confirmSignOut} onBack={() => setPage(null)} />;
-  }
-  if (page === 'about') {
-    return <AboutPage build={BUILD} onBack={() => setPage(null)} />;
-  }
-  if (page === 'data') {
-    return <DataPage business={business} isOwner={isOwner} sync={sync} onBack={() => setPage(null)} />;
-  }
-  if (page === 'reports') {
-    return (
-      <ReportsScreen
-        uid={user.uid}
-        isOwner={isOwner}
-        bizId={business.id}
-        todaySales={todaySales}
-        wallets={wallets}
-        shareRule={business.profitShare}
-        sync={sync}
-        onOpenDay={onOpenDay}
-        onOpenWallet={onOpenWallet}
-        onSettle={onSettle}
-        onReconcile={() => openRecon(true)}
-        onBack={() => setPage(null)}
-      />
-    );
-  }
+  const inner = () => {
+    if (page === 'account') {
+      return <AccountPage user={user} business={business} isOwner={isOwner} title={title} onSignOut={confirmSignOut} onBack={() => setPage(null)} />;
+    }
+    if (page === 'about') {
+      return <AboutPage build={BUILD} onBack={() => setPage(null)} />;
+    }
+    if (page === 'data') {
+      return <DataPage business={business} isOwner={isOwner} sync={sync} onBack={() => setPage(null)} />;
+    }
+    if (page === 'reports') {
+      return (
+        <ReportsScreen
+          uid={user.uid}
+          isOwner={isOwner}
+          bizId={business.id}
+          todaySales={todaySales}
+          wallets={wallets}
+          shareRule={business.profitShare}
+          sync={sync}
+          onOpenDay={onOpenDay}
+          onOpenWallet={onOpenWallet}
+          onSettle={onSettle}
+          onReconcile={() => openRecon(true)}
+          onBack={() => setPage(null)}
+        />
+      );
+    }
 
-  if (page === 'recon' && isOwner) {
-    return <ReconcileScreen bizId={business.id} uid={user.uid} wallets={wallets} products={products} recon={business.recon} onBack={() => setPage(upper)} />;
-  }
+    if (page === 'recon' && isOwner) {
+      return <ReconcileScreen bizId={business.id} uid={user.uid} wallets={wallets} products={products} recon={business.recon} onBack={() => setPage(upper)} />;
+    }
 
-  if (page === 'notes' && isOwner) {
-    return <NotesScreen bizId={business.id} open={notes.notes} error={notes.error} onBack={() => setPage(null)} />;
-  }
+    if (page === 'notes' && isOwner) {
+      return <NotesScreen bizId={business.id} open={notes.notes} error={notes.error} onBack={() => setPage(null)} />;
+    }
 
-  if (page === 'loans' && isOwner) {
-    return <LoansScreen bizId={business.id} uid={user.uid} wallets={wallets} journals={loans.journals} error={loans.error} onBack={() => setPage(null)} />;
-  }
+    if (page === 'loans' && isOwner) {
+      return <LoansScreen bizId={business.id} uid={user.uid} wallets={wallets} journals={loans.journals} error={loans.error} onBack={() => setPage(null)} />;
+    }
 
-  if (page === 'history') {
-    return (
-      <HistoryScreen
-        uid={user.uid}
-        ownerUid={business.ownerUid}
-        isOwner={isOwner}
-        bizId={business.id}
-        todaySales={todaySales}
-        wallets={wallets}
-        sync={sync}
-        productExists={productExists}
-        onReplace={onReplace}
-        onBack={() => setPage(null)}
-      />
-    );
-  }
+    if (page === 'history') {
+      return (
+        <HistoryScreen
+          uid={user.uid}
+          ownerUid={business.ownerUid}
+          isOwner={isOwner}
+          bizId={business.id}
+          todaySales={todaySales}
+          wallets={wallets}
+          sync={sync}
+          productExists={productExists}
+          onReplace={onReplace}
+          onBack={() => setPage(null)}
+        />
+      );
+    }
+    return null;
+  };
+  const sub = inner();
+  if (sub) return <SubPage>{sub}</SubPage>;
 
   return (
     <Screen title="Lainnya">

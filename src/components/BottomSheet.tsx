@@ -13,6 +13,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { colors, radius, type } from '../theme';
 import { useKeyboardOpen } from '../lib/useKeyboardOpen';
 import { InfoHost } from './InfoTip';
+import type { MenuHandle } from './PopMenu';
 import { RoundButton } from './RoundButton';
 
 /**
@@ -21,6 +22,7 @@ import { RoundButton } from './RoundButton';
  * dua Modal berurutan — di Android itu sering membuat Modal kedua tidak muncul.
  */
 export function SheetModal({ visible, onClose, onBack, children }: { visible: boolean; onClose: () => void; /** Tombol kembali HP: mundur satu langkah, bukan menutup. */ onBack?: () => void; children: ReactNode }) {
+  const menu = useRef<MenuHandle>(null);
   return (
     <Modal
       visible={visible}
@@ -28,10 +30,12 @@ export function SheetModal({ visible, onClose, onBack, children }: { visible: bo
       animationType="fade"
       statusBarTranslucent
       navigationBarTranslucent
-      onRequestClose={onBack ?? onClose}
+      onRequestClose={() => {
+        if (!menu.current?.close()) (onBack ?? onClose)();
+      }}
     >
       <SafeAreaProvider>
-        <InfoHost>
+        <InfoHost menu={menu}>
           <Container onClose={onClose}>{children}</Container>
         </InfoHost>
       </SafeAreaProvider>

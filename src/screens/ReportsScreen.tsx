@@ -7,6 +7,7 @@ import { DayPicker } from '../components/DayPicker';
 import { MonthPicker } from '../components/MonthPicker';
 import { Divider } from '../components/Card';
 import { BottomEdge } from '../components/BottomEdge';
+import { DOTS, EyeButton, useEye } from '../components/EyeButton';
 import { PillButton } from '../components/PillButton';
 import { Screen } from '../components/Screen';
 import { SegmentedControl } from '../components/SegmentedControl';
@@ -109,11 +110,16 @@ export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, shareR
   const opened = wallets?.find((w) => w.id === CASH_WALLET)?.opened === true;
   // Hitung tanpa mengintip (Nuril 22 Des): angka catatan laci hari ini baru tampil sesudah dihitung.
   const hideDrawer = isToday && opened && !!recap && !recap.counted;
-  const assets = recap && owed !== null && !hideDrawer ? totalAssets(recap.wallets, owed) : null;
+  // Total harta tidak menunggu laci dihitung (Nuril 2 Jan), kecuali untuk kasir.
+  const assets = recap && owed !== null && (!hideDrawer || isOwner) ? totalAssets(recap.wallets, owed) : null;
 
   const rows = ready ? journalRows(day, journals, wallets, sales) : [];
   const missing = withoutJournal(sales ?? []);
 
+  // Saldo tertutup: ketukan pertama membuka mata, berikutnya rinciannya.
+  const eye = useEye();
+  const mask = (v: string) => (eye.see ? v : DOTS);
+  const showing = (d: ReportDetail) => () => (eye.see ? setDetail(d) : eye.open());
   const [detail, setDetail] = useState<ReportDetail | null>(null);
   const count = () => (isOwner ? onReconcile() : Alert.alert('Laci belum dihitung', 'Hanya pemilik yang bisa menghitung laci.'));
 
@@ -130,6 +136,7 @@ export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, shareR
 
   const wait = error ? '—' : '…';
   const num = (n: number | undefined) => (n === undefined ? wait : formatNumber(n));
+  const held = (n: number | undefined) => (n === undefined ? wait : mask(formatNumber(n)));
   const bonWait = bonError ? '—' : wait;
   const kindTile = (kind: Exclude<WalletKind, 'cash'>) => {
     const { label, icon, unit } = KIND_TILE[kind];
@@ -138,9 +145,9 @@ export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, shareR
       <Tile
         icon={icon}
         label={label}
-        value={num(list?.reduce((a, w) => a + w.balance, 0))}
+        value={held(list?.reduce((a, w) => a + w.balance, 0))}
         sub={!list ? '' : !list.length ? 'Belum ada' : kind === 'goods' && list.length === 1 ? 'Harga modal' : `${list.length} ${unit}`}
-        onPress={() => recap && setDetail(kind)}
+        onPress={() => recap && showing(kind)()}
       />
     );
   };
@@ -227,14 +234,18 @@ export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, shareR
 
                 <View style={styles.assets}>
                   <Pressable
-                    onPress={() => (hideDrawer ? count() : assets !== null && setDetail('assets'))}
+                    onPress={() => (assets !== null ? showing('assets')() : hideDrawer && count())}
                     accessibilityRole="button"
                     style={({ pressed }) => [styles.assetRow, styles.line, pressed && { backgroundColor: colors.pressed }]}
                   >
-                    <Text style={[font(500, 14), styles.flex]}>{isToday ? 'Total harta' : 'Total harta akhir hari'}</Text>
-                    <Text style={[hideDrawer ? font(600, 13.5, colors.muted) : font(800, 20), styles.big]} numberOfLines={1} adjustsFontSizeToFit>
-                      {hideDrawer ? isOwner ? 'Hitung laci dulu' : 'Laci belum dihitung' : assets === null ? bonWait : formatRupiah(assets)}
+                    <View style={[styles.flex, styles.assetText]}>
+                      <Text style={font(500, 14)}>{isToday ? 'Total harta' : 'Total harta akhir hari'}</Text>
+                      {hideDrawer && assets !== null ? <Text style={type.tiny} numberOfLines={1}>Laci belum dihitung</Text> : null}
+                    </View>
+                    <Text style={[hideDrawer && assets === null ? font(600, 13.5, colors.muted) : font(800, 20), styles.big]} numberOfLines={1} adjustsFontSizeToFit>
+                      {assets !== null ? mask(formatRupiah(assets)) : hideDrawer && !isOwner ? 'Laci belum dihitung' : bonWait}
                     </Text>
+                    <EyeButton eye={eye} />
                     <Ionicons name="chevron-forward" size={16} color={colors.muted} />
                   </Pressable>
                   {isOwner && recap?.drawn ? (
@@ -258,7 +269,7 @@ export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, shareR
                   <Tile
                     icon="cash-outline"
                     label="Laci tunai"
-                    value={hideDrawer ? 'Belum dihitung' : num(recap?.drawerBalance)}
+                    value={hideDrawer ? 'Belum dihitung' : held(recap?.drawerBalance)}
                     soft={hideDrawer}
                     sub={
                       !recap
@@ -271,14 +282,14 @@ export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, shareR
                               ? `${formatTime(recap.countedAt)}, ${recap.drawerDiff < 0 ? 'kurang' : 'lebih'} ${formatNumber(Math.abs(recap.drawerDiff))}`
                               : `Dihitung ${formatTime(recap.countedAt)}, pas`
                     }
-                    onPress={() => (hideDrawer ? count() : recap && setDetail('cash'))}
+                    onPress={() => (hideDrawer ? count() : recap && showing('cash')())}
                   />
                   <Tile
                     icon="people-outline"
                     label={lent ? 'Piutang' : 'Bon'}
-                    value={owed === null ? bonWait : formatNumber(owed)}
-                    sub={owed === null ? '' : lent ? `Bon ${formatNumber(owed - lent)}, pinjaman ${formatNumber(lent)}` : people ? `${people} orang` : 'Tidak ada'}
-                    onPress={() => owed !== null && setDetail('debt')}
+                    value={owed === null ? bonWait : mask(formatNumber(owed))}
+                    sub={owed === null ? '' : lent ? (eye.see ? `Bon ${formatNumber(owed - lent)}, pinjaman ${formatNumber(lent)}` : 'Bon dan pinjaman') : people ? `${people} orang` : 'Tidak ada'}
+                    onPress={() => owed !== null && showing('debt')()}
                   />
                 </View>
                 <View style={styles.pair}>
@@ -359,6 +370,7 @@ const styles = StyleSheet.create({
   big: { letterSpacing: -0.5, flexShrink: 1 },
   stats: { flexDirection: 'row', gap: 8 },
   assets: { borderRadius: 24, backgroundColor: colors.card, overflow: 'hidden' },
+  assetText: { paddingVertical: 8 },
   assetRow: { paddingHorizontal: 16, minHeight: 52 },
   // Mengisi sisa layar; di layar pendek berhenti di 92 dan halamannya bisa digulir.
   pair: { flexGrow: 1, minHeight: 92, maxHeight: 124, flexDirection: 'row', gap: 10 },

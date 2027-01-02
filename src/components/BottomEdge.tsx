@@ -1,6 +1,6 @@
 import { useContext, useEffect, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
-import { TabActive } from '../navigation/tabActive';
+import { TabActive, useInSubPage } from '../navigation/tabActive';
 import { colors } from '../theme';
 import { EdgeBlur } from './EdgeBlur';
 import { useTabBarHeight } from './TabBar';
@@ -25,6 +25,8 @@ type Props = {
 export function BottomEdge({ footer, onWhite, behind = colors.background, children }: Props) {
   const tabBar = useTabBarHeight();
   const [footerHeight, setFooterHeight] = useState(64);
+  // Halaman dalam tanpa menu: blurnya tipis saja, di sekitar garis geser HP (Nuril 2 Jan).
+  const rise = useInSubPage() ? 10 : RISE;
   const space = tabBar + (footer ? footerHeight : 0);
 
   const rgb = onWhite ? '255,255,255' : '241,243,244'; // colors.card / colors.background
@@ -34,10 +36,10 @@ export function BottomEdge({ footer, onWhite, behind = colors.background, childr
 
   return (
     <View style={styles.flex}>
-      <TabBlur edge={space + RISE}>
+      <TabBlur edge={space + rise}>
         <View style={[styles.flex, { backgroundColor: behind }]}>{children(space)}</View>
       </TabBlur>
-      <View style={[styles.edge, { height: space + RISE, experimental_backgroundImage: `linear-gradient(to bottom, ${stops})` }]} pointerEvents="none" />
+      <View style={[styles.edge, { height: space + rise, experimental_backgroundImage: `linear-gradient(to bottom, ${stops})` }]} pointerEvents="none" />
       {footer ? (
         <View style={[styles.footer, { bottom: tabBar }]} pointerEvents="box-none" onLayout={(e) => setFooterHeight(e.nativeEvent.layout.height)}>
           {footer}

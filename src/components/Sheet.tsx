@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, StyleSheet, Text, View } from 'react-native';
 import { InfoHost } from './InfoTip';
+import type { MenuHandle } from './PopMenu';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, type } from '../theme';
 import { useKeyboardOpen } from '../lib/useKeyboardOpen';
@@ -22,6 +23,7 @@ type Props = {
  * jadi punya SafeAreaProvider sendiri + status bar tembus pandang.
  */
 export function Sheet(props: Props) {
+  const menu = useRef<MenuHandle>(null);
   return (
     <Modal
       visible={props.visible}
@@ -29,10 +31,12 @@ export function Sheet(props: Props) {
       presentationStyle="fullScreen"
       statusBarTranslucent
       navigationBarTranslucent
-      onRequestClose={props.onClose}
+      onRequestClose={() => {
+        if (!menu.current?.close()) props.onClose();
+      }}
     >
       <SafeAreaProvider>
-        <InfoHost>
+        <InfoHost menu={menu}>
           <PageBody {...props} />
         </InfoHost>
       </SafeAreaProvider>

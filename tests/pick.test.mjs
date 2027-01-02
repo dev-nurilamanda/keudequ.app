@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bySource, filterOptions, fixFilter, kindChoices, matchFilter, NO_FILTER, pickSections as sections } from '../src/lib/search.ts';
+import { bySource, inSource, moveSource, readSourceOrder, sourceChoices, filterOptions, fixFilter, kindChoices, matchFilter, NO_FILTER, pickSections as sections } from '../src/lib/search.ts';
 
 const ORDER = ['Pulsa', 'Paket Data', 'Token Listrik', 'Voucher', 'Aksesoris'];
 const pickSections = (l, q, f) => sections(l, q, f, ORDER);
@@ -100,4 +100,26 @@ test('di dalam kategori dipisah per provider atau merek; yang belum diisi paling
   assert.equal(new Set(s.map((x) => x.key)).size, 4);
   assert.deepEqual(shape(pickSections(goods, '', cat('Voucher'))).map(([t]) => t), ['Voucher · Telkomsel', 'Voucher · by.U', 'Voucher · Lainnya']);
   assert.deepEqual(filterOptions(goods, cat('Aksesoris')).provider, ['Robot']);
+});
+
+test('kartu sumber modal: satu per sumber, urutan pemilik dulu, tanpa sumber paling akhir', () => {
+  const S = (id, source, sold, category = 'Pulsa', type = 'digital') => ({ id, name: id, category, source, sold, type });
+  const items = [S('a', 'Server A', 1), S('b', ' server a ', 1, 'Paket Data'), S('c', 'Server B', 9), S('d', undefined, 50), S('v', 'Rak', 3, 'Voucher', 'goods')];
+  const shown = sourceChoices(items, [], ORDER);
+  assert.deepEqual(shown.map((s) => [s.label, s.count, s.cats]), [['Server B', 1, ['Pulsa']], ['Rak', 1, ['Voucher']], ['Server A', 2, ['Pulsa', 'Paket Data']], ['Lainnya', 1, ['Pulsa']]]);
+  assert.equal(shown[1].icon, 'cube-outline');
+  // Setiap produk ada di tepat satu kartu.
+  for (const p of items) assert.equal(shown.filter((s) => inSource(p, s.key)).length, 1);
+  const keys = shown.map((s) => s.key);
+  const saved = moveSource(['hilang'], keys, 2, -1);
+  assert.deepEqual(sourceChoices(items, saved, ORDER).map((s) => s.label), ['Server B', 'Server A', 'Rak', 'Lainnya']);
+  assert.equal(saved.at(-1), 'hilang');
+  assert.deepEqual(moveSource([], keys, 0, -1), keys);
+  // Sumber baru menyusul di belakang yang sudah diatur.
+  assert.equal(sourceChoices([...items, S('z', 'Baru', 99)], saved, ORDER).at(-1).label, 'Baru');
+});
+
+test('urutan tersimpan yang rusak diabaikan', () => {
+  assert.deepEqual(readSourceOrder(undefined), []);
+  assert.deepEqual(readSourceOrder(['a', 1, 'a', null, '']), ['a', '']);
 });
