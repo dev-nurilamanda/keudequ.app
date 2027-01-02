@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, type } from '../theme';
+import { PolaHeader } from './PolaHeader';
 import { RoundButton } from './RoundButton';
 
 type Props = {
@@ -34,6 +35,7 @@ export function Screen({ title, aside, onBack, nav, dark, children }: Props) {
   }
   return (
     <View style={[styles.root, dark && { backgroundColor: colors.ink }, { paddingTop: insets.top + 6 }]}>
+      {dark ? <PolaHeader /> : null}
       <View style={styles.header}>
         <Text style={[type.title, styles.title, dark && { color: '#FFFFFF' }]} numberOfLines={1} accessibilityRole="header">{title}</Text>
         {aside ? <View style={styles.aside}>{aside}</View> : null}

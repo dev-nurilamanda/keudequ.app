@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { BottomEdge, RISE } from '../components/BottomEdge';
@@ -6,6 +6,7 @@ import { DayPicker } from '../components/DayPicker';
 import { CalculatorButton } from '../components/CalculatorButton';
 import { InfoLabel } from '../components/InfoTip';
 import { PillButton } from '../components/PillButton';
+import { PolaHeader } from '../components/PolaHeader';
 import { SaleCard, SettlementCard } from '../components/SaleCard';
 import { Screen } from '../components/Screen';
 import { SyncBadge } from '../components/SyncBadge';
@@ -79,6 +80,9 @@ export const SalesScreen = memo(function SalesScreen({ day, today, onChangeDay, 
   const dayLabel = formatDay(day);
   const [scrolled, setScrolled] = useState(false);
   const [heroHeight, setHeroHeight] = useState(0);
+  // Jarak daftar dari tepi atas layar, supaya pola di sudut panel sejajar dengan pola kepala.
+  const listBox = useRef<ComponentRef<typeof View>>(null);
+  const [listTop, setListTop] = useState(0);
   useEffect(() => setScrolled(false), [day]); // daftar hari baru mulai dari atas
 
   // Ikut naik saat daftar digulir, supaya daftarnya dapat tempat (Nuril 24 Des).
@@ -111,11 +115,17 @@ export const SalesScreen = memo(function SalesScreen({ day, today, onChangeDay, 
     </View>
   );
 
-  // Berhenti di bawah judul halaman saat daftar digulir. Latar hitam hanya setinggi sudutnya:
-  // menutup kartu yang lewat, tanpa garis samar di tepi dan di bawah baris ini.
+  // Berhenti di bawah judul halaman saat daftar digulir. Selama ikut bergulir, sudutnya tembus ke pola kepala.
+  // Setelah menempel, latar hitam setinggi sudutnya menutup kartu yang lewat, dengan pola di tempat yang sama.
   const head = (
-    <View style={styles.sheetTop}>
-      <View style={styles.corner} />
+    <View>
+      {scrolled ? (
+        <View style={styles.corner}>
+          <View style={[styles.cornerPola, { top: -listTop, height: listTop + 36 }]}>
+            <PolaHeader />
+          </View>
+        </View>
+      ) : null}
       <View style={[styles.panelHead, scrolled && styles.panelHeadLine]}>
         <View style={styles.panelTitleRow}>
           <Text style={font(700, 16)}>Transaksi</Text>
@@ -145,7 +155,7 @@ export const SalesScreen = memo(function SalesScreen({ day, today, onChangeDay, 
     >
       <BottomEdge
         onWhite
-        behind={colors.ink}
+        behind="transparent"
         footer={
           <View style={styles.bottomBar}>
             {toast ? (
@@ -162,42 +172,44 @@ export const SalesScreen = memo(function SalesScreen({ day, today, onChangeDay, 
         }
       >
         {(space) => (
-          <FlatList
-            key={day}
-            data={data}
-            initialNumToRender={8}
-            windowSize={9}
-            keyExtractor={(s) => s.id}
-            style={styles.flex}
-            contentContainerStyle={styles.list}
-            stickyHeaderIndices={STICKY}
-            onScroll={(e) => {
-              const y = heroHeight > 0 && e.nativeEvent.contentOffset.y > heroHeight;
-              if (y !== scrolled) setScrolled(y);
-            }}
-            scrollEventThrottle={16}
-            ListHeaderComponent={hero}
-            renderItem={({ item }) => ('head' in item ? head : card(item))}
-            ListFooterComponent={
-              <View style={[styles.rest, { paddingBottom: space + RISE }]}>
-                {error ? (
-                  <View style={styles.center}>
-                    <Text style={[font(700, 15, colors.loss), styles.centerText]}>Penjualan gagal dimuat</Text>
-                    <Text style={[type.caption, styles.centerText]}>{error}</Text>
-                  </View>
-                ) : !sales ? (
-                  <ActivityIndicator style={{ marginTop: 24 }} color={colors.ink} />
-                ) : rows.length === 0 ? (
-                  <View style={styles.empty}>
-                    <Text style={[font(500, 15, colors.muted), styles.centerText]}>
-                      {isToday ? 'Belum ada penjualan hari ini' : `Tidak ada penjualan pada ${dayLabel}`}
-                    </Text>
-                  </View>
-                ) : null}
-              </View>
-            }
-            ListFooterComponentStyle={[styles.rest, styles.overlap]}
-          />
+          <View ref={listBox} style={styles.flex} onLayout={() => listBox.current?.measureInWindow((_x, y) => setListTop(y))}>
+            <FlatList
+              key={day}
+              data={data}
+              initialNumToRender={8}
+              windowSize={9}
+              keyExtractor={(s) => s.id}
+              style={styles.flex}
+              contentContainerStyle={styles.list}
+              stickyHeaderIndices={STICKY}
+              onScroll={(e) => {
+                const y = heroHeight > 0 && e.nativeEvent.contentOffset.y > heroHeight;
+                if (y !== scrolled) setScrolled(y);
+              }}
+              scrollEventThrottle={16}
+              ListHeaderComponent={hero}
+              renderItem={({ item }) => ('head' in item ? head : card(item))}
+              ListFooterComponent={
+                <View style={[styles.rest, { paddingBottom: space + RISE }]}>
+                  {error ? (
+                    <View style={styles.center}>
+                      <Text style={[font(700, 15, colors.loss), styles.centerText]}>Penjualan gagal dimuat</Text>
+                      <Text style={[type.caption, styles.centerText]}>{error}</Text>
+                    </View>
+                  ) : !sales ? (
+                    <ActivityIndicator style={{ marginTop: 24 }} color={colors.ink} />
+                  ) : rows.length === 0 ? (
+                    <View style={styles.empty}>
+                      <Text style={[font(500, 15, colors.muted), styles.centerText]}>
+                        {isToday ? 'Belum ada penjualan hari ini' : `Tidak ada penjualan pada ${dayLabel}`}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+              }
+              ListFooterComponentStyle={[styles.rest, styles.overlap]}
+            />
+          </View>
         )}
       </BottomEdge>
     </Screen>
@@ -223,8 +235,8 @@ const styles = StyleSheet.create({
   // Tinggi sama dengan atau tanpa ⓘ, supaya angkanya sejajar.
   statLabel: { minHeight: 20, justifyContent: 'center', alignItems: 'flex-start' },
   heroGrid: { flexDirection: 'row', gap: 12 },
-  sheetTop: { backgroundColor: colors.card },
-  corner: { position: 'absolute', top: 0, left: 0, right: 0, height: 36, backgroundColor: colors.ink },
+  corner: { position: 'absolute', top: 0, left: 0, right: 0, height: 36, backgroundColor: colors.ink, overflow: 'hidden' },
+  cornerPola: { position: 'absolute', left: 0, right: 0 },
   panelHead: { backgroundColor: colors.card, borderTopLeftRadius: 36, borderTopRightRadius: 36, paddingTop: 20, paddingHorizontal: 22, paddingBottom: 12, gap: 8, borderBottomWidth: 1, borderBottomColor: 'transparent' },
   panelHeadLine: { borderBottomColor: 'rgba(16,20,24,0.10)' },
   panelTitleRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
