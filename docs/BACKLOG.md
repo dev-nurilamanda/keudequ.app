@@ -1088,3 +1088,8 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 - Keypad sendiri dengan ×, −, +, =. Perkalian didahulukan, tanpa bagi. Simpan mati selama hitungan belum selesai, minus, atau terlalu besar.
 - Kolom yang baru disentuh: angka mengganti isi lama, tanda hitung melanjutkannya. Tahan ⌫ mengosongkan.
 - Batas: nama dan "Dibayar sekarang" tetap memakai keyboard HP. Kalkulator kembalian masih bersusunan 7-8-9 di atas, keypad ini 1-2-3 di atas sesuai draf.
+
+## Build #122: Transfer & Tarik tunai dua halaman (desain Nuril 2 Jan, dikerjakan)
+- Halaman pertama: Transfer / Tarik tunai, lalu daftar tujuan (QRIS, E-wallet, Bank) atau asal uang pelanggan (tanpa QRIS). Ketuk satu, lanjut ke nominal.
+- Halaman kedua: nama tujuan di atas nominal dengan "Ganti", lalu Dari (Tarik tunai: Dari di atas, Masuk ke di bawah). Selebihnya sama dengan #121.
+- Kembali dari halaman kedua ke halaman pertama; isian tidak hilang. Mengganti Transfer ↔ Tarik tunai mengosongkan tujuannya saja.
