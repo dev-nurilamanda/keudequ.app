@@ -126,6 +126,7 @@ export const SalesScreen = memo(function SalesScreen({ day, today, onChangeDay, 
           </View>
         </View>
       ) : null}
+      <View style={styles.backing} />
       <View style={[styles.panelHead, scrolled && styles.panelHeadLine]}>
         <View style={styles.panelTitleRow}>
           <Text style={font(700, 16)}>Transaksi</Text>
@@ -237,6 +238,8 @@ const styles = StyleSheet.create({
   heroGrid: { flexDirection: 'row', gap: 12 },
   corner: { position: 'absolute', top: 0, left: 0, right: 0, height: 36, backgroundColor: colors.ink, overflow: 'hidden' },
   cornerPola: { position: 'absolute', left: 0, right: 0 },
+  // Alas putih lurus di bawah sudut: tepi kotak bersudut menyisakan garis gelap 1 piksel di kiri dan kanan (build #125).
+  backing: { position: 'absolute', top: 36, bottom: 0, left: 0, right: 0, backgroundColor: colors.card },
   panelHead: { backgroundColor: colors.card, borderTopLeftRadius: 36, borderTopRightRadius: 36, paddingTop: 20, paddingHorizontal: 22, paddingBottom: 12, gap: 8, borderBottomWidth: 1, borderBottomColor: 'transparent' },
   panelHeadLine: { borderBottomColor: 'rgba(16,20,24,0.10)' },
   panelTitleRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
