@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState, type ComponentProps, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Icon, type IconName } from '../components/Icon';
 import { Pressable } from '../components/Pressable';
 import { BottomEdge, RISE } from '../components/BottomEdge';
 import { Card, Divider } from '../components/Card';
@@ -13,7 +14,7 @@ import { groupStatus, type GroupStatus, type ReconState } from '../lib/reconcile
 import { formatDay, formatTime } from '../lib/reports';
 import { useJournalSince } from '../lib/walletStore';
 import { CASH_WALLET, type Wallet } from '../lib/wallets';
-import { colors, font, type } from '../theme';
+import { colors, font, type, heroGlow } from '../theme';
 import { checkedWhen, ReconTag, StockCheckSheet, WalletCheckSheet } from './ReconcileSheets';
 import { CountSheet } from './ReportSheets';
 
@@ -28,7 +29,7 @@ type Props = {
 
 type WalletGroup = 'bank' | 'ewallet' | 'server';
 type Open = 'cash' | 'goods' | WalletGroup;
-const GROUPS: { kind: WalletGroup; label: string; icon: ComponentProps<typeof Ionicons>['name']; unit: string }[] = [
+const GROUPS: { kind: WalletGroup; label: string; icon: IconName; unit: string }[] = [
   { kind: 'bank', label: 'Bank', icon: 'card-outline', unit: 'rekening' },
   { kind: 'ewallet', label: 'E-wallet', icon: 'wallet-outline', unit: 'dompet' },
   { kind: 'server', label: 'Server', icon: 'phone-portrait-outline', unit: 'aplikasi' },
@@ -80,7 +81,7 @@ export function ReconcileScreen({ bizId, uid, wallets, products, recon, onBack }
             </View>
             <Card>
               <Row
-                icon="cash-outline"
+                icon="rupiah"
                 title="Kas Tunai"
                 sub={counted ? `Dihitung ${formatTime(counted.at)}` : 'Belum dihitung hari ini'}
                 tag={!journals ? null : !counted ? <ReconTag tone="todo" text="Belum" /> : counted.diff ? <ReconTag tone="diff" text={`${counted.diff < 0 ? 'Kurang' : 'Lebih'} ${formatNumber(Math.abs(counted.diff))}`} /> : <ReconTag tone="ok" text="Pas" />}
@@ -134,11 +135,11 @@ function StatusTag({ s, stock }: { s: GroupStatus; stock?: boolean }) {
   return <ReconTag tone="diff" text={s.diffs.length > 1 || stock ? `${s.diffs.length} selisih` : `${d < 0 ? 'Kurang' : 'Lebih'} ${formatNumber(Math.abs(d))}`} />;
 }
 
-function Row({ icon, title, sub, tag, onPress }: { icon: ComponentProps<typeof Ionicons>['name']; title: string; sub: string; tag: ReactNode; onPress?: () => void }) {
+function Row({ icon, title, sub, tag, onPress }: { icon: IconName; title: string; sub: string; tag: ReactNode; onPress?: () => void }) {
   return (
     <Pressable onPress={onPress} disabled={!onPress} accessibilityRole="button" style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.pressed }]}>
       <View style={styles.icon}>
-        <Ionicons name={icon} size={19} color={colors.ink} />
+        <Icon name={icon} size={19} color={colors.ink} />
       </View>
       <View style={styles.flex}>
         <Text style={font(600, 15)}>{title}</Text>
@@ -153,7 +154,7 @@ function Row({ icon, title, sub, tag, onPress }: { icon: ComponentProps<typeof I
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { paddingHorizontal: 16, gap: 12 },
-  hero: { backgroundColor: colors.ink, borderRadius: 24, padding: 16, gap: 4 },
+  hero: { ...heroGlow, backgroundColor: colors.ink, borderRadius: 24, padding: 16, gap: 4 },
   bar: { flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: '#39414A', marginTop: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, minHeight: 64 },
   icon: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.field, alignItems: 'center', justifyContent: 'center' },

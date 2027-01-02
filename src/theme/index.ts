@@ -37,6 +37,11 @@ const PRESSED: Record<string, string> = {
 export const pressedBg = (bg: string) => PRESSED[bg] ?? bg;
 export const pressedScale = { transform: [{ scale: 0.97 }] } as const;
 
+/** Kartu hitam utama: hijau tipis dari sudut kanan atas (Nuril 2 Jan). Penjualan memakai PolaHeader, kalkulator tetap polos. */
+export const heroGlow = {
+  experimental_backgroundImage: 'radial-gradient(circle at 100% 0%, rgba(61,220,151,0.24) 0%, rgba(61,220,151,0.08) 38%, rgba(61,220,151,0) 72%)',
+} as const;
+
 export const radius = {
   card: 28,
   sheet: 36,

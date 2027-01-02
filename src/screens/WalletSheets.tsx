@@ -1,6 +1,6 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { Alert, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Icon, type IconName } from '../components/Icon';
 import { Pressable } from '../components/Pressable';
 import { BottomSheet } from '../components/BottomSheet';
 import { Card, Divider } from '../components/Card';
@@ -18,8 +18,8 @@ import { KIND_LABEL, STOCK_WALLET, feeTaker, validateMove, validateWallet, type 
 import { colors, font, type } from '../theme';
 
 const KINDS: WalletKind[] = ['cash', 'bank', 'ewallet', 'server', 'goods'];
-export const KIND_ICON: Record<WalletKind, keyof typeof Ionicons.glyphMap> = {
-  cash: 'cash-outline',
+export const KIND_ICON: Record<WalletKind, IconName> = {
+  cash: 'rupiah',
   bank: 'card-outline',
   ewallet: 'wallet-outline',
   server: 'phone-portrait-outline',
@@ -137,7 +137,7 @@ export function WalletFormSheet({
                   accessibilityLabel={KIND_LABEL[k]}
                   style={[styles.segItem, on && styles.segOn]}
                 >
-                  <Ionicons name={KIND_ICON[k]} size={19} color={on ? '#FFFFFF' : colors.muted} />
+                  <Icon name={KIND_ICON[k]} size={19} color={on ? '#FFFFFF' : colors.muted} />
                   <Text style={font(600, 12.5, on ? '#FFFFFF' : colors.muted)}>{KIND_LABEL[k]}</Text>
                 </Pressable>
               );

@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useEffect, useRef, useState, type ComponentProps, type ComponentRef } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Icon, type IconName } from '../components/Icon';
 import { Pressable } from '../components/Pressable';
 import { DayPicker } from '../components/DayPicker';
 import { MonthPicker } from '../components/MonthPicker';
@@ -26,7 +27,7 @@ import type { SyncStatus } from '../lib/sync';
 import { lentAt } from '../lib/loans';
 import { useJournalSince, useLoanJournals, useSettlements } from '../lib/walletStore';
 import { CASH_WALLET, type Wallet, type WalletKind } from '../lib/wallets';
-import { colors, font, pressedBg, pressedScale, type } from '../theme';
+import { colors, font, pressedBg, pressedScale, type, heroGlow } from '../theme';
 import { MonthReportView } from './MonthReportView';
 import { ReportDetailSheet, type ReportDetail } from './ReportDetailSheet';
 
@@ -266,7 +267,7 @@ export function ReportsScreen({ bizId, uid, isOwner, todaySales, wallets, shareR
 
                 <View style={styles.pair}>
                   <Tile
-                    icon="cash-outline"
+                    icon="rupiah"
                     label="Laci tunai"
                     value={hideDrawer ? 'Belum dihitung' : held(recap?.drawerBalance)}
                     soft={hideDrawer}
@@ -341,7 +342,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-function Tile({ icon, label, value, sub, soft, onPress }: { icon: ComponentProps<typeof Ionicons>['name']; label: string; value: string; sub: string; soft?: boolean; onPress: () => void }) {
+function Tile({ icon, label, value, sub, soft, onPress }: { icon: IconName; label: string; value: string; sub: string; soft?: boolean; onPress: () => void }) {
   return (
     <Pressable
       onPress={onPress}
@@ -350,7 +351,7 @@ function Tile({ icon, label, value, sub, soft, onPress }: { icon: ComponentProps
       style={({ pressed }) => [styles.tile, pressed && [{ backgroundColor: colors.pressed }, pressedScale]]}
     >
       <View style={styles.tileHead}>
-        <Ionicons name={icon} size={15} color={colors.muted} />
+        <Icon name={icon} size={15} color={colors.muted} />
         <Text style={[font(500, 13, colors.muted), styles.flex]} numberOfLines={1}>{label}</Text>
         <Ionicons name="chevron-forward" size={14} color={colors.muted} />
       </View>
@@ -363,7 +364,7 @@ function Tile({ icon, label, value, sub, soft, onPress }: { icon: ComponentProps
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { flexGrow: 1, paddingHorizontal: 16, gap: 10 },
-  hero: { borderRadius: 24, padding: 16, gap: 12 },
+  hero: { ...heroGlow, borderRadius: 24, padding: 16, gap: 12 },
   heroTop: { alignItems: 'flex-start', gap: 2 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   big: { letterSpacing: -0.5, flexShrink: 1 },

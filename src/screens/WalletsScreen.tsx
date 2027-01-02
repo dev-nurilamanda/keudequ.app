@@ -8,6 +8,7 @@ import { DOTS, EyeButton, useEye, type Eye } from '../components/EyeButton';
 import { InfoLabel } from '../components/InfoTip';
 import { Card, Divider } from '../components/Card';
 import { DayList } from '../components/DayList';
+import { Icon } from '../components/Icon';
 import { PillButton } from '../components/PillButton';
 import { RoundButton } from '../components/RoundButton';
 import { Screen } from '../components/Screen';
@@ -30,7 +31,7 @@ import {
   type Wallet,
 } from '../lib/wallets';
 import { SubPage, useTabActive } from '../navigation/tabActive';
-import { colors, font, pressedBg, pressedScale, radius, type } from '../theme';
+import { colors, font, pressedBg, pressedScale, radius, type, heroGlow } from '../theme';
 import { OwnerMoneySheet } from './OwnerMoneySheet';
 import { IncomeSheet, KIND_ICON, MoveSheet, OpeningSheet, WalletFormSheet } from './WalletSheets';
 
@@ -227,7 +228,7 @@ export const WalletsScreen = memo(function WalletsScreen({ bizId, uid, isOwner, 
               <>
                 <View style={styles.hero}>
                   <View style={styles.heroTop}>
-                    <Text style={font(500, 14, '#FFFFFF')}>{active.some((w) => w.kind === 'server') ? 'Uang + deposit' : 'Total uang'}</Text>
+                    <Text style={font(500, 14, '#FFFFFF')}>Total saldo</Text>
                     <EyeButton eye={eye} color="#FFFFFF" />
                   </View>
                   <Text style={[font(800, 28, '#FFFFFF'), styles.tight]} numberOfLines={1} adjustsFontSizeToFit>
@@ -335,7 +336,7 @@ function WalletRow({ wallet: w, see, onPress, dim }: { wallet: Wallet; see: bool
       style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.pressed }, dim && { opacity: 0.55 }]}
     >
       <View style={styles.icon}>
-        <Ionicons name={KIND_ICON[w.kind]} size={19} color={colors.ink} />
+        <Icon name={KIND_ICON[w.kind]} size={19} color={colors.ink} />
       </View>
       <View style={styles.flex}>
         <Text style={font(600, 14.5)} numberOfLines={1}>{w.name}</Text>
@@ -650,7 +651,7 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 16, gap: 8 },
   pad: { paddingHorizontal: 8, paddingVertical: 4 },
   center: { textAlign: 'center', marginTop: 8 },
-  hero: { borderRadius: radius.card, backgroundColor: colors.ink, paddingVertical: 18, paddingHorizontal: 20, gap: 4 },
+  hero: { ...heroGlow, borderRadius: radius.card, backgroundColor: colors.ink, paddingVertical: 18, paddingHorizontal: 20, gap: 4 },
   heroTop: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
   tight: { letterSpacing: -0.5 },
   sectionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingHorizontal: 16, paddingTop: 12 },

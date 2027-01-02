@@ -13,7 +13,7 @@ import type { Bon } from '../lib/bon';
 import { borrowed, percentsFor, sharedDrawn, unpaidIn, type ShareRule } from '../lib/profitShare';
 import { useBorrowed, useMonthJournals, useShareJournals } from '../lib/walletStore';
 import type { Wallet } from '../lib/wallets';
-import { colors, font, type } from '../theme';
+import { colors, font, type, heroGlow } from '../theme';
 import { ProfitShareCard } from './ProfitShare';
 
 const MONTH = new Intl.DateTimeFormat('id-ID', { month: 'long' });
@@ -202,7 +202,7 @@ function Drawn({ drawn, net, other, next }: { drawn: number; net: number; other:
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   tight: { letterSpacing: -0.5 },
-  hero: { borderRadius: 24, padding: 16, gap: 2, backgroundColor: colors.ink, alignItems: 'flex-start' },
+  hero: { ...heroGlow, borderRadius: 24, padding: 16, gap: 2, backgroundColor: colors.ink, alignItems: 'flex-start' },
   stats: { alignSelf: 'stretch', flexDirection: 'row', gap: 8, marginTop: 10 },
   diff: { marginTop: 8 },
   card: { borderRadius: 24, padding: 16, gap: 10 },

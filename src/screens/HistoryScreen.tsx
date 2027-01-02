@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
+import { Icon, type IconName } from '../components/Icon';
 import { Pressable } from '../components/Pressable';
 import { SheetModal, SheetPanel } from '../components/BottomSheet';
 import { Card, Divider } from '../components/Card';
@@ -36,14 +37,14 @@ type Props = {
   onBack: () => void;
 };
 
-const ICON: Record<HistoryIcon, keyof typeof Ionicons.glyphMap> = {
+const ICON: Record<HistoryIcon, IconName> = {
   sale: 'cart-outline',
   debt: 'receipt-outline',
   transfer: 'arrow-up',
   withdraw: 'arrow-down',
   void: 'arrow-undo-outline',
   expense: 'bag-handle-outline',
-  settle: 'cash-outline',
+  settle: 'rupiah',
   count: 'checkmark',
   move: 'swap-horizontal',
   owner: 'person-outline',
@@ -183,7 +184,7 @@ function EventRow({ event: e, onPress }: { event: HistoryEvent; onPress: () => v
       style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.pressed }]}
     >
       <View style={styles.icon}>
-        <Ionicons name={ICON[e.icon]} size={18} color={colors.ink} />
+        <Icon name={ICON[e.icon]} size={18} color={colors.ink} />
       </View>
       <View style={styles.flex}>
         <Text style={font(600, 14.5)} numberOfLines={1}>{e.title}</Text>

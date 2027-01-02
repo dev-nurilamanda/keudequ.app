@@ -18,7 +18,7 @@ import { formatWhen } from '../lib/reports';
 import { dayKey } from '../lib/day';
 import { recordExpense, voidExpense } from '../lib/walletStore';
 import { shiftMonth, type Journal, type Wallet } from '../lib/wallets';
-import { colors, font, pressedBg, pressedScale, radius, type } from '../theme';
+import { colors, font, pressedBg, pressedScale, radius, type, heroGlow } from '../theme';
 
 const warn = (title: string) => (e: Error) => Alert.alert(title, e.message);
 const TIME = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit' });
@@ -427,7 +427,7 @@ function KV({ k, v }: { k: string; v: string }) {
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 16, gap: 10 },
-  hero: { borderRadius: radius.card, backgroundColor: colors.ink, paddingVertical: 18, paddingHorizontal: 20, gap: 6 },
+  hero: { ...heroGlow, borderRadius: radius.card, backgroundColor: colors.ink, paddingVertical: 18, paddingHorizontal: 20, gap: 6 },
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   monthNav: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#22282E', borderRadius: 18, paddingVertical: 6, paddingHorizontal: 10 },
   tight: { letterSpacing: -0.5 },

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import { SheetModal, SheetPanel } from '../components/BottomSheet';
 import { Card, Divider } from '../components/Card';
@@ -65,13 +65,10 @@ export function ProfitShareCard(p: Props) {
       </Frame>
     );
 
+  // Jatahnya, bukan yang sudah diambil: dikurangi di baris bawahnya sampai ketemu sisanya (Nuril 2 Jan).
+  const amount = { ...plan, personal: plan.personal - plan.over };
   const sub: Record<string, string | undefined> = {
     capital: plan.capital < 0 ? 'Yang diambil sudah memakan modal' : undefined,
-    personal: plan.over
-      ? `Lebih ${formatNumber(plan.over)} dari jatah, mengurangi modal`
-      : drawn
-        ? `Sudah diambil ${formatNumber(drawn)}, sisa ${formatNumber(plan.personalDue)}`
-        : undefined,
     reserve: rule.cap && saved && saved.balance + plan.reserve >= rule.cap ? 'Sampai batas, sisanya jadi modal' : undefined,
   };
   return (
@@ -86,9 +83,17 @@ export function ProfitShareCard(p: Props) {
       ) : null}
       <ShareBar value={rule} />
       {SHARE_PARTS.map((s) => (
-        <ShareRow key={s.key} part={s} percent={rule[s.key]} sub={sub[s.key]}>
-          <Text style={font(700, 14.5, plan[s.key] < 0 ? colors.loss : colors.ink)}>{formatNumber(plan[s.key])}</Text>
-        </ShareRow>
+        <Fragment key={s.key}>
+          <ShareRow part={s} percent={rule[s.key]} sub={sub[s.key]}>
+            <Text style={font(700, 14.5, amount[s.key] < 0 ? colors.loss : colors.ink)}>{formatNumber(amount[s.key])}</Text>
+          </ShareRow>
+          {s.key === 'personal' && drawn ? (
+            <View style={styles.taken}>
+              <Line label="Sudah diambil" value={-drawn} />
+              {plan.over ? <Line label="Lebih dari jatah, mengurangi modal" value={-plan.over} color={colors.loss} bold /> : <Line label="Sisa yang bisa diambil" value={plan.personalDue} color={colors.profit} bold />}
+            </View>
+          ) : null}
+        </Fragment>
       ))}
       {early ? <Text style={type.caption}>Termasuk {formatNumber(early)} ambil darurat bulan sebelumnya.</Text> : null}
       {!ended ? (
@@ -178,11 +183,11 @@ function Frame({ status, children }: { status?: string; children: React.ReactNod
   );
 }
 
-function Line({ label, value, bold }: { label: string; value: number; bold?: boolean }) {
+function Line({ label, value, bold, color = colors.ink }: { label: string; value: number; bold?: boolean; color?: string }) {
   return (
     <View style={styles.line}>
-      <Text style={[font(500, 13.5), styles.flex]}>{label}</Text>
-      <Text style={font(bold ? 800 : 500, 13.5)}>{formatNumber(value)}</Text>
+      <Text style={[font(bold && color !== colors.ink ? 700 : 500, 14, color), styles.flex]}>{label}</Text>
+      <Text style={font(bold ? 800 : 500, 14, color)}>{formatNumber(value)}</Text>
     </View>
   );
 }
@@ -202,6 +207,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   card: { borderRadius: 24, padding: 16, gap: 10 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  taken: { paddingLeft: 22, gap: 8, marginTop: -4 },
   head: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 4 },
   pad: { paddingHorizontal: 16, paddingBottom: 14 },
   note: { paddingHorizontal: 16 },

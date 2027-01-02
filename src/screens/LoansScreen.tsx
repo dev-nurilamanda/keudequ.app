@@ -18,7 +18,7 @@ import { cancelLoan, lend, repay } from '../lib/loanStore';
 import { dueState } from '../lib/notes';
 import { formatDay, formatTime, formatWhen } from '../lib/reports';
 import { CASH_WALLET, walletOf, type Journal, type Wallet } from '../lib/wallets';
-import { colors, font, type } from '../theme';
+import { colors, font, type, heroGlow } from '../theme';
 
 const fail = (e: Error) => Alert.alert('Gagal menyimpan', e.message);
 const withYear = (day: string) => `${formatDay(day)} ${day.slice(0, 4)}`;
@@ -328,7 +328,7 @@ const styles = StyleSheet.create({
   side: { marginHorizontal: 16 },
   wait: { paddingVertical: 40 },
   flex: { flex: 1, gap: 1 },
-  hero: { backgroundColor: colors.ink, borderRadius: 24, padding: 16, gap: 3 },
+  hero: { ...heroGlow, backgroundColor: colors.ink, borderRadius: 24, padding: 16, gap: 3 },
   big: { letterSpacing: -0.5 },
   bar: { height: 8, borderRadius: 4, backgroundColor: '#3A424B', overflow: 'hidden', marginVertical: 6 },
   fill: { height: 8, borderRadius: 4, backgroundColor: colors.mint },

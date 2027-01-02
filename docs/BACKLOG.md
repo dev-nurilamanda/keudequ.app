@@ -1113,3 +1113,12 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 - Kalkulator pindah ke samping Pelunasan dan Catat transaksi.
 - Transfer: "Pilih tujuan transfer"; Tarik tunai: "Pilih asal uangnya". Dropdown di Pilihan lain melebar di tempat (`Expand`).
 - Pindah saldo: "Jumlah masuk", ditambah ringkasan keluar dan masuk sebelum disimpan. Biaya menambah yang keluar.
+
+## Build #125: pola dan gradasi kepala, ikon Rp, jatah pribadi jelas (Nuril 2 Jan, dikerjakan)
+- Penjualan: pola kincir di kepala hitam (`PolaHeader`, react-native-svg), diam saat daftar digulir; sudut panel putih sejajar dengan polanya.
+- Kartu hitam lain (Dompet, mutasi, Uang pemilik, Pengeluaran, Laporan, Rekonsiliasi, Piutang): hijau tipis dari kanan atas (`heroGlow`). Kartu kembalian di kalkulator tetap polos.
+- Laci tunai memakai ikon lembar uang Rp (`Icon`, nama `rupiah`) di semua tempat.
+- Dompet: "Uang + deposit" jadi "Total saldo".
+- Pembagian laba: Ambil pribadi = jatah, lalu Sudah diambil dan Sisa yang bisa diambil (atau Lebih dari jatah).
+- Ditunda: kartu Hasil modal (untung bersih dibanding modal usaha), dilihat lagi setelah sekitar tiga bulan catatan. Alokasi modal tidak dibuat: sudah dijalankan Pembagian laba.
+- Usulan, belum disetujui: mengingat halaman dan isian terakhir kalau HP menutup aplikasi.
