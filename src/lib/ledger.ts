@@ -13,7 +13,7 @@ export type Payment =
   /** `rest` = bayar campur: sisanya masuk satu dompet lain. */
   | { kind: 'cash'; rest?: { account: PaymentAccount; amount: number } }
   | { kind: 'account'; account: PaymentAccount }
-  | { kind: 'debt'; debtor: string };
+  | { kind: 'debt'; debtor: string; /** Jatuh tempo "yyyy-mm-dd", opsional. */ due?: string };
 
 export type SaleItem = {
   productId: string;
@@ -41,6 +41,8 @@ export type Sale = {
   /** Bayar campur (Nuril 25 Des): sebagian `total` masuk dompet ini, sisanya tunai. */
   split?: Split;
   debtor?: string;
+  /** Jatuh tempo bon "yyyy-mm-dd" (lihat due.ts). */
+  due?: string;
   note?: string;
   paid: number;
   change: number;

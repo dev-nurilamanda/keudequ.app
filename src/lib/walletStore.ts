@@ -1,5 +1,5 @@
 import { dayLock, type DayLock } from './closing';
-import { backAt, closeDay, dayKey, monthRange } from './day';
+import { backAt, closeDay, dayKey, dayRange, monthRange, shiftDay } from './day';
 import {
   collection,
   deleteDoc,
@@ -16,10 +16,13 @@ import {
   serverTimestamp,
   where,
   writeBatch,
+  type QueryConstraint,
 } from '@react-native-firebase/firestore';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useLive, type Source } from './live';
 import { EXPENSE_KINDS, expenseLines, unexpenseLines, type ExpenseType } from './expenses';
 import { INCOME_TYPES, incomeLines, unincomeLines, type IncomeType } from './income';
+import { LOAN_ACTS } from './loans';
 import type { PaymentAccount } from './ledger';
 import { nextCode, withCodes } from './accountCodes';
 import { unsettleLines } from './bon';
@@ -87,36 +90,28 @@ export async function loadBook(bizId: string, month: string) {
   };
 }
 
+const NO_WALLETS: Wallet[] = [];
+const walletsSource = (bizId: string): Source<Wallet> => ({ key: `${bizId}/wallets`, query: () => collection(getFirestore(), `businesses/${bizId}/wallets`), parse: toWallet });
+
+/** Status kirim semua dompet (sync.ts), dari pembacaan yang sama. */
+export const useWalletsLive = (bizId: string) => useLive(walletsSource(bizId));
+
 /** Semua dompet, urut `order`. `empty` = server memastikan belum ada satu pun (boleh dibuatkan bawaan). */
 export function useWallets(bizId: string) {
-  const [wallets, setWallets] = useState<Wallet[] | null>(null);
-  const [empty, setEmpty] = useState(false);
-  /** Belum punya nomor akun di server; nomornya sudah dihitung di sini, tinggal disimpan (saveCodes). */
-  const [uncoded, setUncoded] = useState<Wallet[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(
-    () =>
-      onSnapshot(
-        collection(getFirestore(), `businesses/${bizId}/wallets`),
-        { includeMetadataChanges: true },
-        (snap) => {
-          setError(null);
-          setEmpty(snap.empty && !snap.metadata.fromCache);
-          const raw = snap.docs
-            .map((d) => toWallet(d.id, d.data(), d.metadata.hasPendingWrites))
-            .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
-          const list = withCodes(raw);
-          setWallets(list);
-          setUncoded(snap.metadata.fromCache ? [] : list.filter((_, i) => raw[i].code === undefined));
-        },
-        (e) => {
-          setWallets(null);
-          setError(e.message);
-        },
-      ),
-    [bizId],
-  );
-  return { wallets, empty, uncoded, error };
+  const { rows, sure, error } = useWalletsLive(bizId);
+  const list = useMemo(() => {
+    if (!rows) return null;
+    const raw = [...rows].sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
+    const wallets = withCodes(raw);
+    return { wallets, uncoded: wallets.filter((_, i) => raw[i].code === undefined) };
+  }, [rows]);
+  return {
+    wallets: list?.wallets ?? null,
+    empty: sure && !!rows && !rows.length,
+    /** Belum punya nomor akun di server; nomornya sudah dihitung di sini, tinggal disimpan (saveCodes). */
+    uncoded: sure && list ? list.uncoded : NO_WALLETS,
+    error,
+  };
 }
 
 /** Simpan nomor akun dompet yang belum punya (hanya pemilik). Sesudah ini nomornya tetap. */
@@ -348,18 +343,8 @@ export function useSaleToggles(bizId: string, saleId: string | null) {
 export const useBorrowed = (bizId: string, month: string, enabled: boolean) => useMonthTag(bizId, 'next', month, enabled);
 
 function useMonthTag(bizId: string, tag: 'share' | 'next', month: string, enabled: boolean) {
-  const [got, setGot] = useState<{ month: string; journals: Journal[] | null; sure: boolean; error: string | null } | null>(null);
-  useEffect(() => {
-    if (!enabled) return;
-    return onSnapshot(
-      query(collection(getFirestore(), `businesses/${bizId}/journal`), where(`meta.${tag}`, '==', month)),
-      { includeMetadataChanges: true },
-      (snap) => setGot({ month, journals: snap.docs.map((d) => toJournal(d.id, d.data(), d.metadata.hasPendingWrites)), sure: !snap.metadata.fromCache, error: null }),
-      (e) => setGot({ month, journals: null, sure: false, error: e.message }),
-    );
-  }, [bizId, tag, month, enabled]);
-  const mine = got && got.month === month ? got : null;
-  return { journals: mine?.journals ?? null, sure: mine?.sure ?? false, error: mine?.error ?? null };
+  const { rows, sure, error } = useLive(enabled ? journals(bizId, `${tag}/${month}`, () => [where(`meta.${tag}`, '==', month)]) : null);
+  return { journals: rows, sure, error };
 }
 
 export function moveBalance(bizId: string, uid: string, from: Wallet, to: Wallet, amount: number, fee: number, note = '', feeBy?: string) {
@@ -423,24 +408,25 @@ export function countDrawer(bizId: string, uid: string, counted: number, diff: n
   return batch.commit();
 }
 
-/** Semua jurnal pelunasan bon (indeks bawaan). `enabled` false = tidak mendengarkan. */
-export function useSettlements(bizId: string, enabled = true) {
-  const [rows, setRows] = useState<Journal[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    if (!enabled) return;
-    return onSnapshot(
-      query(collection(getFirestore(), `businesses/${bizId}/journal`), where('meta.act', 'in', ['settle', 'unsettle'])),
-      { includeMetadataChanges: true },
-      (snap) => {
-        setError(null);
-        setRows(snap.docs.map((d) => toJournal(d.id, d.data(), d.metadata.hasPendingWrites)));
-      },
-      (e) => setError(e.message),
-    );
-  }, [bizId, enabled]);
+/** Jurnal yang memenuhi satu syarat. `name` = namanya di antara data yang dipakai bersama (live.ts). */
+const journals = (bizId: string, name: string, where_: () => QueryConstraint[], meta = true): Source<Journal> => ({
+  key: `${bizId}/journal/${name}`,
+  query: () => query(collection(getFirestore(), `businesses/${bizId}/journal`), ...where_()),
+  parse: toJournal,
+  meta,
+});
+
+function useJournals(src: Source<Journal> | null) {
+  const { rows, error } = useLive(src);
   return { journals: rows, error };
 }
+
+/** Semua jurnal pelunasan bon (indeks bawaan). `enabled` false = tidak mendengarkan. */
+export const useSettlements = (bizId: string, enabled = true) =>
+  useJournals(enabled ? journals(bizId, 'settle', () => [where('meta.act', 'in', ['settle', 'unsettle'])]) : null);
+
+/** Semua jurnal piutang lain (indeks bawaan). */
+export const useLoanJournals = (bizId: string, enabled = true) => useJournals(enabled ? journals(bizId, 'loan', () => [where('meta.act', 'in', LOAN_ACTS)]) : null);
 
 export function toJournal(id: string, d: Record<string, unknown>, pending: boolean): Journal {
   return {
@@ -459,58 +445,25 @@ export function toJournal(id: string, d: Record<string, unknown>, pending: boole
 }
 
 /**
- * Jurnal yang menyentuh satu dompet, `days` hari terakhir. Filter array-contains + rentang/urutan ID
+ * Jurnal yang menyentuh satu dompet, 60 hari terakhir. Filter array-contains + rentang/urutan ID
  * (ID = waktu) dilayani indeks bawaan — tanpa indeks komposit.
  */
-// Mutasi terakhir per dompet: dibuka lagi langsung tampil (tanpa putaran memuat), lalu diperbarui live.
-const journalCache = new Map<string, Journal[]>();
+export const walletJournalSource = (bizId: string, walletId: string) => {
+  const from = dayRange(shiftDay(dayKey(), -60)).from;
+  return journals(bizId, `wallet/${walletId}/${from}`, () => [where('wallets', 'array-contains', walletId), where(documentId(), '>=', journalId(from, '')), orderBy(documentId())]);
+};
 
-export function useWalletJournal(bizId: string, walletId: string | null, days = 60) {
-  const key = `${bizId}/${walletId}`;
-  const [rows, setRows] = useState<Journal[] | null>(() => journalCache.get(key) ?? null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    setRows(journalCache.get(key) ?? null);
-    setError(null);
-    if (!walletId) return;
-    const start = journalId(Date.now() - days * 86400000, '');
-    return onSnapshot(
-      query(
-        collection(getFirestore(), `businesses/${bizId}/journal`),
-        where('wallets', 'array-contains', walletId),
-        where(documentId(), '>=', start),
-        orderBy(documentId()),
-      ),
-      { includeMetadataChanges: true },
-      (snap) => {
-        const list = snap.docs.map((d) => toJournal(d.id, d.data(), d.metadata.hasPendingWrites)).reverse();
-        journalCache.set(key, list);
-        setRows(list);
-      },
-      (e) => setError(e.message),
-    );
-  }, [bizId, walletId, days, key]);
-  return { journals: rows, error };
+/** Terbaru dulu. */
+export function useWalletJournal(bizId: string, walletId: string) {
+  const { rows, error } = useLive(walletJournalSource(bizId, walletId));
+  return { journals: useMemo(() => rows && [...rows].reverse(), [rows]), error };
 }
 
 /**
  * Jurnal uang pemilik (saldo awal, tambah modal, prive) — untuk akun "Uang pemilik" di Dompet.
  * Hanya filter `kind` (indeks bawaan, tanpa indeks komposit); urut di HP. Jumlahnya sedikit.
  */
-export function useOwnerJournal(bizId: string, enabled: boolean) {
-  const [rows, setRows] = useState<Journal[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    if (!enabled) return;
-    return onSnapshot(
-      query(collection(getFirestore(), `businesses/${bizId}/journal`), where('kind', 'in', OWNER_KINDS)),
-      { includeMetadataChanges: true },
-      (snap) => setRows(snap.docs.map((d) => toJournal(d.id, d.data(), d.metadata.hasPendingWrites))),
-      (e) => setError(e.message),
-    );
-  }, [bizId, enabled]);
-  return { journals: rows, error };
-}
+export const useOwnerJournal = (bizId: string, enabled: boolean) => useJournals(enabled ? journals(bizId, 'owner', () => [where('kind', 'in', OWNER_KINDS)]) : null);
 
 /** Rapikan nama dompet ke nama resmi (walletRenames). Hanya `name` yang berubah; jurnal lama tetap. */
 export function renameWallets(bizId: string, renames: { id: string; name: string }[]) {
@@ -547,42 +500,21 @@ export function voidExpense(bizId: string, uid: string, j: Journal) {
 }
 
 /** Jurnal pengeluaran + pindah saldo (biaya admin). */
-export function useExpenseJournal(bizId: string, enabled: boolean) {
-  const [rows, setRows] = useState<Journal[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    if (!enabled) return;
-    return onSnapshot(
-      query(collection(getFirestore(), `businesses/${bizId}/journal`), where('kind', 'in', [...EXPENSE_KINDS])),
-      { includeMetadataChanges: true },
-      (snap) => setRows(snap.docs.map((d) => toJournal(d.id, d.data(), d.metadata.hasPendingWrites))),
-      (e) => setError(e.message),
-    );
-  }, [bizId, enabled]);
-  return { journals: rows, error };
-}
+export const useExpenseJournal = (bizId: string, enabled: boolean) => useJournals(enabled ? journals(bizId, 'expense', () => [where('kind', 'in', [...EXPENSE_KINDS])]) : null);
+
+const between = (bizId: string, from: number, to?: number, meta = true) =>
+  journals(bizId, `${from}-${to ?? ''}${meta ? '' : '/ringan'}`, () => [where(documentId(), '>=', journalId(from, '')), ...(to === undefined ? [] : [where(documentId(), '<', journalId(to, ''))]), orderBy(documentId())], meta);
 
 /**
  * Semua jurnal sejak `fromMs` (ID jurnal = waktu → rentang documentId, indeks bawaan).
- * `toMs` = batas akhir (Riwayat: satu hari saja). `fromMs` null = tidak mendengarkan.
+ * `toMs` = batas akhir (Riwayat: satu hari saja).
  * Untuk rekap Laporan: pengeluaran hari itu + mutasi sesudah tutup buku (saldo akhir hari).
  */
-export function useJournalSince(bizId: string, fromMs: number | null, toMs?: number) {
-  const [got, setGot] = useState<{ fromMs: number; journals: Journal[] | null; error: string | null } | null>(null);
-  useEffect(() => {
-    if (fromMs === null) return;
-    return onSnapshot(
-      query(
-        collection(getFirestore(), `businesses/${bizId}/journal`),
-        where(documentId(), '>=', journalId(fromMs, '')),
-        ...(toMs === undefined ? [] : [where(documentId(), '<', journalId(toMs, ''))]),
-        orderBy(documentId()),
-      ),
-      { includeMetadataChanges: true },
-      (snap) => setGot({ fromMs, journals: snap.docs.map((d) => toJournal(d.id, d.data(), d.metadata.hasPendingWrites)), error: null }),
-      (e) => setGot({ fromMs, journals: null, error: e.message }),
-    );
-  }, [bizId, fromMs, toMs]);
-  const mine = got && got.fromMs === fromMs ? got : null;
-  return { journals: mine?.journals ?? null, error: mine?.error ?? null };
-}
+export const useJournalSince = (bizId: string, fromMs: number, toMs?: number) => useJournals(between(bizId, fromMs, toMs));
+
+/** Semua jurnal satu bulan, tanpa tanda "belum terkirim" per catatan. `month` null = tidak mendengarkan. */
+export const monthJournalSource = (bizId: string, month: string) => {
+  const { from, to } = monthRange(month);
+  return between(bizId, from, to, false);
+};
+export const useMonthJournals = (bizId: string, month: string | null) => useJournals(month ? monthJournalSource(bizId, month) : null);

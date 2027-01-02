@@ -384,10 +384,6 @@ export function MoveSheet({
     onDone(`${formatRupiah(a)} dipindah dari ${fw.name} ke ${tw.name}`);
   };
 
-  // Pratinjau angka saja; konsepnya ada di balik ⓘ.
-  // Selalu ada isinya supaya lembar tidak melompat saat jumlah kosong ↔ terisi (video 42238).
-  const preview = fw && tw ? (a ? `${fw.name} −${formatNumber(a + f)}  →  ${tw.name} +${formatNumber(a)}` : `${fw.name}  →  ${tw.name}`) : ' ';
-
   return (
     <BottomSheet visible={visible} title="Pindah saldo" onClose={onClose} footer={<PillButton title="Pindahkan" onPress={save} />}>
       <Card>
@@ -395,8 +391,8 @@ export function MoveSheet({
         <Divider />
         <WalletSelect label="Ke" wallets={list.filter((w) => w.id !== from)} value={to} onChange={setTo} />
         <Divider />
-        <FormRow label="Jumlah" info="Pindah saldo bukan pendapatan: uangmu hanya pindah tempat. Contoh: setor laci ke BSI, top-up Digipos.">
-          <MoneyInput value={amt} onChangeText={setAmt} accessibilityLabel="Jumlah" />
+        <FormRow label="Jumlah masuk" info="Uang yang sampai di dompet tujuan, sama dengan angka di struk. Biaya admin ditambahkan di luar jumlah ini. Pindah saldo bukan pendapatan: uangmu hanya pindah tempat.">
+          <MoneyInput value={amt} onChangeText={setAmt} accessibilityLabel="Jumlah masuk" />
         </FormRow>
         <Divider />
         <FormRow label="Biaya admin">
@@ -426,6 +422,12 @@ export function MoveSheet({
           </View>
         </View>
       </Card>
+      {/* Dicocokkan sebelum disimpan: biaya menambah yang keluar, bukan memotong yang masuk (Nuril 2 Jan).
+          Selalu tampil supaya lembar tidak melompat saat mengetik (video 42238). */}
+      <Card style={styles.totals}>
+        <MoveTotal label={fw ? `Keluar dari ${fw.name}` : 'Keluar'} amount={a ? -(a + f) : 0} />
+        <MoveTotal label={tw ? `Masuk ke ${tw.name}` : 'Masuk'} amount={a} />
+      </Card>
       <TextInput
         value={note}
         onChangeText={setNote}
@@ -435,12 +437,22 @@ export function MoveSheet({
         accessibilityLabel="Catatan pindah saldo"
         style={[font(500, 15), styles.noteInput]}
       />
-      <Text style={[type.caption, styles.note]}>{preview}</Text>
     </BottomSheet>
   );
 }
 
+function MoveTotal({ label, amount }: { label: string; amount: number }) {
+  return (
+    <View style={styles.total}>
+      <Text style={[font(500, 14, colors.muted), styles.flex]} numberOfLines={1}>{label}</Text>
+      <Text style={font(700, 16, !amount ? colors.muted : amount < 0 ? colors.loss : colors.profit)}>{amount ? `${amount < 0 ? '−' : '+'}${formatNumber(Math.abs(amount))}` : '0'}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  totals: { paddingHorizontal: 16, paddingVertical: 12, gap: 8 },
+  total: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   caption: { paddingHorizontal: 16 },
   warn: { paddingHorizontal: 16, paddingBottom: 14 },
   noteInput: { height: 52, borderRadius: 26, backgroundColor: colors.card, paddingHorizontal: 20, paddingVertical: 0 },

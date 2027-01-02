@@ -5,6 +5,7 @@ import { CASH_WALLET, type Wallet } from '../lib/wallets';
 import { colors, font } from '../theme';
 import { Card, Divider } from './Card';
 import { FormRow, MoneyInput } from './FormRow';
+import { Expand } from './Expand';
 import { Select } from './Select';
 
 type Props = {
@@ -15,10 +16,12 @@ type Props = {
   walletId: string;
   onWallet: (id: string) => void;
   wallets: Wallet[];
+  /** Di dalam lembar: pilihan dompetnya melebar di tempat, tanpa pop-up kedua. */
+  inline?: boolean;
 };
 
 /** "Dibayar sekarang" pada utang (Nuril 25 Des): bayar sebagian langsung dicatat, tanpa membuka Pelunasan lagi. */
-export function DownPayment({ owed, value, onChange, walletId, onWallet, wallets }: Props) {
+export function DownPayment({ owed, value, onChange, walletId, onWallet, wallets, inline }: Props) {
   const amount = Number(value || 0);
   const err = owed > 0 ? downError(owed, amount, walletId) : null;
   // Saldo laci tidak ditampilkan: hitungan fisiknya harus buta (sama seperti Pelunasan).
@@ -33,7 +36,7 @@ export function DownPayment({ owed, value, onChange, walletId, onWallet, wallets
       {amount > 0 ? (
         <>
           <Divider />
-          <Select label="Masuk ke" options={options} value={walletId} onChange={onWallet} />
+          {inline ? <Expand bare label="Masuk ke" options={options} value={walletId} onChange={onWallet} /> : <Select label="Masuk ke" options={options} value={walletId} onChange={onWallet} />}
           <Divider />
           {err ? (
             <Text style={[font(600, 13, colors.loss), styles.err]}>{err}</Text>

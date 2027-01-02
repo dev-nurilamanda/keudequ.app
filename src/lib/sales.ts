@@ -13,6 +13,8 @@ import {
   writeBatch,
 } from '@react-native-firebase/firestore';
 import { useEffect, useState } from 'react';
+import { readDue } from './due';
+import { useLive, type Source } from './live';
 import { cartProfit, cartTotal, type Cart } from './cart';
 import { methodKey, methodTotals, saleTitle, type Payment, type PaymentMethod, type Sale, type SaleItem, type SaleTrx, type Split } from './ledger';
 import { isApart, isOwed, trxLines, trxMoney, trxTitle, type Platform, type TrxInput } from './transfer';
@@ -99,7 +101,10 @@ export function recordSale(input: RecordSaleInput) {
     pay.accountId = payment.account.id;
     pay.accountName = payment.account.name;
   }
-  if (payment.kind === 'debt') pay.debtor = payment.debtor.trim();
+  if (payment.kind === 'debt') {
+    pay.debtor = payment.debtor.trim();
+    if (payment.due) pay.due = payment.due;
+  }
 
   // Bayar campur: sisanya masuk satu dompet. Di luar 1..total-1 = isian salah, jangan sampai tersimpan.
   const rest = payment.kind === 'cash' ? payment.rest : undefined;
@@ -180,6 +185,7 @@ export type RecordTransferInput = TrxInput & {
   note: string;
   /** Hanya untuk transfer yang diutang. */
   down?: Down;
+  due?: string;
   wallets: Wallet[];
 } & Placed;
 
@@ -190,7 +196,7 @@ export type RecordTransferInput = TrxInput & {
  * Satu batch: penjualan + jurnal + saldo dompet + ringkasan harian. Aman offline.
  */
 export function recordTransfer(input: RecordTransferInput) {
-  const { businessId, cashierUid, platform, pair, note, down, wallets, day: onDay, replaces, ...t } = input;
+  const { businessId, cashierUid, platform, pair, note, down, due, wallets, day: onDay, replaces, ...t } = input;
   const wallet = wallets.find((w) => w.id === t.walletId);
   if (!wallet) throw new Error('Dompet tidak ditemukan.');
   if (!wallets.some((w) => w.id === CASH_WALLET)) throw new Error('Laci tunai belum ada.');
@@ -222,7 +228,7 @@ export function recordTransfer(input: RecordTransferInput) {
   const adminIn = adminWallet ?? (t.kind === 'transfer' ? { id: CASH_WALLET, name: '' } : wallet);
   const pay: Record<string, unknown> =
     isOwed(t)
-      ? { paymentMethod: 'debt', debtor: (t.debtor ?? '').trim() }
+      ? { paymentMethod: 'debt', debtor: (t.debtor ?? '').trim(), ...(due ? { due } : {}) }
       : adminIn.id === CASH_WALLET ? { paymentMethod: 'cash' } : { paymentMethod: 'account', accountId: adminIn.id, accountName: adminIn.name };
   const sale: Record<string, unknown> = {
     items: [{ productId: `trx_${t.kind}`, name: title, type: 'service', price: t.admin + money.cashback, cost: t.fee, qty: 1 }],
@@ -359,6 +365,7 @@ export function toSale(id: string, d: Record<string, unknown>, pending: boolean)
     accountName: official(d.accountName as string | undefined),
     split: d.split && typeof d.split === 'object' ? { ...(d.split as Split), name: official((d.split as Split).name) ?? '' } : undefined,
     debtor: d.debtor as string | undefined,
+    due: readDue(d.due),
     note: d.note as string | undefined,
     paid: Number(d.paid ?? d.total ?? 0),
     change: Number(d.change ?? 0),
@@ -380,57 +387,47 @@ export function toSale(id: string, d: Record<string, unknown>, pending: boolean)
  * `day` null = tidak mendengarkan apa pun. Gagal membaca → `error` diisi, BUKAN daftar kosong
  * (daftar kosong terlihat seperti "tidak ada penjualan" — salah tanpa peringatan).
  */
-export function useDaySales(bizId: string, day: string | null, max = 500) {
-  return useSalesIn(bizId, day, max);
+export function useDaySales(bizId: string, day: string | null) {
+  const { rows, error } = useDaySalesLive(bizId, day);
+  return { sales: rows, error };
 }
+
+/** Dengan status kirimnya (sync.ts), dari pembacaan yang sama. */
+export const useDaySalesLive = (bizId: string, day: string | null) => useLive(day ? salesIn(bizId, day) : null);
 
 /** Penjualan satu bulan ("yyyy-mm"). Tanpa batas jumlah: total yang terpotong diam-diam lebih buruk daripada lambat. */
 export function useMonthSales(bizId: string, month: string) {
-  return useSalesIn(bizId, month);
+  const { rows, error } = useLive(salesIn(bizId, month));
+  return { sales: rows, error };
 }
 
-/** `span` = hari "yyyy-mm-dd" atau bulan "yyyy-mm". */
-function useSalesIn(bizId: string, span: string | null, max?: number) {
-  // Ditandai rentangnya: saat pindah hari, isi hari sebelumnya tidak sempat tampil di bawah tanggal yang baru.
-  const [got, setGot] = useState<{ span: string; sales: Sale[] | null; error: string | null } | null>(null);
-  useEffect(() => {
-    if (!span) return;
-    const { from, to } = span.length === 7 ? monthRange(span) : dayRange(span);
-    return onSnapshot(
+/** `span` = hari "yyyy-mm-dd" atau bulan "yyyy-mm" (tanpa tanda "belum terkirim" per transaksi). */
+export function salesIn(bizId: string, span: string): Source<Sale> {
+  const month = span.length === 7;
+  const { from, to } = month ? monthRange(span) : dayRange(span);
+  return {
+    key: `${bizId}/sales/${span}`,
+    meta: !month,
+    query: () =>
       query(
         collection(getFirestore(), `businesses/${bizId}/sales`),
         where('clientCreatedAt', '>=', from),
         where('clientCreatedAt', '<', to),
         orderBy('clientCreatedAt', 'desc'),
-        ...(max === undefined ? [] : [limit(max)]),
+        ...(month ? [] : [limit(500)]),
       ),
-      { includeMetadataChanges: true },
-      (snap) => setGot({ span, sales: snap.docs.map((d) => toSale(d.id, d.data(), d.metadata.hasPendingWrites)), error: null }),
-      (e) => setGot({ span, sales: null, error: e.message }),
-    );
-  }, [bizId, span, max]);
-  const mine = got && got.span === span ? got : null;
-  return { sales: mine?.sales ?? null, error: mine?.error ?? null };
+    parse: toSale,
+  };
 }
 
 /** Semua penjualan bon (utang), kapan pun dibuat: untuk daftar piutang. Hanya filter cara bayar (indeks bawaan). */
 export function useDebtSales(bizId: string) {
-  const [sales, setSales] = useState<Sale[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(
-    () =>
-      onSnapshot(
-        query(collection(getFirestore(), `businesses/${bizId}/sales`), where('paymentMethod', '==', 'debt')),
-        { includeMetadataChanges: true },
-        (snap) => {
-          setError(null);
-          setSales(snap.docs.map((d) => toSale(d.id, d.data(), d.metadata.hasPendingWrites)));
-        },
-        (e) => setError(e.message),
-      ),
-    [bizId],
-  );
-  return { sales, error };
+  const { rows, error } = useLive<Sale>({
+    key: `${bizId}/sales/debt`,
+    query: () => query(collection(getFirestore(), `businesses/${bizId}/sales`), where('paymentMethod', '==', 'debt')),
+    parse: toSale,
+  });
+  return { sales: rows, error };
 }
 
 /** Satu penjualan, langsung dari dokumennya: pembatalan bisa menyangkut penjualan hari lain. `id` null = tidak mendengarkan. */

@@ -15,7 +15,7 @@ import { SettingsRow } from '../components/SettingsRow';
 import { SyncBadge } from '../components/SyncBadge';
 import type { Business } from '../lib/business';
 import { signOut } from '../lib/firebase';
-import { useLoanJournals } from '../lib/loanStore';
+import { useLoanJournals } from '../lib/walletStore';
 import type { Note } from '../lib/notes';
 import { accountTitle } from '../lib/profile';
 import { RESET_OPTIONS, resetPlan, resetSummary, type ResetMode } from '../lib/reset';

@@ -4,7 +4,6 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { Card, Divider } from '../components/Card';
 import { ProfitChart } from '../components/ProfitChart';
-import { monthRange } from '../lib/day';
 import { formatNumber, formatRupiah } from '../lib/format';
 import { countText } from '../lib/ledger';
 import { drawnState, monthReport, shares, type Part } from '../lib/monthReport';
@@ -12,7 +11,7 @@ import { formatDay } from '../lib/reports';
 import { useMonthSales } from '../lib/sales';
 import type { Bon } from '../lib/bon';
 import { borrowed, percentsFor, sharedDrawn, unpaidIn, type ShareRule } from '../lib/profitShare';
-import { useBorrowed, useJournalSince, useShareJournals } from '../lib/walletStore';
+import { useBorrowed, useMonthJournals, useShareJournals } from '../lib/walletStore';
 import type { Wallet } from '../lib/wallets';
 import { colors, font, type } from '../theme';
 import { ProfitShareCard } from './ProfitShare';
@@ -36,9 +35,8 @@ type Props = {
 
 /** Laporan > Bulan (Nuril 26 Des, docs/design/laporan-bulan/draf.png). Dipasang hanya saat dipilih, jadi data sebulan tidak dimuat percuma. */
 export function MonthReportView({ bizId, uid, month, isOwner, ended, bons, wallets, rule, onOpenDay }: Props) {
-  const { from, to } = monthRange(month);
   const { sales, error: salesError } = useMonthSales(bizId, month);
-  const { journals, error: journalError } = useJournalSince(bizId, from, to);
+  const { journals, error: journalError } = useMonthJournals(bizId, month);
   const shared = useShareJournals(bizId, month, isOwner);
   const carried = useBorrowed(bizId, month, isOwner);
   const r = useMemo(() => (sales && journals ? monthReport(month, sales, journals) : null), [month, sales, journals]);

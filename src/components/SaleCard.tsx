@@ -109,11 +109,11 @@ function Col({ label, value, color, strike }: { label: string; value: number; co
       <Text style={font(500, 12, colors.muted)} numberOfLines={1}>
         {label}
       </Text>
-      {/* Angka besar (1.250.000) di font HP terbesar: mengecil, tidak terpotong / turun baris. */}
+      {/* Angka jutaan di font HP terbesar: mengecil, tidak terpotong. Yang pendek selalu muat; mengukurnya memberatkan gulir. */}
       <Text
         style={[font(600, 15, color), strike && styles.strike]}
         numberOfLines={1}
-        adjustsFontSizeToFit
+        adjustsFontSizeToFit={formatNumber(value).length > 7}
         minimumFontScale={0.5}
       >
         {formatNumber(value)}

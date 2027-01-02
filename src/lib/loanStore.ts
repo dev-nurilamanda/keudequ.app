@@ -1,9 +1,8 @@
-import { collection, doc, getFirestore, onSnapshot, query, where, writeBatch } from '@react-native-firebase/firestore';
-import { useEffect, useState } from 'react';
-import { LOAN_ACTS, lendLines, repayLines, type Loan } from './loans';
+import { collection, doc, getFirestore, writeBatch } from '@react-native-firebase/firestore';
+import { lendLines, repayLines, type Loan } from './loans';
 import { MAX_NOTE } from './notes';
-import { addJournal, toJournal } from './walletStore';
-import type { Journal, Wallet } from './wallets';
+import { addJournal } from './walletStore';
+import type { Wallet } from './wallets';
 
 type W = Pick<Wallet, 'id' | 'name'>;
 type Batch = ReturnType<typeof writeBatch>;
@@ -11,25 +10,6 @@ type Batch = ReturnType<typeof writeBatch>;
 /** Pengingat janji kembali, dibuat bersama piutangnya. ID-nya dari ID piutang supaya bisa diselesaikan bersama. */
 const noteRef = (bizId: string, loanId: string) => doc(getFirestore(), `businesses/${bizId}/reminders/piutang-${loanId}`);
 const closeNote = (batch: Batch, bizId: string, loanId: string) => batch.update(noteRef(bizId, loanId), { doneAt: Date.now() });
-
-/** Semua jurnal piutang lain (indeks bawaan). `enabled` false = tidak mendengarkan. */
-export function useLoanJournals(bizId: string, enabled = true) {
-  const [journals, setJournals] = useState<Journal[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    if (!enabled) return;
-    return onSnapshot(
-      query(collection(getFirestore(), `businesses/${bizId}/journal`), where('meta.act', 'in', LOAN_ACTS)),
-      { includeMetadataChanges: true },
-      (snap) => {
-        setError(null);
-        setJournals(snap.docs.map((d) => toJournal(d.id, d.data(), d.metadata.hasPendingWrites)));
-      },
-      (e) => setError(e.message),
-    );
-  }, [bizId, enabled]);
-  return { journals, error };
-}
 
 /** Catat piutang + pengingat janjinya, satu batch (hanya pemilik, dijaga rules). */
 export function lend(bizId: string, uid: string, wallet: W, l: { who: string; amount: number; due: string; why: string }) {

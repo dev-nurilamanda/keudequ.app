@@ -12,6 +12,8 @@ type Props = {
   value: Platform | null;
   /** Pilihan tambahan paling atas (QRIS, hanya untuk tujuan transfer). */
   extra?: Platform[];
+  /** Kalimat di atas kolom cari: yang dipilih ini tujuan atau asal uang. */
+  hint: string;
   onPick: (p: Platform) => void;
 };
 
@@ -19,7 +21,7 @@ type Props = {
  * Halaman pertama Transfer & Tarik tunai (Nuril 2 Jan): cari, lalu QRIS, E-wallet, dan Bank dengan nama lengkap
  * (tanpa logo, keputusan Nuril). Ketuk satu = lanjut ke halaman nominal.
  */
-export function PlatformList({ value, extra = NONE, onPick }: Props) {
+export function PlatformList({ value, extra = NONE, hint, onPick }: Props) {
   const [q, setQ] = useState('');
 
   const found = useMemo(() => searchPlatforms(q), [q]);
@@ -52,6 +54,7 @@ export function PlatformList({ value, extra = NONE, onPick }: Props) {
 
   return (
     <View style={styles.root}>
+      <Text style={[font(600, 14, colors.muted), styles.hint]}>{hint}</Text>
       <View style={styles.search}>
         <Ionicons name="search" size={19} color={colors.muted} />
         <TextInput
@@ -87,6 +90,7 @@ export function PlatformList({ value, extra = NONE, onPick }: Props) {
 const styles = StyleSheet.create({
   root: { flex: 1, paddingHorizontal: 16, gap: 8 },
   flex: { flex: 1 },
+  hint: { paddingHorizontal: 16, paddingTop: 4 },
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 50, borderRadius: 25, backgroundColor: colors.card, paddingHorizontal: 18 },
   searchInput: { paddingVertical: 0, height: 50 },
   listBody: { gap: 4, paddingBottom: 8 },

@@ -59,7 +59,7 @@ export function HistoryScreen({ bizId, uid, ownerUid, isOwner, todaySales, walle
   const isToday = day === today;
   const [group, setGroup] = useState<string | null>(null);
   const { from, to } = dayRange(day);
-  const { journals, error: journalError } = useJournalSince(bizId, from, to);
+  const { journals, error: journalError } = useJournalSince(bizId, from, isToday ? undefined : to); // hari ini: pembacaan yang sama dengan Laporan
   const other = useDaySales(bizId, isToday ? null : day);
   const sales = isToday ? todaySales : other.sales;
   const error = journalError ?? (isToday ? null : other.error);

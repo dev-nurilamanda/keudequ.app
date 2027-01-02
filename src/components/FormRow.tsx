@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRef, useState, type ReactNode } from 'react';
-import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { StyleSheet, Text, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
 import { applyMoneyEdit, moneyField } from '../lib/money';
 import { InfoLabel } from './InfoTip';
 import { colors, font } from '../theme';
@@ -34,6 +34,7 @@ export function MoneyInput({
   ...rest
 }: { error?: boolean; value: string; onChangeText: (t: string) => void } & Omit<TextInputProps, 'value' | 'onChangeText'>) {
   const { input, display } = moneyField(value);
+  const narrow = useWindowDimensions().width < 380;
   const [focused, setFocused] = useState(false);
   // Baru disentuh = seluruh angka terpilih (ketikan pertama mengganti angka lama), seperti selectTextOnFocus.
   const [selected, setSelected] = useState(false);
@@ -41,7 +42,7 @@ export function MoneyInput({
   const range = useRef(false);
   return (
     // Lebar tetap (muat Rp9.999.999.999): kotak & "Rp" tidak bergeser setiap angka bertambah.
-    <View style={[styles.money, error && fieldError]}>
+    <View style={[styles.money, narrow && styles.narrow, error && fieldError]}>
       <Text style={font(600, 13, colors.muted)}>Rp</Text>
       <View style={styles.field}>
         <View style={styles.shown} pointerEvents="none">
@@ -122,6 +123,8 @@ const styles = StyleSheet.create({
     paddingRight: 14,
     gap: 4,
   },
+  // HP kecil: labelnya (mis. "Jumlah masuk" + ⓘ) tidak tertindih kotak.
+  narrow: { width: 158 },
   error: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 5, paddingHorizontal: 18, paddingBottom: 10 },
   field: { flex: 1, justifyContent: 'center' },
   shown: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },

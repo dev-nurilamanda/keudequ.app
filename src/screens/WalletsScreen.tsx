@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, BackHandler, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,13 +7,13 @@ import { BottomEdge, RISE } from '../components/BottomEdge';
 import { DOTS, EyeButton, useEye, type Eye } from '../components/EyeButton';
 import { InfoLabel } from '../components/InfoTip';
 import { Card, Divider } from '../components/Card';
+import { DayList } from '../components/DayList';
 import { PillButton } from '../components/PillButton';
 import { RoundButton } from '../components/RoundButton';
 import { Screen } from '../components/Screen';
 import { SyncBadge } from '../components/SyncBadge';
 import { formatNumber, formatRupiah } from '../lib/format';
-import { formatDay } from '../lib/reports';
-import { calendarKey, dayKey } from '../lib/day';
+import { dayKey } from '../lib/day';
 import type { ShareRule } from '../lib/profitShare';
 import type { SyncStatus } from '../lib/sync';
 import { useOwnerJournal, useWalletJournal, voidIncome } from '../lib/walletStore';
@@ -394,7 +394,7 @@ function WalletDetail({
 }) {
   const insets = useSafeAreaInsets();
   const { journals, error } = useWalletJournal(bizId, w.id);
-  const rows = journals ? walletRows(journals, w.id, w.balance) : null;
+  const rows = useMemo(() => (journals ? walletRows(journals, w.id, w.balance) : null), [journals, w.id, w.balance]);
   // Saldo awal harus ada dulu: tanpa itu seluruh saldonya terhitung sebagai bunga.
   const canIncome = isOwner && w.active && (w.kind === 'bank' || w.kind === 'ewallet') && !!rows && !canSetOpening(w, rows.length);
   const undone = new Set(journals?.filter((j) => j.meta?.act === 'unincome').map((j) => j.ref));
@@ -404,13 +404,6 @@ function WalletDetail({
       { text: 'Batalkan', style: 'destructive', onPress: () => onUndo(j) },
     ]);
   const today = dayKey();
-  const groups: { day: string; rows: NonNullable<typeof rows> }[] = [];
-  for (const r of rows ?? []) {
-    const g = groups[groups.length - 1];
-    const date = calendarKey(new Date(r.j.at));
-    if (g && g.day === date) g.rows.push(r);
-    else groups.push({ day: date, rows: [r] });
-  }
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
@@ -431,97 +424,91 @@ function WalletDetail({
         }
       >
         {(space) => (
-          <ScrollView contentContainerStyle={[styles.content, { paddingBottom: space + RISE }]}>
-            <View style={styles.hero}>
-              <View style={styles.heroTop}>
-                <Text style={font(500, 14, '#FFFFFF')}>Saldo saat ini</Text>
-                <EyeButton eye={eye} color="#FFFFFF" />
-              </View>
-              <Text style={[font(800, 28, '#FFFFFF'), styles.tight]} numberOfLines={1} adjustsFontSizeToFit>
-                {eye.see ? formatRupiah(w.balance) : DOTS}
-              </Text>
-              <Text style={font(500, 12.5, colors.heroMuted)}>
-                {KIND_HINT[w.kind]} · {w.code}
-                {w.lowAt ? ` · batas tipis ${formatNumber(w.lowAt)}` : ''}
-              </Text>
-            </View>
-
-            {canIncome ? (
-              <Card>
-                <Pressable onPress={onIncome} accessibilityRole="button" style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.pressed }]}>
-                  <View style={styles.icon}>
-                    <Ionicons name="trending-up-outline" size={19} color={colors.ink} />
+          <DayList
+            rows={error ? null : rows}
+            today={today}
+            space={space}
+            top={
+              <>
+                <View style={styles.hero}>
+                  <View style={styles.heroTop}>
+                    <Text style={font(500, 14, '#FFFFFF')}>Saldo saat ini</Text>
+                    <EyeButton eye={eye} color="#FFFFFF" />
                   </View>
-                  <Text style={[font(600, 14.5), styles.flex]}>Catat bunga / cashback</Text>
-                  <Ionicons name="chevron-forward" size={17} color={colors.muted} />
-                </Pressable>
-              </Card>
-            ) : null}
-
-            {isOwner && canSetOpening(w, rows ? rows.length : null) ? (
-              <Card style={styles.openCard}>
-                <InfoLabel
-                  label="Saldo awal belum diisi"
-                  info={`Hitung uang di ${w.name} sekarang lalu isi sekali. Tanpa ini, saldo hanya berisi mutasi sejak Dompet dipakai.`}
-                />
-                <PillButton title="Isi saldo awal" variant="dark" onPress={onOpening} />
-              </Card>
-            ) : null}
-
-            {toast ? <Text style={[font(600, 13, colors.profit), styles.center]}>{toast}</Text> : null}
-
-            {error ? (
-              <Text style={[font(600, 14, colors.loss), styles.pad]}>Mutasi gagal dimuat: {error}</Text>
-            ) : !rows ? (
-              <ActivityIndicator style={styles.loading} color={colors.ink} />
-            ) : rows.length === 0 ? (
-              <Text style={[type.caption, styles.center]}>Belum ada mutasi dalam 60 hari terakhir.</Text>
-            ) : (
-              groups.map((g) => (
-                <View key={g.day} style={styles.group}>
-                  <Text style={[type.section, styles.sectionTitle]}>
-                    {g.day === today ? `Hari ini, ${formatDay(g.day)}` : formatDay(g.day)}
+                  <Text style={[font(800, 28, '#FFFFFF'), styles.tight]} numberOfLines={1} adjustsFontSizeToFit>
+                    {eye.see ? formatRupiah(w.balance) : DOTS}
                   </Text>
-                  <Card>
-                    {g.rows.map((r, i) => {
-                      const { title, sub } = describe(r.j, w.id, r.amount);
-                      const inn = r.amount > 0;
-                      const c = inn ? colors.profit : colors.loss;
-                      const income = isOwner && r.j.meta?.act === 'income';
-                      const off = undone.has(r.j.id);
-                      return (
-                        <View key={r.j.id}>
-                          {i ? <Divider /> : null}
-                          <Pressable
-                            disabled={!income || off}
-                            onPress={() => askUndo(r.j, r.amount)}
-                            style={({ pressed }) => [styles.mut, pressed && { backgroundColor: colors.pressed }]}
-                          >
-                            <View style={[styles.mutIcon, { backgroundColor: inn ? '#E3F6EC' : '#FDECEA' }]}>
-                              <Ionicons name={inn ? 'arrow-down' : 'arrow-up'} size={16} color={c} />
-                            </View>
-                            <View style={styles.flex}>
-                              <Text style={font(600, 14)} numberOfLines={1}>{title}</Text>
-                              <Text style={font(500, 12, colors.muted)} numberOfLines={2}>
-                                {TIME.format(new Date(r.j.at))}
-                                {sub ? ` · ${sub}` : ''}
-                                {income ? (off ? ' · sudah dibatalkan' : ' · ketuk untuk batalkan') : ''}
-                                {r.j.pending ? ' · belum terkirim' : ''}
-                              </Text>
-                            </View>
-                            <View style={styles.right}>
-                              <Text style={font(700, 14.5, c)}>{(inn ? '+' : '−') + formatNumber(Math.abs(r.amount))}</Text>
-                              <Text style={font(500, 12, colors.muted)}>saldo {eye.see ? formatNumber(r.after) : DOTS}</Text>
-                            </View>
-                          </Pressable>
-                        </View>
-                      );
-                    })}
-                  </Card>
+                  <Text style={font(500, 12.5, colors.heroMuted)}>
+                    {KIND_HINT[w.kind]} · {w.code}
+                    {w.lowAt ? ` · batas tipis ${formatNumber(w.lowAt)}` : ''}
+                  </Text>
                 </View>
-              ))
-            )}
-          </ScrollView>
+
+                {canIncome ? (
+                  <Card>
+                    <Pressable onPress={onIncome} accessibilityRole="button" style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.pressed }]}>
+                      <View style={styles.icon}>
+                        <Ionicons name="trending-up-outline" size={19} color={colors.ink} />
+                      </View>
+                      <Text style={[font(600, 14.5), styles.flex]}>Catat bunga / cashback</Text>
+                      <Ionicons name="chevron-forward" size={17} color={colors.muted} />
+                    </Pressable>
+                  </Card>
+                ) : null}
+
+                {isOwner && canSetOpening(w, rows ? rows.length : null) ? (
+                  <Card style={styles.openCard}>
+                    <InfoLabel
+                      label="Saldo awal belum diisi"
+                      info={`Hitung uang di ${w.name} sekarang lalu isi sekali. Tanpa ini, saldo hanya berisi mutasi sejak Dompet dipakai.`}
+                    />
+                    <PillButton title="Isi saldo awal" variant="dark" onPress={onOpening} />
+                  </Card>
+                ) : null}
+
+                {toast ? <Text style={[font(600, 13, colors.profit), styles.center]}>{toast}</Text> : null}
+
+                {error ? (
+                  <Text style={[font(600, 14, colors.loss), styles.pad]}>Mutasi gagal dimuat: {error}</Text>
+                ) : !rows ? (
+                  <ActivityIndicator style={styles.loading} color={colors.ink} />
+                ) : rows.length === 0 ? (
+                  <Text style={[type.caption, styles.center]}>Belum ada mutasi dalam 60 hari terakhir.</Text>
+                ) : null}
+              </>
+            }
+            renderRow={(r) => {
+              const { title, sub } = describe(r.j, w.id, r.amount);
+              const inn = r.amount > 0;
+              const c = inn ? colors.profit : colors.loss;
+              const income = isOwner && r.j.meta?.act === 'income';
+              const off = undone.has(r.j.id);
+              return (
+                <Pressable
+                  disabled={!income || off}
+                  onPress={() => askUndo(r.j, r.amount)}
+                  style={({ pressed }) => [styles.mut, pressed && { backgroundColor: colors.pressed }]}
+                >
+                  <View style={[styles.mutIcon, { backgroundColor: inn ? '#E3F6EC' : '#FDECEA' }]}>
+                    <Ionicons name={inn ? 'arrow-down' : 'arrow-up'} size={16} color={c} />
+                  </View>
+                  <View style={styles.flex}>
+                    <Text style={font(600, 14)} numberOfLines={1}>{title}</Text>
+                    <Text style={font(500, 12, colors.muted)} numberOfLines={2}>
+                      {TIME.format(new Date(r.j.at))}
+                      {sub ? ` · ${sub}` : ''}
+                      {income ? (off ? ' · sudah dibatalkan' : ' · ketuk untuk batalkan') : ''}
+                      {r.j.pending ? ' · belum terkirim' : ''}
+                    </Text>
+                  </View>
+                  <View style={styles.right}>
+                    <Text style={font(700, 14.5, c)}>{(inn ? '+' : '−') + formatNumber(Math.abs(r.amount))}</Text>
+                    <Text style={font(500, 12, colors.muted)}>saldo {eye.see ? formatNumber(r.after) : DOTS}</Text>
+                  </View>
+                </Pressable>
+              );
+            }}
+          />
         )}
       </BottomEdge>
     </View>
@@ -550,15 +537,8 @@ function OwnerDetail({
   const insets = useSafeAreaInsets();
   const thisMonth = dayKey().slice(0, 7);
   const [month, setMonth] = useState(thisMonth);
-  const s = journals ? ownerSummary(journals, month) : null;
+  const s = useMemo(() => (journals ? ownerSummary(journals, month) : null), [journals, month]);
   const nameOf = (id: string | null) => wallets.find((w) => w.id === id)?.name ?? '';
-  const groups: { day: string; rows: NonNullable<typeof s>['rows'] }[] = [];
-  for (const r of s?.rows ?? []) {
-    const g = groups[groups.length - 1];
-    const date = calendarKey(new Date(r.j.at));
-    if (g && g.day === date) g.rows.push(r);
-    else groups.push({ day: date, rows: [r] });
-  }
   const today = dayKey();
   const atNow = month >= thisMonth;
 
@@ -577,88 +557,82 @@ function OwnerDetail({
         }
       >
         {(space) => (
-          <ScrollView contentContainerStyle={[styles.content, { paddingBottom: space + RISE }]}>
-            <View style={styles.monthNav}>
-              <Pressable onPress={() => setMonth(shiftMonth(month, -1))} accessibilityRole="button" accessibilityLabel="Bulan sebelumnya" hitSlop={10}>
-                <Ionicons name="chevron-back" size={20} color={colors.ink} />
-              </Pressable>
-              <Text style={[font(700, 15), styles.monthText]}>{monthLabel(month)}</Text>
-              <Pressable
-                onPress={() => !atNow && setMonth(shiftMonth(month, 1))}
-                disabled={atNow}
-                accessibilityRole="button"
-                accessibilityLabel="Bulan berikutnya"
-                hitSlop={10}
-                style={atNow && { opacity: 0.25 }}
-              >
-                <Ionicons name="chevron-forward" size={20} color={colors.ink} />
-              </Pressable>
-            </View>
-
-            <View style={styles.hero}>
-              <Text style={font(500, 14, '#FFFFFF')}>{atNow ? 'Diambil pribadi bulan ini' : `Diambil pribadi ${monthLabel(month)}`}</Text>
-              <Text style={[font(800, 28, '#FFFFFF'), styles.tight]} numberOfLines={1} adjustsFontSizeToFit>
-                {formatRupiah(s?.drawn ?? 0)}
-              </Text>
-              <View style={styles.heroLine} />
-              <View style={styles.heroTop}>
-                <Text style={font(500, 13.5, colors.heroMuted)}>Modal masuk</Text>
-                <Text style={font(700, 13.5, '#FFFFFF')}>{formatRupiah(s?.capital ?? 0)}</Text>
-              </View>
-              <View style={styles.heroTop}>
-                <Text style={font(500, 13.5, colors.heroMuted)}>Diambil sejak awal tahun</Text>
-                <Text style={font(700, 13.5, '#FFFFFF')}>{formatRupiah(s?.drawnYear ?? 0)}</Text>
-              </View>
-            </View>
-
-            {toast ? <Text style={[font(600, 13, colors.profit), styles.center]}>{toast}</Text> : null}
-
-            {error ? (
-              <Text style={[font(600, 14, colors.loss), styles.pad]}>Gagal dimuat: {error}</Text>
-            ) : !s ? (
-              <ActivityIndicator style={styles.loading} color={colors.ink} />
-            ) : s.rows.length === 0 ? (
-              <Text style={[type.caption, styles.center]}>Tidak ada modal masuk atau uang diambil pada {monthLabel(month)}.</Text>
-            ) : (
-              groups.map((g) => (
-                <View key={g.day} style={styles.group}>
-                  <Text style={[type.section, styles.sectionTitle]}>
-                    {g.day === today ? `Hari ini, ${formatDay(g.day)}` : formatDay(g.day)}
-                  </Text>
-                  <Card>
-                    {g.rows.map((r, i) => {
-                      const { title, sub } = describe(r.j, r.walletId ?? '', r.amount);
-                      const inn = r.amount > 0;
-                      const c = inn ? colors.profit : colors.loss;
-                      return (
-                        <View key={r.j.id}>
-                          {i ? <Divider /> : null}
-                          <View style={styles.mut}>
-                            <View style={[styles.mutIcon, { backgroundColor: inn ? '#E3F6EC' : '#FDECEA' }]}>
-                              <Ionicons name={inn ? 'arrow-down' : 'arrow-up'} size={16} color={c} />
-                            </View>
-                            <View style={styles.flex}>
-                              <Text style={font(600, 14)} numberOfLines={1}>{title}</Text>
-                              <Text style={font(500, 12, colors.muted)} numberOfLines={2}>
-                                {TIME.format(new Date(r.j.at))}
-                                {sub ? ` · ${sub}` : ''}
-                                {r.j.pending ? ' · belum terkirim' : ''}
-                              </Text>
-                            </View>
-                            <View style={styles.right}>
-                              <Text style={font(700, 14.5, c)}>{(inn ? '+' : '−') + formatNumber(Math.abs(r.amount))}</Text>
-                              <Text style={font(500, 12, colors.muted)} numberOfLines={1}>{nameOf(r.walletId)}</Text>
-                            </View>
-                          </View>
-                        </View>
-                      );
-                    })}
-                  </Card>
+          <DayList
+            rows={error ? null : (s?.rows ?? null)}
+            today={today}
+            space={space}
+            bottom={<Text style={[type.caption, styles.center]}>Prive tidak mengurangi untung, tapi mengurangi uang usaha.</Text>}
+            top={
+              <>
+                <View style={styles.monthNav}>
+                  <Pressable onPress={() => setMonth(shiftMonth(month, -1))} accessibilityRole="button" accessibilityLabel="Bulan sebelumnya" hitSlop={10}>
+                    <Ionicons name="chevron-back" size={20} color={colors.ink} />
+                  </Pressable>
+                  <Text style={[font(700, 15), styles.monthText]}>{monthLabel(month)}</Text>
+                  <Pressable
+                    onPress={() => !atNow && setMonth(shiftMonth(month, 1))}
+                    disabled={atNow}
+                    accessibilityRole="button"
+                    accessibilityLabel="Bulan berikutnya"
+                    hitSlop={10}
+                    style={atNow && { opacity: 0.25 }}
+                  >
+                    <Ionicons name="chevron-forward" size={20} color={colors.ink} />
+                  </Pressable>
                 </View>
-              ))
-            )}
-            <Text style={[type.caption, styles.center]}>Prive tidak mengurangi untung, tapi mengurangi uang usaha.</Text>
-          </ScrollView>
+
+                <View style={styles.hero}>
+                  <Text style={font(500, 14, '#FFFFFF')}>{atNow ? 'Diambil pribadi bulan ini' : `Diambil pribadi ${monthLabel(month)}`}</Text>
+                  <Text style={[font(800, 28, '#FFFFFF'), styles.tight]} numberOfLines={1} adjustsFontSizeToFit>
+                    {formatRupiah(s?.drawn ?? 0)}
+                  </Text>
+                  <View style={styles.heroLine} />
+                  <View style={styles.heroTop}>
+                    <Text style={font(500, 13.5, colors.heroMuted)}>Modal masuk</Text>
+                    <Text style={font(700, 13.5, '#FFFFFF')}>{formatRupiah(s?.capital ?? 0)}</Text>
+                  </View>
+                  <View style={styles.heroTop}>
+                    <Text style={font(500, 13.5, colors.heroMuted)}>Diambil sejak awal tahun</Text>
+                    <Text style={font(700, 13.5, '#FFFFFF')}>{formatRupiah(s?.drawnYear ?? 0)}</Text>
+                  </View>
+                </View>
+
+                {toast ? <Text style={[font(600, 13, colors.profit), styles.center]}>{toast}</Text> : null}
+
+                {error ? (
+                  <Text style={[font(600, 14, colors.loss), styles.pad]}>Gagal dimuat: {error}</Text>
+                ) : !s ? (
+                  <ActivityIndicator style={styles.loading} color={colors.ink} />
+                ) : s.rows.length === 0 ? (
+                  <Text style={[type.caption, styles.center]}>Tidak ada modal masuk atau uang diambil pada {monthLabel(month)}.</Text>
+                ) : null}
+              </>
+            }
+            renderRow={(r) => {
+              const { title, sub } = describe(r.j, r.walletId ?? '', r.amount);
+              const inn = r.amount > 0;
+              const c = inn ? colors.profit : colors.loss;
+              return (
+                <View style={styles.mut}>
+                  <View style={[styles.mutIcon, { backgroundColor: inn ? '#E3F6EC' : '#FDECEA' }]}>
+                    <Ionicons name={inn ? 'arrow-down' : 'arrow-up'} size={16} color={c} />
+                  </View>
+                  <View style={styles.flex}>
+                    <Text style={font(600, 14)} numberOfLines={1}>{title}</Text>
+                    <Text style={font(500, 12, colors.muted)} numberOfLines={2}>
+                      {TIME.format(new Date(r.j.at))}
+                      {sub ? ` · ${sub}` : ''}
+                      {r.j.pending ? ' · belum terkirim' : ''}
+                    </Text>
+                  </View>
+                  <View style={styles.right}>
+                    <Text style={font(700, 14.5, c)}>{(inn ? '+' : '−') + formatNumber(Math.abs(r.amount))}</Text>
+                    <Text style={font(500, 12, colors.muted)} numberOfLines={1}>{nameOf(r.walletId)}</Text>
+                  </View>
+                </View>
+              );
+            }}
+          />
         )}
       </BottomEdge>
     </View>
@@ -698,7 +672,6 @@ const styles = StyleSheet.create({
   detailHead: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10 },
   detailTitle: { flex: 1, textAlign: 'center' },
   openCard: { padding: 18, gap: 8 },
-  group: { gap: 0 },
   mut: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
   mutIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   right: { alignItems: 'flex-end' },

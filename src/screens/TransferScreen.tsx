@@ -5,14 +5,16 @@ import { Pressable } from '../components/Pressable';
 import { BottomPanel } from '../components/BottomPanel';
 import { Card } from '../components/Card';
 import { DownPayment } from '../components/DownPayment';
+import { DueInline } from '../components/DueDate';
+import { Expand } from '../components/Expand';
 import { InfoLabel } from '../components/InfoTip';
 import { Keypad, SumBar } from '../components/Keypad';
 import { PillButton } from '../components/PillButton';
 import { SegmentedControl } from '../components/SegmentedControl';
-import { Select } from '../components/Select';
 import { Sheet } from '../components/Sheet';
 import { WalletSelect } from '../components/WalletSelect';
 import { downError } from '../lib/bon';
+import { dayKey } from '../lib/day';
 import { discountOf, discountOptions, fromKey } from '../lib/discount';
 import { formatNumber, formatRupiah } from '../lib/format';
 import { hasOp, pressPad, solve, sumValue, type PadKey } from '../lib/keypad';
@@ -114,6 +116,7 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
   const [note, setNote] = useState('');
   const [pay, setPay] = useState<Pay>('cash');
   const [debtor, setDebtor] = useState('');
+  const [due, setDue] = useState('');
   const [down, setDown] = useState('');
   const [downTo, setDownTo] = useState(CASH_WALLET);
   const [discKey, setDiscKey] = useState('none');
@@ -125,6 +128,7 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
   const [sum, setSum] = useState<string | null>(null);
   // HP pendek: kolom yang diisi digulir sampai terlihat di atas keypad.
   const scroll = useRef<ScrollViewInstance>(null);
+  const moreScroll = useRef<ScrollViewInstance>(null);
   const at = useRef({ view: 0, nominal: 0, amounts: 0 });
   const keyboard = useKeyboardOpen();
   const { height } = useWindowDimensions();
@@ -153,6 +157,7 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
     setNote('');
     setPay('cash');
     setDebtor('');
+    setDue('');
     setDown('');
     setDownTo(CASH_WALLET);
     setDiscKey('none');
@@ -276,7 +281,7 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
     if (err && owed && !debtor.trim()) setMore(true);
     if (err || !platform || !wallets) return Alert.alert('Periksa lagi', err ?? 'Dompet belum dimuat.');
     try {
-      const res = recordTransfer({ ...placed, ...input, businessId: bizId, cashierUid: uid, platform, pair, note, wallets, ...(downNum && downWallet ? { down: { amount: downNum, wallet: downWallet } } : {}) });
+      const res = recordTransfer({ ...placed, ...input, businessId: bizId, cashierUid: uid, platform, pair, note, wallets, ...(owed && due ? { due } : {}), ...(downNum && downWallet ? { down: { amount: downNum, wallet: downWallet } } : {}) });
       res.synced.catch((e: Error) => Alert.alert('Server menolak transaksi', e.message));
       rememberWallet(kind, input.walletId);
       onSaved(`${res.title} tercatat · ${owed ? `bon ${debtor.trim()} ${downNum ? 'sisa ' : ''}${formatRupiah(money.customerPays - downNum)}` : `untung ${formatRupiah(money.profit)}`}`);
@@ -331,6 +336,7 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
       overlay={more ? (
         <BottomPanel
           title="Pilihan lain"
+          scrollRef={moreScroll}
           onClose={closeMore}
           footer={<PillButton title="Selesai" onPress={closeMore} style={styles.doneMore} />}
         >
@@ -343,7 +349,7 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
               <Mini options={MODE_OPTIONS} value={mode} onChange={setMode} />
             </View>
             {apart ? (
-              <Select
+              <Expand
                 label="Admin masuk ke"
                 options={adminWallets.map((w) => ({ value: w.id, title: w.name, sub: w.id === CASH_WALLET ? undefined : `saldo ${formatNumber(w.balance)}` }))}
                 value={adminTo}
@@ -368,18 +374,19 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
                 style={[font(500, 15), styles.note]}
               />
             ) : null}
+            {owed ? <DueInline today={dayKey()} value={due} onChange={setDue} /> : null}
             {owed && wallets ? (
-              <DownPayment owed={money.customerPays} value={down} onChange={setDown} walletId={downTo} onWallet={setDownTo} wallets={wallets} />
+              <DownPayment owed={money.customerPays} value={down} onChange={setDown} walletId={downTo} onWallet={setDownTo} wallets={wallets} inline />
             ) : null}
             <TextInput
               value={note}
               onChangeText={setNote}
-              placeholder={owed ? 'Penerima, janji bayar (opsional)' : transfer ? 'Nama penerima (opsional)' : 'Catatan (opsional)'}
+              placeholder={transfer ? 'Nama penerima (opsional)' : 'Catatan (opsional)'}
               placeholderTextColor={colors.muted}
               maxLength={200}
               style={[font(500, 15), styles.note]}
             />
-            <Select label="Diskon" options={discountOptions(discounts, true)} value={discKey} onChange={setDiscKey} />
+            <Expand label="Diskon" options={discountOptions(discounts, true)} value={discKey} onChange={setDiscKey} onOpened={() => moreScroll.current?.scrollToEnd({ animated: true })} />
             {discount ? (
               <Text style={[font(500, 12.5, colors.muted), styles.discNote]}>
                 Admin {formatNumber(num(admin))} − diskon {formatNumber(discount)} = {formatNumber(money.charged)}
@@ -425,7 +432,7 @@ export function TransferScreen({ kind: initialKind, bizId, uid, wallets, tariff,
               }}
             />
           </View>
-          <PlatformList value={platform} extra={transfer ? TRANSFER_ONLY : undefined} onPick={pick} />
+          <PlatformList value={platform} extra={transfer ? TRANSFER_ONLY : undefined} hint={transfer ? 'Pilih tujuan transfer' : 'Pilih asal uangnya'} onPick={pick} />
         </View>
       ) : (
         <ScrollView

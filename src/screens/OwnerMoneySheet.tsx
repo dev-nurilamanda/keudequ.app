@@ -8,13 +8,13 @@ import { Pressable } from '../components/Pressable';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { WalletSelect } from '../components/WalletSelect';
 import { openBons } from '../lib/bon';
-import { monthRange, shiftMonth } from '../lib/day';
+import { shiftMonth } from '../lib/day';
 import { formatNumber, formatRupiah } from '../lib/format';
 import { monthReport } from '../lib/monthReport';
 import { borrowed, percentsFor, personalQuota, unpaidIn, type ShareRule } from '../lib/profitShare';
 import { monthOf } from '../lib/reports';
 import { useDebtSales, useMonthSales } from '../lib/sales';
-import { ownerMoney, useBorrowed, useJournalSince, useSettlements } from '../lib/walletStore';
+import { ownerMoney, useBorrowed, useMonthJournals, useSettlements } from '../lib/walletStore';
 import { validateOwner, type OwnerMode, type Wallet } from '../lib/wallets';
 import { colors, font, type } from '../theme';
 
@@ -61,9 +61,8 @@ export function OwnerMoneySheet({ visible, ...props }: Props & { visible: boolea
 
 /** Jatah bulan ini dari catatan yang sama dengan kartu Pembagian laba. null = belum dimuat. */
 function useQuota(bizId: string, month: string, rule: ShareRule) {
-  const { from, to } = monthRange(month);
   const sales = useMonthSales(bizId, month);
-  const journals = useJournalSince(bizId, from, to);
+  const journals = useMonthJournals(bizId, month);
   const debts = useDebtSales(bizId);
   const settled = useSettlements(bizId);
   const early = useBorrowed(bizId, month, true);

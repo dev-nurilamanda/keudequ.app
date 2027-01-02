@@ -6,6 +6,7 @@ import {
   signOut as fbSignOut,
   type User,
 } from '@react-native-firebase/auth';
+import { enablePersistentCacheIndexAutoCreation, getFirestore, getPersistentCacheIndexManager } from '@react-native-firebase/firestore';
 import { GoogleSignin, isSuccessResponse } from '@react-native-google-signin/google-signin';
 
 /**
@@ -13,6 +14,14 @@ import { GoogleSignin, isSuccessResponse } from '@react-native-google-signin/goo
  * atau Firebase Console → Authentication → Google.
  */
 const WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ?? '';
+
+// Salinan data di HP diberi indeks sendiri oleh Firestore, supaya pencariannya tidak membaca seluruh koleksi.
+try {
+  const indexes = getPersistentCacheIndexManager(getFirestore());
+  if (indexes) enablePersistentCacheIndexAutoCreation(indexes).catch(() => undefined);
+} catch {
+  // Hanya mempercepat: tanpa indeks pun semua data tetap terbaca.
+}
 
 GoogleSignin.configure({ webClientId: WEB_CLIENT_ID });
 

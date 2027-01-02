@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { BottomEdge, RISE } from '../components/BottomEdge';
@@ -61,6 +61,20 @@ export const SalesScreen = memo(function SalesScreen({ day, today, onChangeDay, 
     ];
     return { sum: summarize(error ? [] : (booked ?? [])), counted: new Set((booked ?? []).filter((s) => !s.voided).map((s) => s.id)), rows: all.sort((a, b) => b.at - a.at) };
   }, [sales, booked, settled, error]);
+  // Tetap sama selama isinya sama: daftar tidak menghitung ulang semua kartunya.
+  const data = useMemo(() => [HEAD, ...rows], [rows]);
+  const card = useCallback(
+    (item: Row) => (
+      <View style={styles.sheet}>
+        {'sale' in item ? (
+          <SaleCard sale={item.sale} late={item.sale.voided && counted.has(item.id)} paid={paidBons.has(item.id)} onOpen={onOpenSale} />
+        ) : (
+          <SettlementCard pay={item.pay} walletName={walletName} onOpen={onOpenSale} />
+        )}
+      </View>
+    ),
+    [counted, paidBons, walletName, onOpenSale],
+  );
   const isToday = day === today;
   const dayLabel = formatDay(day);
   const [scrolled, setScrolled] = useState(false);
@@ -126,7 +140,6 @@ export const SalesScreen = memo(function SalesScreen({ day, today, onChangeDay, 
         <>
           <DayPicker day={day} today={today} onChange={onChangeDay} dark />
           <SyncBadge status={sync} compact quiet />
-          <CalculatorButton count={held} onPress={onCalc} />
         </>
       }
     >
@@ -141,6 +154,7 @@ export const SalesScreen = memo(function SalesScreen({ day, today, onChangeDay, 
               </Text>
             ) : null}
             <View style={styles.buttons}>
+              <CalculatorButton count={held} onPress={onCalc} />
               <PillButton title="Pelunasan" variant="soft" onPress={onSettle} style={styles.settle} />
               <PillButton title={cartCount ? `Lanjutkan (${cartCount} barang)` : 'Catat transaksi'} onPress={onStart} style={styles.record} />
             </View>
@@ -150,7 +164,9 @@ export const SalesScreen = memo(function SalesScreen({ day, today, onChangeDay, 
         {(space) => (
           <FlatList
             key={day}
-            data={[HEAD, ...rows]}
+            data={data}
+            initialNumToRender={8}
+            windowSize={9}
             keyExtractor={(s) => s.id}
             style={styles.flex}
             contentContainerStyle={styles.list}
@@ -161,19 +177,7 @@ export const SalesScreen = memo(function SalesScreen({ day, today, onChangeDay, 
             }}
             scrollEventThrottle={16}
             ListHeaderComponent={hero}
-            renderItem={({ item }) =>
-              'head' in item ? (
-                head
-              ) : (
-                <View style={styles.sheet}>
-                  {'sale' in item ? (
-                    <SaleCard sale={item.sale} late={item.sale.voided && counted.has(item.id)} paid={paidBons.has(item.id)} onOpen={onOpenSale} />
-                  ) : (
-                    <SettlementCard pay={item.pay} walletName={walletName} onOpen={onOpenSale} />
-                  )}
-                </View>
-              )
-            }
+            renderItem={({ item }) => ('head' in item ? head : card(item))}
             ListFooterComponent={
               <View style={[styles.rest, { paddingBottom: space + RISE }]}>
                 {error ? (

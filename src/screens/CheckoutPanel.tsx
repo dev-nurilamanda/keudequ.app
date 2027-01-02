@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
-import { Animated, BackHandler, Easing, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, BackHandler, Easing, Keyboard, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { Card, Divider } from '../components/Card';
 import { Chip } from '../components/Chip';
+import { DueRow, DueSheet } from '../components/DueDate';
 import { DownPayment } from '../components/DownPayment';
 import { FormRow, MoneyInput } from '../components/FormRow';
 import { PillButton } from '../components/PillButton';
@@ -12,6 +13,7 @@ import { PageBody } from '../components/Sheet';
 import { TextField } from '../components/TextField';
 import { downError } from '../lib/bon';
 import { cartProfit, cartTotal, changeDue, quickCash, type Cart } from '../lib/cart';
+import { dayKey } from '../lib/day';
 import { discountOf, discountOptions, fromKey } from '../lib/discount';
 import { formatNumber, formatRupiah } from '../lib/format';
 import { validatePayment, type Payment, type PaymentAccount } from '../lib/ledger';
@@ -19,8 +21,8 @@ import type { Down } from '../lib/sales';
 import { CASH_WALLET, type Wallet } from '../lib/wallets';
 import { colors, font } from '../theme';
 
-export type CheckoutDraft = { method: Method; accountId?: string; paid: string; restTo?: string; debtor: string; down: string; downTo: string; note: string; discKey: string };
-export const EMPTY_CHECKOUT: CheckoutDraft = { method: 'cash', paid: '', debtor: '', down: '', downTo: CASH_WALLET, note: '', discKey: 'none' };
+export type CheckoutDraft = { method: Method; accountId?: string; paid: string; restTo?: string; debtor: string; /** Jatuh tempo, '' = tidak ditentukan. */ due: string; down: string; downTo: string; note: string; discKey: string };
+export const EMPTY_CHECKOUT: CheckoutDraft = { method: 'cash', paid: '', debtor: '', due: '', down: '', downTo: CASH_WALLET, note: '', discKey: 'none' };
 
 type Props = {
   cart: Cart;
@@ -52,9 +54,11 @@ const METHODS: { value: Method; label: string }[] = [
  * Satu layar penuh (Nuril 25 Des), langsung di layar, bukan Modal: dua Modal berurutan sering gagal muncul di Android.
  */
 export function CheckoutPanel({ cart, draft, onDraft, accounts, wallets, discounts, dayChoice, onEditLine, onSave, onClose }: Props) {
-  const { method, paid, restTo, debtor, down, downTo, note, discKey } = draft;
+  const { method, paid, restTo, debtor, due, down, downTo, note, discKey } = draft;
   const accountId = draft.accountId ?? (accounts.length === 1 ? accounts[0].id : undefined);
   const set = <K extends keyof CheckoutDraft>(k: K) => (v: CheckoutDraft[K]) => onDraft((d) => ({ ...d, [k]: v }));
+  const [dating, setDating] = useState(false);
+  const today = dayKey();
   const [tried, setTried] = useState(false);
 
   // Naik dari bawah, seperti halaman Transfer.
@@ -67,11 +71,12 @@ export function CheckoutPanel({ cart, draft, onDraft, accounts, wallets, discoun
   // Tombol kembali HP: ke daftar produk, isian tetap tersimpan.
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      onClose();
+      if (dating) setDating(false);
+      else onClose();
       return true;
     });
     return () => sub.remove();
-  }, [onClose]);
+  }, [onClose, dating]);
 
   const gross = cartTotal(cart);
   const discount = discountOf(fromKey(discKey), gross);
@@ -97,7 +102,7 @@ export function CheckoutPanel({ cart, draft, onDraft, accounts, wallets, discoun
     method === 'cash'
       ? { kind: 'cash', ...(restAccount ? { rest: { account: restAccount, amount: short } } : {}) }
       : method === 'debt'
-        ? { kind: 'debt', debtor }
+        ? { kind: 'debt', debtor, ...(due ? { due } : {}) }
         : account
           ? { kind: 'account', account }
           : null;
@@ -226,11 +231,23 @@ export function CheckoutPanel({ cart, draft, onDraft, accounts, wallets, discoun
           autoCapitalize="words"
         />
       ) : null}
+      {method === 'debt' ? (
+        <Card>
+          <DueRow
+            today={today}
+            value={due}
+            onPress={() => {
+              Keyboard.dismiss();
+              setDating(true);
+            }}
+          />
+        </Card>
+      ) : null}
       {method === 'debt' && wallets ? (
         <DownPayment owed={total} value={down} onChange={set('down')} walletId={downTo} onWallet={set('downTo')} wallets={wallets} />
       ) : null}
 
-      <TextField label="Catatan" placeholder={method === 'debt' ? 'mis. Janji 27 Des' : 'Opsional'} value={note} onChangeText={set('note')} maxLength={200} />
+      <TextField label="Catatan" placeholder="Opsional" value={note} onChangeText={set('note')} maxLength={200} />
 
       {discounts.length ? (
         <Card>
@@ -249,6 +266,17 @@ export function CheckoutPanel({ cart, draft, onDraft, accounts, wallets, discoun
       </View>
       </ScrollView>
     </PageBody>
+    {dating ? (
+      <DueSheet
+        today={today}
+        value={due}
+        onClose={() => setDating(false)}
+        onPick={(d) => {
+          set('due')(d);
+          setDating(false);
+        }}
+      />
+    ) : null}
     </Animated.View>
   );
 }

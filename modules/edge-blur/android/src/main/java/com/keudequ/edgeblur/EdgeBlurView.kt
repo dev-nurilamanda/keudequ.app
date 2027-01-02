@@ -22,17 +22,19 @@ import kotlin.math.floor
  * Isi digambar tajam, lalu ditimpa beberapa salinan yang makin kabur. Tiap salinan muncul perlahan lewat
  * gradasi, dan gradasinya saling menyambung.
  *
- * Supaya ringan saat digulir: tiap salinan hanya setinggi bagian yang terlihat (di bawahnya sudah tertutup salinan
- * berikutnya), dan yang kabur digambar kecil lalu dibesarkan. Blur menghapus detail, jadi hasilnya sama.
+ * Supaya ringan saat digulir: isi di tepi bawah dipotret sekali saja dalam ukuran separuh, lalu semua salinan dibuat
+ * dari potret itu (dulu tiap salinan menggambar ulang seluruh isi layar). Tiap salinan hanya setinggi bagian yang
+ * terlihat, dan yang paling kabur digambar lebih kecil lagi lalu dibesarkan.
  */
 class EdgeBlurView(context: Context, appContext: AppContext) : ExpoView(context, appContext) {
   /** Kekuatan blur (sigma), mulai muncul, muncul penuh, dan tertutup salinan berikutnya; dalam dp dari atas area blur. `scale` = ukuran gambarnya. */
   private class Step(val sigma: Float, val from: Float, val to: Float, val end: Float, val scale: Float)
 
   private val steps = listOf(
-    Step(0.9f, 0f, 20f, 36f, 1f),
-    Step(2.3f, 10f, 36f, 58f, 0.5f),
-    Step(5.5f, 24f, 58f, Float.MAX_VALUE, 0.25f)
+    Step(0.8f, 0f, 20f, 34f, PHOTO),
+    Step(1.9f, 8f, 34f, 50f, PHOTO),
+    Step(3.5f, 21f, 50f, 70f, 0.25f),
+    Step(6f, 36f, 70f, Float.MAX_VALUE, 0.25f)
   )
 
   private val density = resources.displayMetrics.density
@@ -87,21 +89,47 @@ class EdgeBlurView(context: Context, appContext: AppContext) : ExpoView(context,
     private val viewHeight = height
     val content = RenderNode("EdgeBlur isi")
 
+    private val start = viewHeight - edge * density
+
+    /** Potret isi di tepi bawah, mulai dari `photoTop` sampai tepi layar. */
+    private val photo = RenderNode("EdgeBlur potret")
+    private val photoTop = maxOf(0, floor(start - 2f * steps[0].sigma * density).toInt())
+    private val photoWidth = ceil(viewWidth * PHOTO).toInt()
+    private val photoHeight = ceil((viewHeight - photoTop) * PHOTO).toInt()
+
     private val layers = steps.map { Layer(it) }
 
     init {
       content.setPosition(0, 0, viewWidth, viewHeight)
+      photo.setPosition(0, 0, photoWidth, maxOf(0, photoHeight))
+      // Disimpan sebagai gambar jadi: salinannya tidak menggambar ulang isi layar.
+      photo.setUseCompositingLayer(true, null)
     }
 
     fun draw(canvas: Canvas) {
       canvas.drawRenderNode(content)
+      if (photoHeight <= 0) return
+      val c = photo.beginRecording(photoWidth, photoHeight)
+      try {
+        c.scale(PHOTO, PHOTO)
+        c.translate(0f, -photoTop.toFloat())
+        c.drawRenderNode(content)
+      } finally {
+        photo.endRecording()
+      }
       for (layer in layers) layer.draw(canvas)
+    }
+
+    private fun drawPhoto(c: Canvas) {
+      c.save()
+      c.translate(0f, photoTop.toFloat())
+      c.scale(1f / PHOTO, 1f / PHOTO)
+      c.drawRenderNode(photo)
+      c.restore()
     }
 
     private inner class Layer(step: Step) {
       private val scale = step.scale
-      private val start = viewHeight - edge * density
-
       // Dilebihkan sedikit, supaya blur di pinggirnya tetap mengambil isi di sekitarnya.
       private val spare = 2f * step.sigma * density
       private val bandTop = maxOf(0, floor(start + step.from * density - spare).toInt())
@@ -134,12 +162,12 @@ class EdgeBlurView(context: Context, appContext: AppContext) : ExpoView(context,
         try {
           c.scale(scale, scale)
           c.translate(0f, -bandTop.toFloat())
-          c.drawRenderNode(content)
+          drawPhoto(c)
           // Di bawah tepi layar tidak ada isi, jadi blurnya menipis dan tulisan tajam mengintip. Isinya dicerminkan ke sana.
           if (bandBottom > viewHeight) {
             c.translate(0f, 2f * viewHeight)
             c.scale(1f, -1f)
-            c.drawRenderNode(content)
+            drawPhoto(c)
           }
         } finally {
           node.endRecording()
@@ -151,5 +179,10 @@ class EdgeBlurView(context: Context, appContext: AppContext) : ExpoView(context,
         canvas.restore()
       }
     }
+  }
+
+  private companion object {
+    /** Ukuran potret dibanding layar. Blur menghapus detail, jadi separuh sudah cukup. */
+    const val PHOTO = 0.5f
   }
 }

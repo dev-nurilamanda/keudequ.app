@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { SyncStatus } from '../lib/sync';
 import { colors, font } from '../theme';
@@ -7,10 +8,21 @@ import { colors, font } from '../theme';
 /** compact: ikon saja. */
 /**
  * quiet: tidak tampil saat semua tersimpan (keputusan Nuril 20 Des: awan di kepala halaman mengganggu).
- * Hanya muncul saat ada masalah (offline / belum terkirim) — saat itulah kasir perlu tahu.
+ * Hanya muncul saat ada masalah (offline / belum terkirim) — saat itulah kasir perlu tahu. Ditunggu 2 detik dulu:
+ * pengiriman yang lancar selesai dalam sekejap dan awannya hanya berkedip (Nuril 2 Jan).
  */
 export function SyncBadge({ status, compact, quiet }: { status: SyncStatus; compact?: boolean; quiet?: boolean }) {
-  if (quiet && status.state === 'synced') return null;
+  const saved = status.state === 'synced';
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (saved || !quiet) return;
+    const t = setTimeout(() => setLate(true), 2000);
+    return () => {
+      clearTimeout(t);
+      setLate(false);
+    };
+  }, [saved, quiet]);
+  if (quiet && (saved || !late)) return null;
   const v =
     status.state === 'synced'
       ? { icon: 'cloud-done-outline' as const, text: 'Tersimpan', color: colors.profit }

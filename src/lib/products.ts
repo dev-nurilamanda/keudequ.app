@@ -4,14 +4,13 @@ import {
   deleteField,
   doc,
   getFirestore,
-  onSnapshot,
   orderBy,
   query,
   serverTimestamp,
   setDoc,
   updateDoc,
 } from '@react-native-firebase/firestore';
-import { useEffect, useState } from 'react';
+import { useLive } from './live';
 
 /** goods = barang fisik (punya stok), digital = pulsa/kuota/token, service = jasa. */
 export type ProductType = 'goods' | 'digital' | 'service';
@@ -62,21 +61,13 @@ function normalize(id: string, d: Record<string, unknown>): Product {
   };
 }
 
+/** Status kirim semua produk (sync.ts), dari pembacaan yang sama. */
+export const useProductsLive = (bizId: string) =>
+  useLive<Product>({ key: `${bizId}/products`, query: () => query(productsCol(bizId), orderBy('name')), parse: normalize });
+
 export function useProducts(bizId: string) {
-  const [products, setProducts] = useState<Product[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(
-    () =>
-      onSnapshot(
-        query(productsCol(bizId), orderBy('name')),
-        (snap) => setProducts(snap.docs.map((d) => normalize(d.id, d.data()))),
-        (e) => setError(e.message),
-      ),
-    [bizId],
-  );
-
-  return { products, error };
+  const { rows, error } = useProductsLive(bizId);
+  return { products: rows, error };
 }
 
 export { productErrors, type ProductField } from './productRules';

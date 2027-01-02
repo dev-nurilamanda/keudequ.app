@@ -1103,3 +1103,13 @@ Gambar: docs/design/rekonsiliasi/jadi.png (angka contoh).
 - Laporan: Total harta tidak menunggu laci dihitung (pemilik), dengan keterangan "Laci belum dihitung". Kotak Laci tunai tetap tertutup sampai dihitung.
 - Ikon mata: saldo ••••••  di Laporan, Dompet, dan mutasi; tertutup lagi saat pindah tab atau keluar aplikasi. Bukan kunci, hanya penutup.
 - Halaman dalam (mutasi dompet, Uang pemilik, semua halaman Lainnya): menu tab menyingkir, blur bawah menipis di garis geser.
+
+## Build #124: gulir ringan, data cepat tampil, jatuh tempo bon (Nuril 2 Jan, dikerjakan)
+- Data: satu pendengar dipakai bersama semua layar (`lib/live.ts`), tetap hidup 30 detik sesudah ditutup, isi terakhir diingat. Laporan, bulan, dan mutasi dompet disiapkan dari salinan di HP (`navigation/Ahead.tsx`).
+- Gulir: mutasi dompet, Uang pemilik, dan Pengeluaran hanya menggambar baris di sekitar layar (`DayList`); kartu transaksi tidak lagi mengukur angka pendek.
+- Blur bawah tetap ada: isi layar difoto sekali, peralihannya lebih panjang. Kecepatannya belum terukur di HP asli.
+- Ikon awan baru muncul setelah 2 detik belum terkirim.
+- Jatuh tempo bon (`due`, opsional) di Penjualan dan Transfer; tampil di Pelunasan dan rincian transaksi. Tidak bisa diubah setelah disimpan (rules).
+- Kalkulator pindah ke samping Pelunasan dan Catat transaksi.
+- Transfer: "Pilih tujuan transfer"; Tarik tunai: "Pilih asal uangnya". Dropdown di Pilihan lain melebar di tempat (`Expand`).
+- Pindah saldo: "Jumlah masuk", ditambah ringkasan keluar dan masuk sebelum disimpan. Biaya menambah yang keluar.

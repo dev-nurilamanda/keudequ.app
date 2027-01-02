@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { Animated, KeyboardAvoidingView, ScrollView, StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useKeyboardOpen } from '../lib/useKeyboardOpen';
@@ -15,13 +15,15 @@ type Props = {
   footer?: ReactNode;
   /** Tinggi tetap: isinya menyusut saat dicari, lembarnya tidak ikut naik turun. */
   tall?: boolean;
+  /** Untuk menggulir isi dari luar. */
+  scrollRef?: RefObject<ComponentRef<typeof ScrollView> | null>;
 };
 
 /**
  * Lembar putih dari bawah (model B, pilihan Nuril 2 Jan): layar di belakangnya tidak bergeser.
  * Digambar di dalam layar yang sama, bukan Modal kedua (rawan tidak muncul di Android).
  */
-export function BottomPanel({ title, onClose, children, top, footer, tall }: Props) {
+export function BottomPanel({ title, onClose, children, top, footer, tall, scrollRef }: Props) {
   const insets = useSafeAreaInsets();
   const kb = useKeyboardOpen();
   const y = useRef(new Animated.Value(400)).current;
@@ -34,7 +36,7 @@ export function BottomPanel({ title, onClose, children, top, footer, tall }: Pro
       <Animated.View accessibilityViewIsModal style={[styles.panel, tall && styles.tall, { paddingBottom: kb ? 10 : insets.bottom + 16, transform: [{ translateY: y }] }]}>
         <Text style={[type.sheetTitle, styles.title]} accessibilityRole="header">{title}</Text>
         {top}
-        <ScrollView style={tall ? styles.fill : styles.list} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+        <ScrollView ref={scrollRef} style={tall ? styles.fill : styles.list} keyboardShouldPersistTaps="handled">{children}</ScrollView>
         {footer}
       </Animated.View>
     </KeyboardAvoidingView>

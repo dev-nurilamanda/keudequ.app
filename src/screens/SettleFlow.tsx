@@ -10,9 +10,11 @@ import { PillButton } from '../components/PillButton';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { Select } from '../components/Select';
 import { groupDebtors, openBons, splitPayment, validateSettle, type Debtor } from '../lib/bon';
+import { dayKey } from '../lib/day';
+import { dueText, firstDue } from '../lib/due';
 import { formatNumber, formatRupiah } from '../lib/format';
 import { saleTitle, type Sale } from '../lib/ledger';
-import { formatWhen } from '../lib/reports';
+import { formatDay, formatWhen } from '../lib/reports';
 import { settleBons } from '../lib/walletStore';
 import { CASH_WALLET, type Journal, type Wallet } from '../lib/wallets';
 import { colors, font, type } from '../theme';
@@ -100,6 +102,7 @@ export function SettleFlow({ visible, bizId, uid, wallets, debts, settlements, p
                 <Row
                   title={saleTitle(b.sale.items)}
                   sub={`${formatWhen(b.sale.clientCreatedAt)}${b.settled ? ` · sudah dibayar ${formatNumber(b.settled)}` : ''}`}
+                  due={b.sale.due}
                   note={b.sale.note}
                   value={b.remaining}
                   hint="Lihat detail transaksi"
@@ -131,6 +134,7 @@ export function SettleFlow({ visible, bizId, uid, wallets, debts, settlements, p
                   <Row
                     title={p.name}
                     sub={`Sejak ${formatWhen(p.bons[0].sale.clientCreatedAt)} · ${p.bons.length} bon`}
+                    due={firstDue(p.bons.map((b) => b.sale.due))}
                     value={p.total}
                     hint="Lihat bon dan bayar"
                     onPress={() => setWho(p.key)}
@@ -252,7 +256,8 @@ function PayPanel({
   );
 }
 
-function Row({ title, sub, note, value, hint, onPress }: { title: string; sub: string; /** Catatan bon, mis. janji bayar: dibutuhkan saat menagih. */ note?: string; value: number; hint: string; onPress: () => void }) {
+function Row({ title, sub, due, note, value, hint, onPress }: { title: string; sub: string; /** Jatuh tempo; lewat = merah. */ due?: string; /** Catatan bon, mis. janji bayar: dibutuhkan saat menagih. */ note?: string; value: number; hint: string; onPress: () => void }) {
+  const today = dayKey();
   return (
     <Pressable
       onPress={onPress}
@@ -263,6 +268,7 @@ function Row({ title, sub, note, value, hint, onPress }: { title: string; sub: s
       <View style={styles.flex}>
         <Text style={font(600, 14.5)} numberOfLines={1}>{title}</Text>
         <Text style={type.tiny} numberOfLines={2}>{sub}</Text>
+        {due ? <Text style={font(600, 12.5, due < today ? colors.loss : colors.debt)}>Jatuh tempo {formatDay(due)} · {dueText(today, due)}</Text> : null}
         {note ? <Text style={font(600, 12.5, colors.debt)} numberOfLines={2}>{note}</Text> : null}
       </View>
       <Text style={font(700, 14.5)}>{formatNumber(value)}</Text>

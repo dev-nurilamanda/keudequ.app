@@ -7,7 +7,8 @@ import { BonTrail } from '../components/BonTrail';
 import { PillButton } from '../components/PillButton';
 import { formatRupiah } from '../lib/format';
 import { owedOf, paymentLabel, saleCost, saleTitle, type Sale } from '../lib/ledger';
-import { formatShortDay, formatWhen } from '../lib/reports';
+import { formatDay, formatShortDay, formatWhen } from '../lib/reports';
+import { dueText } from '../lib/due';
 import { lastVoid } from '../lib/closing';
 import { dayKey } from '../lib/day';
 import { settledFor } from '../lib/bon';
@@ -58,8 +59,11 @@ export function SaleDetailPanel({ bizId, uid, sale, productExists, onClose, onDo
   const settled = debt && settlements ? settledFor(settlements, sale.id) : 0;
 
   const left = owedOf(sale) - settled;
-  const bonRow: [string, string][] =
-    debt && settlements && !sale.voided ? [left <= 0 ? ['Bon', 'Lunas'] : ['Sisa bon', formatRupiah(left)]] : [];
+  const owing = debt && !!settlements && !sale.voided;
+  const bonRow: [string, string][] = [
+    ...(owing ? [(left <= 0 ? ['Bon', 'Lunas'] : ['Sisa bon', formatRupiah(left)]) as [string, string]] : []),
+    ...(debt && sale.due ? [['Jatuh tempo', `${formatDay(sale.due)}${owing && left > 0 ? ` · ${dueText(today, sale.due)}` : ''}`] as [string, string]] : []),
+  ];
 
   const t = sale.trx;
   const info: [string, string][] = t

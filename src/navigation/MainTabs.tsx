@@ -5,12 +5,12 @@ import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withT
 import { StatusBar } from 'expo-status-bar';
 import { TabBar } from '../components/TabBar';
 import { setSourceOrder, type Business } from '../lib/business';
+import { clearLive } from '../lib/live';
 import { calcReducer, EMPTY_CALC, toHeld, waiting, type Held } from '../lib/calculator';
 import { cartCount, cartReducer } from '../lib/cart';
 import { useHeld } from '../lib/heldStore';
 import type { PaymentAccount, Sale } from '../lib/ledger';
 import { asBooked } from '../lib/closing';
-import { monthRange } from '../lib/day';
 import { openBons, paidBonIds, settlementsOn } from '../lib/bon';
 import { useNotes } from '../lib/noteStore';
 import { useBonReminder, useNoteReminder } from '../lib/reminder';
@@ -18,7 +18,7 @@ import { useProducts } from '../lib/products';
 import { dayKey, useDaySales, useDebtSales } from '../lib/sales';
 import { useEvent } from '../lib/useEvent';
 import { useSyncStatus } from '../lib/sync';
-import { createDefaultWallets, renameWallets, saveCodes, useExpenseJournal, useJournalSince, useSettlements, useWallets } from '../lib/walletStore';
+import { createDefaultWallets, renameWallets, saveCodes, useExpenseJournal, useMonthJournals, useSettlements, useWallets } from '../lib/walletStore';
 import { isSource, walletRenames, type Wallet } from '../lib/wallets';
 import { CalculatorScreen } from '../screens/CalculatorScreen';
 import { ExpensePage } from '../screens/ExpenseScreens';
@@ -30,6 +30,7 @@ import { SettleFlow } from '../screens/SettleFlow';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import { WalletsScreen } from '../screens/WalletsScreen';
 import { colors } from '../theme';
+import { Ahead } from './Ahead';
 import { HideTabBar, TabActive } from './tabActive';
 
 type Tab = 'sales' | 'products' | 'wallets' | 'expenses' | 'settings';
@@ -112,7 +113,7 @@ export function MainTabs({ user, business, onReady }: { user: User; business: Bu
   // Batal yang masuk hari lain tidak mengubah hari ini-nya. Jurnalnya hanya dimuat bila ada yang pernah dibatalkan.
   const month = day.slice(0, 7);
   const toggled = !viewingToday && !!pastData.sales?.some((s) => s.toggledOn);
-  const monthJournals = useJournalSince(business.id, toggled ? monthRange(month).from : null, monthRange(month).to);
+  const monthJournals = useMonthJournals(business.id, toggled ? month : null);
   const pastSales = pastData.sales;
   const bookedPast = useMemo(
     () => (toggled && pastSales ? monthJournals.journals && asBooked(month, pastSales, monthJournals.journals) : pastSales),
@@ -124,7 +125,8 @@ export function MainTabs({ user, business, onReady }: { user: User; business: Bu
   const settlements = useSettlements(business.id);
   const settled = useMemo(() => settlementsOn(day, debts.sales ?? [], debts.sales ? (settlements.journals ?? []) : []), [day, debts.sales, settlements.journals]);
   const paidBons = useMemo(() => paidBonIds(debts.sales ?? [], debts.sales ? (settlements.journals ?? []) : []), [debts.sales, settlements.journals]);
-  useBonReminder(debts.sales && settlements.journals ? openBons(debts.sales, settlements.journals).length > 0 : null, () => setSettling(true));
+  const owing = useMemo(() => (debts.sales && settlements.journals ? openBons(debts.sales, settlements.journals).length > 0 : null), [debts.sales, settlements.journals]);
+  useBonReminder(owing, () => setSettling(true));
   const sync = useSyncStatus(business.id, today);
   const { wallets, empty: noWallets, uncoded, error: walletError } = useWallets(business.id);
   const isOwner = business.members[user.uid] === 'owner';
@@ -142,6 +144,7 @@ export function MainTabs({ user, business, onReady }: { user: User; business: Bu
     go('settings');
   });
   const expenses = useExpenseJournal(business.id, visited.includes('expenses'));
+  useEffect(() => clearLive, []);
 
   // Pertama kali: Laci tunai + akun pembayaran lama menjadi dompet (hanya pemilik, sekali).
   const seeded = useRef(false);
@@ -315,6 +318,7 @@ export function MainTabs({ user, business, onReady }: { user: User; business: Bu
   return (
     <View style={styles.root}>
       {/* Penjualan berkepala hitam: jam & baterai HP harus putih di sana. */}
+      {loaded ? <Ahead bizId={business.id} isOwner={isOwner} today={today} wallets={wallets ?? NO_WALLETS} /> : null}
       <StatusBar style={tab === 'sales' && !picking && !calculating && !replacing ? 'light' : 'dark'} />
       <View style={styles.stage}>
         {visited.map((t) => (
